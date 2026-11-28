@@ -56,7 +56,7 @@ class NextShiftWidget : GlanceAppWidget() {
         val TWO_ROWS = 100.dp
 
         /** From this size, the full card: whose shift it is, the code, who else is on, then the days. */
-        val FULL = DpSize(200.dp, 165.dp)
+        val FULL = DpSize(140.dp, 165.dp)
 
         /** The frame's padding on each side (WidgetFrame). */
         val SIDE = 14.dp
@@ -83,10 +83,10 @@ internal fun NextShiftContent(state: ShiftWidgetState) {
                 WidgetText(context.getString(R.string.widget_open_app), 14.sp, maxLines = 2)
             }
             is ShiftWidgetState.Shifts -> when {
-                // One row: the shift on the left, the days that fit beside it (it needs about 110dp).
-                oneRow -> CompactShift(context, state, days = daysThatFit(inner - 110.dp, 27.dp), labels = size.height >= 60.dp)
+                // One row: the shift on the left, whole (it needs about 150dp), the days that fit beside it.
+                oneRow -> CompactShift(context, state, days = daysThatFit(inner - 150.dp, 27.dp), labels = size.height >= 60.dp)
                 size.width >= NextShiftWidget.FULL.width && size.height >= NextShiftWidget.FULL.height ->
-                    FullShift(context, state, days = daysThatFit(inner, 32.dp))
+                    FullShift(context, state, days = daysThatFit(inner, 30.dp))
                 else -> TightShift(context, state, days = daysThatFit(inner, 27.dp), square = if (size.height < 120.dp) 22.dp else 26.dp, chip = size.width >= 170.dp)
             }
         }
