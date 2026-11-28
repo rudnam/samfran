@@ -1,8 +1,11 @@
 package com.rudnam.samfran.feature.shifts
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
@@ -39,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.samfran.core.designsystem.component.CardTitle
 import com.rudnam.samfran.core.designsystem.component.ErrorText
@@ -72,6 +77,7 @@ internal fun ShiftMealRemindersDestination(
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.setEnabled(true)
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resumed() }
     ShiftMealRemindersScreen(
         state = state,
         actions = viewModel,
@@ -79,6 +85,12 @@ internal fun ShiftMealRemindersDestination(
             val allowed = Build.VERSION.SDK_INT < 33 ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             if (on && !allowed) askPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.setEnabled(on)
+        },
+        onOnTime = {
+            if (Build.VERSION.SDK_INT >= 31) {
+                val open = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+                runCatching { context.startActivity(open) }
+            }
         },
         onBack = navigation::back,
     )
@@ -90,6 +102,7 @@ fun ShiftMealRemindersScreen(
     actions: ShiftMealRemindersActions,
     onToggle: (Boolean) -> Unit,
     onBack: () -> Unit,
+    onOnTime: () -> Unit = {},
 ) {
     val colors = SamFranTheme.colors
     val defaults = remember { defaultMealReminders() }
@@ -116,6 +129,12 @@ fun ShiftMealRemindersScreen(
             }
             if (state.blocked) {
                 ErrorText(stringResource(R.string.meal_allow_notifications))
+            }
+            if (state.late) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Hint(stringResource(R.string.meals_may_be_late))
+                    LinkButton(stringResource(R.string.meals_on_time), onClick = onOnTime)
+                }
             }
         }
 

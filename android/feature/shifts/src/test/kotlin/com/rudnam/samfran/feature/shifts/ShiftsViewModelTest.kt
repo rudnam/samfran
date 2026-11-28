@@ -7,6 +7,7 @@ import com.rudnam.samfran.core.testing.FakeShiftsRepository
 import com.rudnam.samfran.core.testing.MainDispatcherRule
 import com.rudnam.samfran.core.testing.Samples
 import com.rudnam.samfran.feature.shifts.navigation.ShiftEditRoute
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -167,5 +168,17 @@ class ShiftsViewModelTest {
         assertEquals(1, reminders.syncs)
         vm.resetDefaults()
         assertEquals("05:00", vm.state.value.meals["Early"]?.breakfast?.time)
+    }
+
+    @Test
+    fun `meal reminders that may come late offer on-time ones, until allowed`() = runTest {
+        reminders.meals.value = true
+        reminders.onTime = false
+        val vm = ShiftMealRemindersViewModel(shifts, reminders)
+        assertTrue(vm.state.first { it.enabledOnPhone }.late)
+        // Allowed in Settings, then back on the page.
+        reminders.onTime = true
+        vm.resumed()
+        assertEquals(false, vm.state.value.late)
     }
 }

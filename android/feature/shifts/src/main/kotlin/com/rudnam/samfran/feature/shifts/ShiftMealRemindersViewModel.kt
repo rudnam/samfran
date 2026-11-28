@@ -24,6 +24,8 @@ data class ShiftMealRemindersUiState(
     val meals: Map<String, DayMeals> = defaultMealReminders(),
     val enabledOnPhone: Boolean = false,
     val blocked: Boolean = false,
+    /** On, but may come late: the phone doesn't allow exact alarms. */
+    val late: Boolean = false,
     val busy: Boolean = false,
     val saved: Boolean = false,
     val problem: Outcome<Any>? = null,
@@ -31,6 +33,8 @@ data class ShiftMealRemindersUiState(
 
 interface ShiftMealRemindersActions {
     fun setEnabled(on: Boolean)
+    /** Back on screen, perhaps from allowing exact alarms in Settings. */
+    fun resumed() {}
     fun setRule(shiftKey: String, meal: MealKind, rule: MealRule)
     fun resetDefaults()
     fun save()
@@ -46,7 +50,7 @@ class ShiftMealRemindersViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            reminders.mealReminders.collect { on -> local.update { it.copy(enabledOnPhone = on) } }
+            reminders.mealReminders.collect { on -> local.update { it.copy(enabledOnPhone = on, late = on && !reminders.mealsOnTime()) } }
         }
         viewModelScope.launch {
             shifts.settings.first()?.let(::take)
@@ -67,6 +71,10 @@ class ShiftMealRemindersViewModel @Inject constructor(
             val now = reminders.setMealReminders(on)
             local.update { it.copy(blocked = on && !now) }
         }
+    }
+
+    override fun resumed() {
+        local.update { it.copy(late = it.enabledOnPhone && !reminders.mealsOnTime()) }
     }
 
     override fun setRule(shiftKey: String, meal: MealKind, rule: MealRule) {
