@@ -90,6 +90,8 @@
     <string name="meal_this_device">This device</string>
     <string name="meal_reminders_phone_hint">Notify on this phone for breakfast, lunch and dinner.</string>
     <string name="meal_allow_notifications">Allow notifications for SamFran in the phone’s settings, then switch this on again.</string>
+    <string name="meals_may_be_late">This phone may send them up to an hour late.</string>
+    <string name="meals_on_time">Allow on-time reminders</string>
     <string name="meal_schedule_hint">Shared meal times for each shift. Saved for both of you.</string>
     <string name="meal_status_on">On on this phone</string>
     <string name="meal_status_off">Off on this phone</string>

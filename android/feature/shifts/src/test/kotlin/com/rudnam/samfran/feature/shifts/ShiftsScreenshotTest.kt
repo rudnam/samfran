@@ -251,6 +251,16 @@ class ShiftsScreenshotTest {
     }
 
     @Test
+    fun mealRemindersLate() = shot("meal-reminders-late") {
+        ShiftMealRemindersScreen(
+            ShiftMealRemindersUiState(settings = Samples.settings, enabledOnPhone = true, late = true),
+            mealActions,
+            {},
+            {},
+        )
+    }
+
+    @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
     fun mealRemindersJapanese() = shot("meal-reminders-ja") {
         ShiftMealRemindersScreen(
