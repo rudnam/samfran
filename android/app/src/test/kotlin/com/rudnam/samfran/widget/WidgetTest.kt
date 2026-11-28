@@ -90,6 +90,16 @@ class ShiftWidgetStateTest {
     }
 }
 
+/** How many of the days ahead the Next shift widget has room for. */
+class DaysThatFitTest {
+    @Test fun asManyAsFitUpToAWeek() {
+        assertEquals(5, daysThatFit(160.dp, 32.dp))
+        assertEquals(7, daysThatFit(400.dp, 32.dp))
+    }
+
+    @Test fun noneRatherThanOneOrTwo() = assertEquals(0, daysThatFit(60.dp, 27.dp))
+}
+
 /** Whether the shifts are the signed-in person's own, so the widget leaves their name off. */
 class OwnShiftsTest {
     private fun space(me: String, partner: String?) = Space(
@@ -177,6 +187,23 @@ class WidgetScreenshotTest {
     @Test fun shiftMediumOnNow() = shot("shift-medium-now", medium) { NextShiftContent(onNow) }
 
     @Test fun shiftCompact() = shot("shift-compact", compact) { NextShiftContent(tomorrow) }
+
+    // The sizes a launcher's cells give, each with the days that fit.
+    @Test fun shiftOneRowWide() = shot("shift-4x1", DpSize(330.dp, 70.dp)) { NextShiftContent(tomorrow) }
+
+    @Test fun shiftOneRowLow() = shot("shift-3x1-low", DpSize(260.dp, 48.dp)) { NextShiftContent(onNow) }
+
+    @Test fun shiftTwoByTwo() = shot("shift-2x2", DpSize(150.dp, 140.dp)) { NextShiftContent(tomorrow) }
+
+    @Test fun shiftThreeByTwo() = shot("shift-3x2", DpSize(240.dp, 120.dp)) { NextShiftContent(night) }
+
+    @Test fun shiftFourByTwoLow() = shot("shift-4x2-low", DpSize(330.dp, 104.dp)) { NextShiftContent(tomorrow) }
+
+    @Test fun shiftNarrowTall() = shot("shift-2x3", DpSize(140.dp, 200.dp)) { NextShiftContent(onNow) }
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun shiftFourByTwoLowJapanese() = shot("shift-4x2-low-ja", DpSize(330.dp, 104.dp)) { NextShiftContent(night) }
 
     @Test fun shiftNoneLeft() = shot("shift-none", large) { NextShiftContent(state("2026-11-30T01:00:00Z")) }
 
