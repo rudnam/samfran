@@ -606,18 +606,14 @@ test('order: newest, oldest, best rated or by name, and remembered', async ({ pa
   await expect(been.first()).toContainText('Bento Box');
 });
 
-test('comments: once you have been, say how it was; only your own can be deleted', async ({ page }) => {
+test('comments: say what you think on any place; only your own can be deleted', async ({ page }) => {
   await signUp(page);
   await page.getByRole('link', { name: 'Add a place' }).first().click();
   await page.getByRole('radio', { name: 'Want to go' }).check();
   await page.getByLabel('Name', { exact: true }).fill('Kaze Ramen');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Kaze Ramen' })).toBeVisible();
-  // Not been yet: nothing to comment on.
-  await expect(page.getByRole('heading', { name: 'Comments' })).toHaveCount(0);
-
-  await page.getByRole('button', { name: 'Mark as been' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+  // Want-to-go places can also be commented on.
   await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible();
   await expect(page.getByText('No comments yet. How was it?')).toBeVisible();
   const post = page.getByRole('button', { name: 'Post' });

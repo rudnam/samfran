@@ -305,13 +305,20 @@ class FoodViewModelTest {
 
     @Test
     fun `a place shared from Maps fills the form, and a link alone looks up the name`() = runTest {
+        food.lookupArea = "Hamamatsu"
+        food.lookupCategory = PlaceCategory.Eat
+        food.lookupFood = "Yakiniku"
         val shared = PlaceFormViewModel(SavedStateHandle(PlaceFormRoute(shared = "Hanabi Grill\nhttps://maps.app.goo.gl/AbC")), food, bus, alarm, clock)
         assertEquals("Hanabi Grill", shared.state.value.fields?.name)
         assertEquals("https://maps.app.goo.gl/AbC", shared.state.value.fields?.mapUrl)
+        assertEquals("Hamamatsu", shared.state.value.fields?.area)
+        assertEquals("Yakiniku", shared.state.value.fields?.cuisine)
 
         food.lookupName = "Menya Kaze"
+        food.lookupFood = "Ramen"
         val linkOnly = PlaceFormViewModel(SavedStateHandle(PlaceFormRoute(shared = "https://maps.app.goo.gl/xyz")), food, bus, alarm, clock)
         assertEquals("Menya Kaze", linkOnly.state.value.fields?.name)
+        assertEquals("Ramen", linkOnly.state.value.fields?.cuisine)
     }
 
     @Test

@@ -343,7 +343,7 @@ export function RestaurantDetail({ id }: { id: number }) {
         </div>
       )}
 
-      {beenOn && <Comments place={r} onChange={setR} />}
+      <Comments place={r} onChange={setR} />
 
       <button type="button" className="link danger" disabled={busy} onClick={remove}>
         {t('Delete this place')}

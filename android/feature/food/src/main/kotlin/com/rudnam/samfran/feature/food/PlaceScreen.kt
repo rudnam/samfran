@@ -306,7 +306,7 @@ fun PlaceScreen(state: PlaceUiState, actions: PlaceActions, onBack: () -> Unit, 
             }
         }
 
-        if (state.beenOn != null) Comments(state, actions)
+        Comments(state, actions)
 
         LinkButton(stringResource(R.string.delete_this_place), { confirmDelete = true }, enabled = !state.busy, danger = true)
     }

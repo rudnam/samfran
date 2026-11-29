@@ -257,7 +257,8 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     suspend fun rate(id: Long, stars: Int) = call { api.rate(id, NetworkStars(stars)) }
     suspend fun addComment(id: Long, body: String) = call { api.addComment(id, NetworkCommentInput(body)) }
     suspend fun deleteComment(id: Long, comment: Long) = call { api.deleteComment(id, comment) }
-    suspend fun lookup(url: String, position: Boolean) = call { api.lookup(NetworkLookup(url, position)) }
+    suspend fun lookup(url: String, position: Boolean, details: Boolean = false, name: String = "") =
+        call { api.lookup(NetworkLookup(url, position, details, name)) }
     suspend fun searchPlaces(q: String, lat: Double?, lng: Double?) = call { api.searchPlaces(q, lat, lng) }
     suspend fun suggestPlaces(q: String, lat: Double?, lng: Double?, session: String) = call { api.suggestPlaces(q, lat, lng, session) }
     suspend fun placeDetails(id: String, session: String) = call { api.placeDetails(id, session) }

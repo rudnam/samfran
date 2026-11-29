@@ -252,12 +252,20 @@ data class NetworkBeen(@SerialName("visited_on") val visitedOn: String)
 data class NetworkStars(val stars: Int)
 
 @Serializable
-data class NetworkLookup(val url: String, val position: Boolean = false)
+data class NetworkLookup(
+    val url: String,
+    val position: Boolean = false,
+    val details: Boolean = false,
+    val name: String = "",
+)
 
 @Serializable
 data class NetworkLookupResult(
     val name: String = "",
     @SerialName("map_url") val mapUrl: String = "",
+    val area: String = "",
+    val category: String = "",
+    val food: String = "",
     val lat: Double? = null,
     val lng: Double? = null,
     @SerialName("found_by_name") val foundByName: Boolean = false,

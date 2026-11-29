@@ -276,10 +276,13 @@ func TestRestaurantComments(t *testing.T) {
 	fran.do("POST", "/api/restaurants", map[string]string{"name": "Kaze Ramen"}, &place)
 	path := "/api/restaurants/" + itoa(place.ID)
 
-	// Not been yet: nothing to comment on.
-	if code := fran.do("POST", path+"/comments", map[string]string{"body": "can't wait"}, nil); code != 409 {
-		t.Errorf("comment before been: %d, want 409", code)
+	// Want-to-go places can be commented on too.
+	var c commentsJSON
+	if code := fran.do("POST", path+"/comments", map[string]string{"body": "can't wait"}, &c); code != 201 ||
+		len(c.Comments) != 1 || c.Comments[0].Body != "can't wait" || !c.Comments[0].Me {
+		t.Fatalf("comment before been: %d %+v", code, c)
 	}
+	fran.do("DELETE", path+"/comments/"+itoa(c.Comments[0].ID), nil, nil)
 	fran.do("PUT", path+"/been", map[string]string{"visited_on": "2026-11-01"}, nil)
 	for _, body := range []string{"", "   ", strings.Repeat("あ", 1001)} {
 		if code := fran.do("POST", path+"/comments", map[string]string{"body": body}, nil); code != 400 {
@@ -287,7 +290,6 @@ func TestRestaurantComments(t *testing.T) {
 		}
 	}
 
-	var c commentsJSON
 	if code := fran.do("POST", path+"/comments", map[string]string{"body": " The broth was perfect "}, &c); code != 201 ||
 		len(c.Comments) != 1 || c.Comments[0].Body != "The broth was perfect" || !c.Comments[0].Me {
 		t.Fatalf("fran comments: %d %+v", code, c)

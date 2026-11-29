@@ -239,8 +239,23 @@ export const api = {
   setCoverPosition: (id: number, x: number, y: number) => request<Restaurant>('PUT', `/api/restaurants/${id}/cover`, { x, y }),
   /** The place's name from a Google Maps link, '' if it can't be read. */
   /** position: also find lat/lng by the place's name when the link has none (found_by_name). */
-  lookupMap: (url: string, position = false) =>
-    request<{ name: string; map_url: string; lat?: number; lng?: number; found_by_name?: boolean }>('POST', '/api/restaurants/lookup', { url, position }),
+  /** details: also fill area, category, food, and coordinates via Google Places when configured. */
+  lookupMap: (url: string, position = false, details = false, name = '') =>
+    request<{
+      name: string;
+      map_url: string;
+      area?: string;
+      category?: string;
+      food?: string;
+      lat?: number;
+      lng?: number;
+      found_by_name?: boolean;
+    }>('POST', `/api/restaurants/lookup?${new URLSearchParams({ lang: language() })}`, {
+      url,
+      position,
+      ...(details ? { details: true } : {}),
+      ...(name ? { name } : {}),
+    }),
   /** Places to eat whose names match q (2+ characters), from OpenStreetMap; near ones first when near is given. */
   searchPlaces: (q: string, near?: { lat: number; lng: number }) =>
     request<FoundPlace[]>('GET', `/api/restaurants/search?${new URLSearchParams({ q, ...(near ? { lat: String(near.lat), lng: String(near.lng) } : {}) })}`),

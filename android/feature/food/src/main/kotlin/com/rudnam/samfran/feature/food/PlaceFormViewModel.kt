@@ -146,8 +146,8 @@ class PlaceFormViewModel @Inject constructor(
                 if (here != null) near = here
             }
         }
-        // Shared from Maps with only a link: ask the server for the name.
-        _state.value.fields?.let { f -> if (route.shared != null && f.name.isBlank() && f.mapUrl.isNotBlank()) nameFromLink(f.mapUrl) }
+        // Shared from Maps: look up details (and name if missing) from the link.
+        _state.value.fields?.let { f -> if (route.shared != null && f.mapUrl.isNotBlank()) detailsFromLink(f.mapUrl, f.name) }
     }
 
     override fun set(fields: RestaurantFields) = _state.update { it.copy(fields = fields) }
@@ -220,25 +220,39 @@ class PlaceFormViewModel @Inject constructor(
         val f = _state.value.fields ?: return
         val shared = Shared.parse(text)
         if (shared.url.isNotEmpty() && shared.url != text.trim()) {
-            // "Name\nhttps://maps…" goes into both fields.
+            // "Name\nhttps://maps…" goes into both fields and looks up details.
             _state.update { it.copy(fields = f.copy(mapUrl = shared.url, name = f.name.ifBlank { shared.name })) }
-            if (f.name.isBlank() && shared.name.isBlank()) nameFromLink(shared.url)
+            detailsFromLink(shared.url, f.name.ifBlank { shared.name })
             return
         }
         val url = text.trim()
         _state.update { it.copy(fields = f.copy(mapUrl = url)) }
-        nameFromLink(url)
+        detailsFromLink(url, f.name)
     }
 
-    /** Fills in the name from a Maps link while it's still empty. */
-    private fun nameFromLink(url: String) {
-        if (!Shared.isMapsLink(url) || _state.value.fields?.name?.isNotBlank() == true) return
+    /** Fills in the name and details from a Maps link without overwriting user-entered fields. */
+    private fun detailsFromLink(url: String, hintName: String = "") {
+        if (!Shared.isMapsLink(url)) return
         _state.update { it.copy(lookingUp = true) }
         viewModelScope.launch {
-            val name = (food.lookup(url) as? Outcome.Done)?.value?.name.orEmpty()
+            val info = (food.lookup(url, details = true, name = hintName) as? Outcome.Done)?.value
             _state.update { s ->
                 val f = s.fields
-                s.copy(lookingUp = false, fields = if (f != null && f.name.isBlank() && name.isNotEmpty()) f.copy(name = name) else f)
+                if (f == null || info == null) {
+                    s.copy(lookingUp = false)
+                } else {
+                    s.copy(
+                        lookingUp = false,
+                        fields = f.copy(
+                            name = f.name.ifBlank { info.name },
+                            area = f.area.ifBlank { info.area },
+                            cuisine = f.cuisine.ifBlank { info.food },
+                            category = info.category?.takeUnless { s.categoryPicked } ?: f.category,
+                            lat = f.lat ?: info.lat,
+                            lng = f.lng ?: info.lng,
+                        ),
+                    )
+                }
             }
         }
     }

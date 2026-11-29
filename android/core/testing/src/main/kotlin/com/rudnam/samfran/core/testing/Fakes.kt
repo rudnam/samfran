@@ -101,6 +101,9 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
     val list = MutableStateFlow(places)
     var next: Outcome<Nothing>? = null
     var lookupName = ""
+    var lookupArea = ""
+    var lookupCategory: PlaceCategory? = null
+    var lookupFood = ""
     var places: List<com.rudnam.samfran.core.model.FoundPlace> = Samples.places
     private var nextId = 100L
 
@@ -215,8 +218,18 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
 
     override suspend fun deleteComment(id: Long, comment: Long) = change(id) { r -> r.copy(comments = r.comments.filter { it.id != comment }) }
 
-    override suspend fun lookup(url: String, position: Boolean): Outcome<MapLookup> =
-        next ?: Outcome.Done(MapLookup(lookupName, if (position) 34.97 else null, if (position) 138.38 else null, false))
+    override suspend fun lookup(url: String, position: Boolean, details: Boolean, name: String): Outcome<MapLookup> =
+        next ?: Outcome.Done(
+            MapLookup(
+                name = lookupName,
+                lat = if (position || details) 34.97 else null,
+                lng = if (position || details) 138.38 else null,
+                foundByName = false,
+                area = if (details) lookupArea else "",
+                category = if (details) lookupCategory else null,
+                food = if (details) lookupFood else "",
+            ),
+        )
 
     /** The sessions searches and details were asked in, in order. */
     val sessions = mutableListOf<String>()

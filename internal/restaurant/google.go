@@ -249,6 +249,29 @@ func shortAddress(s string) string {
 	return s
 }
 
+type googlePlaceDetail struct {
+	ID          string `json:"id"`
+	DisplayName struct {
+		Text string `json:"text"`
+	} `json:"displayName"`
+	AddressComponents []struct {
+		LongText string   `json:"longText"`
+		Types    []string `json:"types"`
+	} `json:"addressComponents"`
+	Location struct {
+		Latitude  float64 `json:"latitude"`
+		Longitude float64 `json:"longitude"`
+	} `json:"location"`
+	Types                  []string `json:"types"`
+	PrimaryType            string   `json:"primaryType"`
+	PrimaryTypeDisplayName struct {
+		Text string `json:"text"`
+	} `json:"primaryTypeDisplayName"`
+	GoogleMapsURI string `json:"googleMapsUri"`
+}
+
+const detailFields = "id,displayName,addressComponents,location,types,primaryType,primaryTypeDisplayName,googleMapsUri"
+
 // details is the picked place: name, area, street, position, Google Maps
 // link, category and, when its type says what kind of place it is, Food. The name and
 // address are always in Japanese, as on the shop's sign and in Maps; Food is
@@ -260,30 +283,46 @@ func (g *googlePlaces) details(ctx context.Context, id, lang, session string) (F
 	if session != "" {
 		v.Set("sessionToken", session)
 	}
-	var p struct {
-		ID          string `json:"id"`
-		DisplayName struct {
-			Text string `json:"text"`
-		} `json:"displayName"`
-		AddressComponents []struct {
-			LongText string   `json:"longText"`
-			Types    []string `json:"types"`
-		} `json:"addressComponents"`
-		Location struct {
-			Latitude  float64 `json:"latitude"`
-			Longitude float64 `json:"longitude"`
-		} `json:"location"`
-		Types                  []string `json:"types"`
-		PrimaryType            string   `json:"primaryType"`
-		PrimaryTypeDisplayName struct {
-			Text string `json:"text"`
-		} `json:"primaryTypeDisplayName"`
-		GoogleMapsURI string `json:"googleMapsUri"`
-	}
-	mask := "id,displayName,addressComponents,location,types,primaryType,primaryTypeDisplayName,googleMapsUri"
-	if err := g.do(ctx, http.MethodGet, "places/"+id+"?"+v.Encode(), nil, mask, &p); err != nil {
+	var p googlePlaceDetail
+	if err := g.do(ctx, http.MethodGet, "places/"+id+"?"+v.Encode(), nil, detailFields, &p); err != nil {
 		return FoundPlace{}, err
 	}
+	return parseGoogleDetail(p, lang), nil
+}
+
+// findByLink resolves a place shared from Google Maps (its name, and
+// optionally coordinates from the link) to full place details so the form
+// can auto-populate Area, Kind, Category, and coordinates.
+func (g *googlePlaces) findByLink(ctx context.Context, query string, near *[2]float64, lang string) (FoundPlace, bool) {
+	body := map[string]any{
+		"textQuery":    query,
+		"languageCode": "ja",
+		"regionCode":   "jp",
+		"pageSize":     1,
+	}
+	if near != nil {
+		body["locationBias"] = map[string]any{"circle": map[string]any{
+			"center": map[string]float64{"latitude": near[0], "longitude": near[1]},
+			"radius": 500.0,
+		}}
+	} else {
+		body["locationRestriction"] = japan
+	}
+	var out struct {
+		Places []googlePlaceDetail `json:"places"`
+	}
+	mask := "places.id,places.displayName,places.addressComponents,places.location,places.types,places.primaryType,places.primaryTypeDisplayName,places.googleMapsUri"
+	if err := g.do(ctx, http.MethodPost, "places:searchText", body, mask, &out); err != nil || len(out.Places) == 0 {
+		return FoundPlace{}, false
+	}
+	found := parseGoogleDetail(out.Places[0], lang)
+	if near != nil && geo.Meters(near[0], near[1], found.Lat, found.Lng) > 1000 {
+		return FoundPlace{}, false
+	}
+	return found, true
+}
+
+func parseGoogleDetail(p googlePlaceDetail, lang string) FoundPlace {
 	component := func(kind string) string {
 		for _, c := range p.AddressComponents {
 			if slices.Contains(c.Types, kind) {
@@ -326,7 +365,7 @@ func (g *googlePlaces) details(ctx context.Context, id, lang, session string) (F
 		Food:     food,
 		MapURL:   mapLink(p.GoogleMapsURI),
 		Source:   SourceGoogle,
-	}, nil
+	}
 }
 
 // primaryCategory is a place's category, its primary type first: a café
