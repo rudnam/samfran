@@ -201,7 +201,7 @@ class LockWatcher : Service() {
             val nm = c.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel_lock_watch), NotificationManager.IMPORTANCE_MIN))
             return Notification.Builder(c, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_lock)
+                .setSmallIcon(R.drawable.ic_stat_bear)
                 .setContentTitle(c.getString(R.string.lock_watch_title))
                 .setContentText(c.getString(R.string.lock_watch_text))
                 .setContentIntent(ShiftPrompt.open(c, 30, "locks"))
