@@ -113,7 +113,7 @@ internal fun NextShiftContent(state: ShiftWidgetState, everyone: Boolean = false
                 // One row: the shift on the left, whole (it needs about 150dp), the days that fit beside it.
                 oneRow -> CompactShift(context, state, days = daysThatFit(inner - 150.dp, 27.dp), labels = size.height >= 60.dp)
                 size.width >= NextShiftWidget.FULL.width && size.height >= NextShiftWidget.FULL.height ->
-                    FullShift(context, state, days = daysThatFit(inner, 30.dp), everyone = everyone, height = size.height)
+                    FullShift(context, state, days = daysThatFit(inner, 30.dp), everyone = everyone, height = size.height, chip = size.width >= 200.dp)
                 else -> TightShift(context, state, days = daysThatFit(inner, 27.dp), square = if (size.height < 120.dp) 22.dp else 26.dp, chip = size.width >= 170.dp)
             }
         }
@@ -211,7 +211,7 @@ internal fun coworkerLines(context: Context, next: ShiftDay, everyone: Boolean, 
 }
 
 @Composable
-private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: Int, everyone: Boolean, height: Dp) {
+private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: Int, everyone: Boolean, height: Dp, chip: Boolean) {
     val next = state.next
     val title = when {
         state.onNow && state.person.isNotEmpty() -> context.getString(R.string.widget_shift_of, state.person)
@@ -225,8 +225,11 @@ private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: In
             if (next != null) {
                 Spacer(GlanceModifier.width(6.dp))
                 EveryoneButton(context, everyone)
-                Spacer(GlanceModifier.width(6.dp))
-                CodeChip(ShiftCodes.shown(next.code))
+                // Narrow, the code would crowd the title: the headline says what the shift is.
+                if (chip) {
+                    Spacer(GlanceModifier.width(6.dp))
+                    CodeChip(ShiftCodes.shown(next.code))
+                }
             }
         }
         Spacer(GlanceModifier.height(4.dp))
