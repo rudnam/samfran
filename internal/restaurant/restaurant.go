@@ -94,6 +94,11 @@ type Restaurant struct {
 	CoverX       int     `json:"cover_x"`
 	CoverY       int     `json:"cover_y"`
 	PhotoCount   int     `json:"photo_count"`
+	// NameEn and AreaEn are the name and area in English, from Google, for
+	// the list's search: "starbucks" finds スターバックス (english.go). Empty
+	// until looked up, and when Google has no English for them.
+	NameEn string `json:"name_en"`
+	AreaEn string `json:"area_en"`
 	// What was written about visits (those with a note), newest first, so a
 	// search can find "where did we have that?".
 	VisitNotes []VisitNote `json:"visit_notes,omitempty"`
@@ -134,7 +139,9 @@ const selectRestaurants = `
 		coalesce(r.cover_photo_id, (SELECT max(p.id) FROM restaurant_photos p WHERE p.restaurant_id = r.id)),
 		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_x END,
 		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_y END,
-		(SELECT count(*) FROM restaurant_photos p WHERE p.restaurant_id = r.id)
+		(SELECT count(*) FROM restaurant_photos p WHERE p.restaurant_id = r.id),
+		CASE WHEN r.english_of = r.name || E'\n' || r.area THEN r.name_en ELSE '' END,
+		CASE WHEN r.english_of = r.name || E'\n' || r.area THEN r.area_en ELSE '' END
 	FROM restaurants r
 	LEFT JOIN users u ON u.id = r.added_by
 	LEFT JOIN space_members m ON m.user_id = r.added_by`
@@ -152,7 +159,7 @@ func (s *Store) query(ctx context.Context, me int64, where string, args ...any) 
 		var addedName, addedEmail string
 		var cover sql.NullInt64
 		if err := rows.Scan(&r.ID, &r.Name, &r.Area, &r.Cuisine, &r.Category, &r.Lat, &r.Lng, &r.MapURL, &r.Notes, &addedName, &addedEmail,
-			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.CoverX, &r.CoverY, &r.PhotoCount); err != nil {
+			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.CoverX, &r.CoverY, &r.PhotoCount, &r.NameEn, &r.AreaEn); err != nil {
 			return nil, err
 		}
 		if cover.Valid {
@@ -482,8 +489,8 @@ type Handler struct {
 	// google finds places with Google Places when it has a key (google.go);
 	// nil without one.
 	google *googlePlaces
-	// Locate turns on the background lookup of places' positions
-	// (locate.go); locating is its state.
+	// Locate turns on the background lookups (locate.go): positions, and
+	// with Google, English names; locating is their state.
 	Locate   bool
 	locating locating
 	// MapKey is the Google Maps JavaScript API key the web page's map uses
@@ -580,7 +587,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if slices.ContainsFunc(list, func(x Restaurant) bool { return x.Lat == nil }) {
-		h.locateSoon(space.SpaceFrom(r), false)
+		h.lookUpSoon(space.SpaceFrom(r), false)
 	}
 	httpx.WriteJSON(w, http.StatusOK, list)
 	return nil
@@ -703,7 +710,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	}
 	h.log(r, "restaurant_added", id, map[string]any{"name": f.Name, "been": in.Visit != nil, "stars": in.Stars})
 	if f.Lat == nil {
-		h.locateSoon(sp, true)
+		h.lookUpSoon(sp, true)
 	}
 	return h.respond(w, r, http.StatusCreated, id)
 }
@@ -754,7 +761,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	h.log(r, "restaurant_edited", id, nil)
-	h.locateSoon(space.SpaceFrom(r), true)
+	h.lookUpSoon(space.SpaceFrom(r), true)
 	return h.respond(w, r, http.StatusOK, id)
 }
 

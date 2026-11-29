@@ -186,4 +186,13 @@ class KanaTest {
         assertTrue(p.matches("松屋"))
         assertFalse(p.matches("yoshinoya"))
     }
+
+    @Test
+    fun `a place is found by its English name and area too`() {
+        val p = Restaurant(1, "スターバックス コーヒー", area = "浜松市", nameEn = "Starbucks Coffee", areaEn = "Hamamatsu")
+        assertTrue(p.matches("starbucks"))
+        assertTrue(p.matches("スターバックス"))
+        assertTrue(p.matches("Hamamatsu"))
+        assertFalse(p.matches("tullys"))
+    }
 }

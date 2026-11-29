@@ -76,10 +76,10 @@ func TestLocate(t *testing.T) {
 
 func TestLocateSoonIsOffUnlessOnAndWaitsBetweenRounds(t *testing.T) {
 	h := NewHandler(nil)
-	h.locateSoon(1, true) // off: nothing happens (with no store, a round would panic)
+	h.lookUpSoon(1, true) // off: nothing happens (with no store, a round would panic)
 	h.Locate = true
 	h.locating.last = map[int64]time.Time{1: time.Now()}
-	h.locateSoon(1, false) // a round just ran for this space: not again yet
+	h.lookUpSoon(1, false) // a round just ran for this space: not again yet
 }
 
 func decodeBody(r *http.Request, v any) { _ = json.NewDecoder(r.Body).Decode(v) }
