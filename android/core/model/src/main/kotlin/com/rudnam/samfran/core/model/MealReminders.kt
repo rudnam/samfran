@@ -1,5 +1,6 @@
 package com.rudnam.samfran.core.model
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -121,8 +122,19 @@ private fun resolveDayMeals(
 }
 
 /**
+ * How long after a day's last meal the next day's meals start. A shift's
+ * meals can carry over into the next morning (a night shift's dinner at
+ * 08:00 after it ends); that morning is the shift's, so the next day's
+ * meals before then are left out, rather than a day off's breakfast at
+ * 08:00 coming at the same time as the night shift's dinner.
+ */
+val MEAL_GAP: Duration = Duration.ofHours(3)
+
+/**
  * Computes upcoming meal reminders in chronological order from [days],
- * filtering to times strictly after [now].
+ * filtering to times strictly after [now]. Each day's meals follow its kind
+ * of shift; a day's meals that would come before the previous day's last
+ * meal, or less than [MEAL_GAP] after it, are left out.
  */
 fun computeMealReminders(
     days: List<ShiftDay>,
@@ -132,19 +144,32 @@ fun computeMealReminders(
 ): List<ScheduledMeal> {
     val defaults = defaultMealReminders()
     val out = mutableListOf<ScheduledMeal>()
-    for (day in days) {
+    // The previous day's last meal, and that day.
+    var lastMeal: Instant? = null
+    var lastDate: LocalDate? = null
+    for (day in days.sortedBy { it.date }) {
         val key = when (day.kind) {
-            ShiftKind.Work -> day.label.takeIf { it in MEAL_DAY_KEYS } ?: continue
+            ShiftKind.Work -> day.label.takeIf { it in MEAL_DAY_KEYS }
             ShiftKind.Off, ShiftKind.Leave, ShiftKind.Training, ShiftKind.Other -> "Off"
         }
-        val dayMeals = schedule[key] ?: defaults[key] ?: continue
+        val dayMeals = key?.let { schedule[it] ?: defaults[it] }
+        if (key == null || dayMeals == null) {
+            lastMeal = null
+            continue
+        }
+        val after = lastMeal?.takeIf { lastDate == day.date.minusDays(1) }?.plus(MEAL_GAP)
         val shiftStart = day.start?.atZoneSameInstant(zone)
+        var last: Instant? = null
         for ((meal, at) in resolveDayMeals(day.date, shiftStart, dayMeals, zone)) {
             val instant = at.toInstant()
+            if (after != null && instant.isBefore(after)) continue
+            last = instant
             if (instant.isAfter(now)) {
                 out += ScheduledMeal(at = instant, meal = meal, shiftKey = key)
             }
         }
+        lastMeal = last
+        lastDate = day.date
     }
     return out.sortedBy { it.at }
 }
