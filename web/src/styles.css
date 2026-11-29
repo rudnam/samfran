@@ -891,14 +891,6 @@ button.danger-text { color: var(--danger); }
   display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 420px; object-fit: cover;
   border-radius: var(--radius-lg); background: var(--sunken) center / cover no-repeat;
 }
-.cover-reposition-btn {
-  position: absolute; right: 10px; bottom: 10px;
-  padding: 6px 12px; min-height: auto; border-radius: 999px;
-  background: rgba(13, 11, 9, 0.65); color: #f4efe8;
-  font-size: var(--text-label-s); font-weight: 600;
-  backdrop-filter: blur(4px);
-}
-@media (hover: hover) { .cover-reposition-btn:hover { background: rgba(13, 11, 9, 0.82); } }
 .cover-hint {
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
   padding: 5px 12px; border-radius: 999px; pointer-events: none;

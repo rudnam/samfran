@@ -512,8 +512,8 @@ export const ja = {
   // A place's cover photo (Visits.tsx, RestaurantDetail.tsx).
   'Cover photo': 'カバー写真',
   'Make cover': 'カバーにする',
-  'Reposition': '位置を調整',
-  'Drag to reposition': 'ドラッグして位置を調整',
+  'Adjust cover': 'カバーを調整',
+  'Drag to adjust': 'ドラッグして調整',
   'Center': '中央に戻す',
   // Meal reminders
   'Meal reminders': '食事リマインダー',

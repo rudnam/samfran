@@ -183,9 +183,10 @@ test('photos: added to a visit as they were taken, shown in a strip, opened full
   await expect(page.locator('img.place-cover')).toHaveAttribute('src', photos[1].url);
   await expect(strip.getByRole('button', { name: /^Photo / })).toHaveCount(1);
 
-  // The cover's focal point can be repositioned and saved.
-  await page.getByRole('button', { name: 'Reposition' }).click();
-  const coverBox = page.getByRole('application', { name: 'Reposition' });
+  // The cover's focal point can be adjusted from the More menu and saved.
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Adjust cover' }).click();
+  const coverBox = page.getByRole('application', { name: 'Adjust cover' });
   await coverBox.focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowUp');

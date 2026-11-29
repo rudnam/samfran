@@ -1,7 +1,7 @@
 // One place: both ratings, notes, whether you've been, and, once you have,
 // each visit (with its photos) and what each of you said about it.
 import { BackLink } from '../../components/BackLink';
-import { useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { api, errorMessage, type Restaurant } from '../../api';
 import { useCached } from '../../cache';
 import { confirmDialog, Skeleton } from '../../components/Overlay';
@@ -23,11 +23,29 @@ export function RestaurantDetail({ id }: { id: number }) {
   // The date being picked for Mark as been, or null when closed.
   const [picking, setPicking] = useState<string | null>(null);
   const [repositioning, setRepositioning] = useState(false);
+  const [coverMenu, setCoverMenu] = useState(false);
+  const coverMenuBox = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: 50, y: 50 });
   const [dragging, setDragging] = useState(false);
   const coverImgRef = useRef<HTMLImageElement>(null);
   const dragStart = useRef<{ pointerId: number; clientX: number; clientY: number; startX: number; startY: number } | null>(null);
   const { space } = useSpace();
+
+  useEffect(() => {
+    if (!coverMenu) return;
+    function onDown(e: globalThis.PointerEvent) {
+      if (coverMenuBox.current && !coverMenuBox.current.contains(e.target as Node)) setCoverMenu(false);
+    }
+    function onKey(e: globalThis.KeyboardEvent) {
+      if (e.key === 'Escape') setCoverMenu(false);
+    }
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [coverMenu]);
 
   /** Runs a change that answers with the restaurant as it now is. */
   async function change(fn: () => Promise<Restaurant>) {
@@ -162,14 +180,46 @@ export function RestaurantDetail({ id }: { id: number }) {
 
   return (
     <section className="stack">
-      <BackLink href={href(beenOn ? 'home' : 'want')} label="Our places" />
+      <div className="row between">
+        <BackLink href={href(beenOn ? 'home' : 'want')} label="Our places" />
+        {r.cover && !repositioning && (
+          <div className="cat-menu" ref={coverMenuBox}>
+            <button
+              type="button"
+              className="icon-button"
+              aria-haspopup="menu"
+              aria-expanded={coverMenu}
+              aria-label={t('More')}
+              disabled={busy}
+              onClick={() => setCoverMenu(!coverMenu)}
+            >
+              <Icon name="more" size={20} />
+            </button>
+            {coverMenu && (
+              <div className="cat-menu-list end" role="menu" aria-label={t('More')}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={busy}
+                  onClick={() => {
+                    setCoverMenu(false);
+                    startReposition();
+                  }}
+                >
+                  {t('Adjust cover')}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
       {r.cover && (
         <>
           <div
             className={`place-cover-wrap${repositioning ? ' repositioning' : ''}${dragging ? ' dragging' : ''}`}
             tabIndex={repositioning ? 0 : undefined}
             role={repositioning ? 'application' : undefined}
-            aria-label={repositioning ? t('Reposition') : undefined}
+            aria-label={repositioning ? t('Adjust cover') : undefined}
             onPointerDown={onCoverPointerDown}
             onPointerMove={onCoverPointerMove}
             onPointerUp={onCoverPointerEnd}
@@ -189,13 +239,7 @@ export function RestaurantDetail({ id }: { id: number }) {
               decoding="async"
               draggable={false}
             />
-            {!repositioning ? (
-              <button type="button" className="cover-reposition-btn" disabled={busy} onClick={startReposition}>
-                {t('Reposition')}
-              </button>
-            ) : (
-              <span className="cover-hint">{t('Drag to reposition')}</span>
-            )}
+            {repositioning && <span className="cover-hint">{t('Drag to adjust')}</span>}
           </div>
           {repositioning && (
             <div className="cover-actions">

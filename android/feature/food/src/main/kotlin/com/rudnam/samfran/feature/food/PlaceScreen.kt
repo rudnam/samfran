@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
@@ -61,6 +64,7 @@ import com.rudnam.samfran.core.designsystem.component.PrimaryButton
 import com.rudnam.samfran.core.designsystem.component.SamFranCard
 import com.rudnam.samfran.core.designsystem.component.SecondaryButton
 import com.rudnam.samfran.core.designsystem.component.Skeleton
+import com.rudnam.samfran.core.designsystem.icon.LineIcon
 import com.rudnam.samfran.core.designsystem.icon.SamFranIcons
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.model.Comment
@@ -101,7 +105,34 @@ fun PlaceScreen(state: PlaceUiState, actions: PlaceActions, onBack: () -> Unit, 
     var draftY by rememberSaveable { mutableFloatStateOf(50f) }
     var coverBoxSize by remember { mutableStateOf(IntSize.Zero) }
     // Edit is the button beside Open in Maps, as on the website, not a second pencil up here.
-    SubPage(onBack = onBack, scrollEnabled = !repositioning) {
+    SubPage(
+        onBack = onBack,
+        scrollEnabled = !repositioning,
+        actions = {
+            val cover = state.place?.cover
+            if (cover != null && !repositioning) {
+                Box {
+                    var menu by remember { mutableStateOf(false) }
+                    IconButton(onClick = { menu = true }, enabled = !state.busy) {
+                        LineIcon(SamFranIcons.more, stringResource(R.string.more))
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surface) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.adjust_cover)) },
+                            onClick = {
+                                menu = false
+                                state.place?.let { p ->
+                                    draftX = p.coverX.toFloat()
+                                    draftY = p.coverY.toFloat()
+                                    repositioning = true
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    ) {
         val place = state.place
         if (place == null) {
             if (state.loaded) state.problem?.problem()?.let { ErrorText(it) } ?: ErrorText(stringResource(R.string.place_gone)) else Skeleton(rows = 5)
@@ -168,26 +199,9 @@ fun PlaceScreen(state: PlaceUiState, actions: PlaceActions, onBack: () -> Unit, 
                             modifier = Modifier.matchParentSize(),
                         )
                     }
-                    if (!repositioning) {
+                    if (repositioning) {
                         Text(
-                            stringResource(R.string.reposition_cover),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFFF4EFE8),
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(10.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xA60D0B09))
-                                .clickable(enabled = !state.busy, role = Role.Button) {
-                                    draftX = place.coverX.toFloat()
-                                    draftY = place.coverY.toFloat()
-                                    repositioning = true
-                                }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
-                    } else {
-                        Text(
-                            stringResource(R.string.drag_to_reposition),
+                            stringResource(R.string.drag_to_adjust),
                             style = MaterialTheme.typography.labelMedium,
                             color = Color(0xFFF4EFE8),
                             modifier = Modifier

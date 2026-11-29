@@ -168,8 +168,8 @@
     <string name="delete_photo_title">Delete this photo?</string>
     <!-- The photo the list shows for a place; any of its photos can be. -->
     <string name="is_cover">Cover photo</string>
-    <string name="reposition_cover">Reposition</string>
-    <string name="drag_to_reposition">Drag to reposition</string>
+    <string name="adjust_cover">Adjust cover</string>
+    <string name="drag_to_adjust">Drag to adjust</string>
     <string name="center_cover">Center</string>
     <string name="more">More</string>
     <string name="make_cover">Make cover</string>
