@@ -125,8 +125,8 @@ test('went again: visits newest first, each with its note; deleting the last one
 
 test('search by kana or romaji: hiragana, katakana and the ways of spelling it all find a place', async ({ page }) => {
   await signUp(page);
-  // Names and areas with no kanji are matched as they are; those with kanji by
-  // their readings, which Claude makes on the server (none in the tests).
+  // Names and areas in kana are matched as they are; those in kanji by their
+  // English names from Google (none in the tests: english_test.go).
   for (const [name, area] of [['ラーメンたろう', 'はままつ'], ['すしざんまい', 'つきじ'], ['カフェ まっちゃ', ''], ['Taco Loco', ''], ['焼肉 王', '東京']]) {
     expect((await page.request.post('/api/restaurants', { data: { name, area } })).status()).toBe(201);
   }

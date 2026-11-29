@@ -41,10 +41,10 @@ type locating struct {
 }
 
 // locateSoon looks up the space's places that have no position yet, in the
-// background, and reads the names not yet read (reading.go). now skips the
-// wait between rounds: something was just added or edited.
+// background, and with Google, their names in English (english.go). now
+// skips the wait between rounds: something was just added or edited.
 func (h *Handler) locateSoon(spaceID int64, now bool) {
-	if !h.Locate && h.reader == nil {
+	if !h.Locate {
 		return
 	}
 	h.locating.mu.Lock()
@@ -62,14 +62,13 @@ func (h *Handler) locateSoon(spaceID int64, now bool) {
 	round := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		if h.reader != nil {
-			if err := h.readSpace(ctx, spaceID); err != nil {
-				slog.WarnContext(ctx, "reading places' names failed", "space", spaceID, "err", err)
-			}
+		if err := h.locateSpace(ctx, spaceID); err != nil {
+			slog.WarnContext(ctx, "looking up places' positions failed", "space", spaceID, "err", err)
 		}
-		if h.Locate {
-			if err := h.locateSpace(ctx, spaceID); err != nil {
-				slog.WarnContext(ctx, "looking up places' positions failed", "space", spaceID, "err", err)
+		// After locating, so a place's position helps find it.
+		if h.google != nil {
+			if err := h.englishSpace(ctx, spaceID); err != nil {
+				slog.WarnContext(ctx, "looking up places' English names failed", "space", spaceID, "err", err)
 			}
 		}
 	}

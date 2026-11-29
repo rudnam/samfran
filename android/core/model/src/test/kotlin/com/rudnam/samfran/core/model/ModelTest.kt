@@ -163,7 +163,8 @@ class KanaTest {
             "tokyo" to "とうきょう", "toukyou" to "とうきょう", "tōkyō" to "とうきょう",
             "sushi" to "すし", "sush" to "すし", "shimbashi" to "しんばし", "matcha" to "まっちゃ",
             "ippudo" to "いっぷうどう", "cafe" to "カフェ", "jinja" to "じんじゃ", "tsukiji" to "つきじ",
-            "gyoza" to "ぎょうざ", "coco ichi" to "ここいちばんや", "hamamatsu" to "はままつし",
+            "gyoza" to "ぎょうざ", "coco ichi" to "ここいちばんや",
+            "まつや" to "Matsuya", "はままつ" to "Hamamatsu", "ヨシノヤ" to "Yoshinoya", "とうきょう" to "Tokyo",
         )
         for ((q, text) in cases) assertTrue("$q in $text", Kana.matches(q, listOf(text)))
         assertFalse(Kana.matches("kyoto", listOf("おおさか")))
@@ -171,8 +172,8 @@ class KanaTest {
     }
 
     @Test
-    fun `a place is found by its name's and area's readings`() {
-        val p = Restaurant(1, "松屋", area = "浜松市", reading = "まつや", areaReading = "はままつし")
+    fun `a place is found by its English name and area`() {
+        val p = Restaurant(1, "松屋", area = "浜松市", nameEn = "Matsuya", areaEn = "Hamamatsu")
         assertTrue(p.matches("Matsuya"))
         assertTrue(p.matches("はままつ"))
         assertTrue(p.matches("松屋"))

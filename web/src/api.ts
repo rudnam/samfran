@@ -108,9 +108,9 @@ export interface Restaurant {
   cover_x?: number;
   cover_y?: number;
   photo_count?: number;
-  /** How the name and area are read, in hiragana, for searching by kana or romaji; empty until read and for text without kanji. */
-  reading?: string;
-  area_reading?: string;
+  /** The name and area in English, from Google, for searching by kana or romaji; empty until looked up, and when Google has none. */
+  name_en?: string;
+  area_en?: string;
   /** Newest first; only from restaurant(id). */
   visits?: Visit[];
   /** Oldest first; only from restaurant(id), and left out when there are none. */

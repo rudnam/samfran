@@ -4,8 +4,9 @@ import java.text.Normalizer
 
 /**
  * Searching the list by kana or romaji, as the form's place search does:
- * "まつや", "マツヤ", "matsuya" and "matuya" all find 松屋 (by its reading,
- * internal/restaurant/reading.go), and "ramen" finds ラーメン. Text is turned
+ * "まつや", "マツヤ", "matsuya" and "matuya" all find 松屋 (by its English
+ * name, "Matsuya", from Google: internal/restaurant/english.go), and "ramen"
+ * finds ラーメン. Text is turned
  * into a loose romaji key: kana become romaji, the ways of spelling romaji
  * (shi/si, tsu/tu, chi/ti, fu/hu, ō/ou/oo) become one, and long vowels,
  * doubled letters, spaces and punctuation are dropped. Kanji stay as they

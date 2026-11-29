@@ -12,7 +12,6 @@ import (
 
 	"github.com/rudnam/samfran/internal/mailer"
 	"github.com/rudnam/samfran/internal/push"
-	"github.com/rudnam/samfran/internal/restaurant"
 	"github.com/rudnam/samfran/internal/shift"
 )
 
@@ -65,8 +64,7 @@ type Config struct {
 	SMTPPassword string
 	MailFrom     string
 	// AnthropicAPIKey, when set, lets the app read photos of shift sheets
-	// with Claude (internal/shift), and places' names, so the list can be
-	// searched by kana or romaji (internal/restaurant/reading.go).
+	// with Claude (internal/shift).
 	AnthropicAPIKey string
 	// GooglePlacesAPIKey, when set, finds places to eat with Google Places
 	// as their names are typed (internal/restaurant/google.go).
@@ -86,9 +84,6 @@ type Config struct {
 	// ShiftReader is not read from the environment; tests set a fake. When
 	// nil, one is made from AnthropicAPIKey.
 	ShiftReader shift.Reader
-	// PlaceReader is not read from the environment; tests set a fake. When
-	// nil, one is made from AnthropicAPIKey.
-	PlaceReader restaurant.Reader
 	// Mailer is not read from the environment; tests set a fake. When nil,
 	// one is built from the SMTP settings.
 	Mailer mailer.Sender
