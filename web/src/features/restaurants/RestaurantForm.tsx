@@ -361,11 +361,11 @@ export function RestaurantForm({ id, want, shared }: { id?: number; want?: boole
         <form className="card stack" onSubmit={submit}>
           {!id && (
             <div className="segmented" role="radiogroup" aria-label={t('Have you been?')}>
-              <button type="button" role="radio" aria-checked={been} className={been ? 'on' : ''} onClick={() => setBeen(true)}>
-                {t('Been there')}
-              </button>
               <button type="button" role="radio" aria-checked={!been} className={!been ? 'on' : ''} onClick={() => setBeen(false)}>
                 {t('Want to go')}
+              </button>
+              <button type="button" role="radio" aria-checked={been} className={been ? 'on' : ''} onClick={() => setBeen(true)}>
+                {t('Been there')}
               </button>
             </div>
           )}

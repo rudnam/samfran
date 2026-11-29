@@ -169,11 +169,11 @@ export function RestaurantsPage({ tab }: { tab: Tab }) {
           </a>
         </div>
         <nav className="tabs-seg" aria-label={t('Lists')}>
-          <a className={tab === 'been' ? 'active' : ''} href={href('home')} aria-current={tab === 'been' ? 'page' : undefined}>
-            {t('Been there')} <span className="count">{list ? been.length : ''}</span>
-          </a>
           <a className={tab === 'want' ? 'active' : ''} href={href('want')} aria-current={tab === 'want' ? 'page' : undefined}>
             {t('Want to go')} <span className="count">{list ? want.length : ''}</span>
+          </a>
+          <a className={tab === 'been' ? 'active' : ''} href={href('home')} aria-current={tab === 'been' ? 'page' : undefined}>
+            {t('Been there')} <span className="count">{list ? been.length : ''}</span>
           </a>
         </nav>
         {list && list.length > 0 && (
