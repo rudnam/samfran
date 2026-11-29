@@ -308,8 +308,7 @@ class FoodViewModelTest {
         food.lookupArea = "Hamamatsu"
         food.lookupCategory = PlaceCategory.Eat
         food.lookupFood = "Yakiniku"
-        val shared = PlaceFormViewModel(SavedStateHandle(PlaceFormRoute(shared = "Hanabi Grill
-https://maps.app.goo.gl/AbC")), food, bus, alarm, clock)
+        val shared = PlaceFormViewModel(SavedStateHandle(PlaceFormRoute(shared = "Hanabi Grill\nhttps://maps.app.goo.gl/AbC")), food, bus, alarm, clock)
         assertFalse(shared.state.value.been)
         assertEquals("Hanabi Grill", shared.state.value.fields?.name)
         assertEquals("https://maps.app.goo.gl/AbC", shared.state.value.fields?.mapUrl)
