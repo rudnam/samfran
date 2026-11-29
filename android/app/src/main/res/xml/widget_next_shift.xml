@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Next shift widget (widget/NextShiftWidget.kt): 4×2 to start with, from 2×1 up; redrawn every half hour, and whenever the app syncs. -->
+<!-- The Next shift widget (widget/NextShiftWidget.kt): 4×2 to start with, from 2×1 up, with the days ahead that fit; redrawn every half hour, and whenever the app syncs. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_shift_description"
     android:initialLayout="@layout/glance_default_loading_layout"

@@ -2,6 +2,7 @@ package com.rudnam.samfran.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,11 +36,15 @@ import java.time.format.TextStyle as DateTextStyle
 
 /**
  * The Next shift widget: the shift on now or the next one (when, what kind,
- * the times, who's on it too), and, when it's big enough, the week ahead as
- * the Shifts calendar's coloured squares. Tapping it opens the Shifts tab.
+ * the times, who's on it too), and the days ahead as the Shifts calendar's
+ * coloured squares, as many as fit: beside the shift when it's one row high,
+ * under it when taller. Tapping it opens the Shifts tab.
+ *
+ * Drawn at the size it really is ([SizeMode.Exact]), so how many days fit
+ * follows the launcher's cells rather than the nearest of a few fixed sizes.
  */
 class NextShiftWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(COMPACT, MEDIUM, LARGE))
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = Widgets.shiftState(context)
@@ -47,14 +52,14 @@ class NextShiftWidget : GlanceAppWidget() {
     }
 
     companion object {
-        /** One row: when and what, and the times. */
-        val COMPACT = DpSize(110.dp, 40.dp)
+        /** From this height, the days go under the shift rather than beside it. */
+        val TWO_ROWS = 100.dp
 
-        /** With whose shift it is, the code and who else is on. */
-        val MEDIUM = DpSize(150.dp, 100.dp)
+        /** From this size, the full card: whose shift it is, the code, who else is on, then the days. */
+        val FULL = DpSize(140.dp, 165.dp)
 
-        /** With the week ahead. */
-        val LARGE = DpSize(250.dp, 165.dp)
+        /** The frame's padding on each side (WidgetFrame). */
+        val SIDE = 14.dp
     }
 }
 
@@ -62,11 +67,15 @@ class NextShiftWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget = NextShiftWidget()
 }
 
+/** How many days of [each] fit in [room], up to the seven [ShiftWidgetState.Shifts.week] holds; none if fewer than three. */
+internal fun daysThatFit(room: Dp, each: Dp): Int = (room.value / each.value).toInt().coerceAtMost(7).takeIf { it >= 3 } ?: 0
+
 @Composable
 internal fun NextShiftContent(state: ShiftWidgetState) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val oneRow = size.height < NextShiftWidget.MEDIUM.height
+    val oneRow = size.height < NextShiftWidget.TWO_ROWS
+    val inner = size.width - NextShiftWidget.SIDE * 2
     WidgetFrame(actionStartActivity(Widgets.shiftsLink(context)), oneRow = oneRow) {
         when (state) {
             ShiftWidgetState.Empty -> Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -74,8 +83,11 @@ internal fun NextShiftContent(state: ShiftWidgetState) {
                 WidgetText(context.getString(R.string.widget_open_app), 14.sp, maxLines = 2)
             }
             is ShiftWidgetState.Shifts -> when {
-                oneRow || size.width < NextShiftWidget.MEDIUM.width -> CompactShift(context, state)
-                else -> FullShift(context, state, week = size.height >= NextShiftWidget.LARGE.height && size.width >= NextShiftWidget.LARGE.width)
+                // One row: the shift on the left, whole (it needs about 150dp), the days that fit beside it.
+                oneRow -> CompactShift(context, state, days = daysThatFit(inner - 150.dp, 27.dp), labels = size.height >= 60.dp)
+                size.width >= NextShiftWidget.FULL.width && size.height >= NextShiftWidget.FULL.height ->
+                    FullShift(context, state, days = daysThatFit(inner, 30.dp))
+                else -> TightShift(context, state, days = daysThatFit(inner, 27.dp), square = if (size.height < 120.dp) 22.dp else 26.dp, chip = size.width >= 170.dp)
             }
         }
     }
@@ -100,26 +112,60 @@ private fun times(context: Context, state: ShiftWidgetState.Shifts, next: ShiftD
 }
 
 @Composable
-private fun CompactShift(context: Context, state: ShiftWidgetState.Shifts) {
+private fun CompactShift(context: Context, state: ShiftWidgetState.Shifts, days: Int, labels: Boolean) {
     val next = state.next
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+            if (next == null) {
+                WidgetText(context.getString(R.string.widget_no_shifts), 14.sp, WidgetColors.muted, maxLines = 2)
+            } else {
+                WidgetColors.dot(next.tone)?.let {
+                    Dot(it, 10.dp)
+                    Spacer(GlanceModifier.width(8.dp))
+                }
+                Column {
+                    WidgetText(headline(context, state, next), 14.sp, bold = true)
+                    times(context, state, next).takeIf { it.isNotEmpty() }?.let { WidgetText(it, 12.sp, WidgetColors.muted) }
+                }
+            }
+        }
+        if (days > 0) {
+            Spacer(GlanceModifier.width(6.dp))
+            Days(context, state, days, square = 22.dp, labels = labels, fill = false)
+        }
+    }
+}
+
+/**
+ * Two cells high, or narrow: the shift in two lines (when and what, with the
+ * code beside it if there's room; the times), and the days under it.
+ */
+@Composable
+private fun TightShift(context: Context, state: ShiftWidgetState.Shifts, days: Int, square: Dp, chip: Boolean) {
+    val next = state.next
+    Column(GlanceModifier.fillMaxSize(), verticalAlignment = if (days > 0) Alignment.Top else Alignment.CenterVertically) {
         if (next == null) {
             WidgetText(context.getString(R.string.widget_no_shifts), 14.sp, WidgetColors.muted, maxLines = 2)
-            return@Row
+        } else {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                WidgetColors.dot(next.tone)?.let {
+                    Dot(it, 9.dp)
+                    Spacer(GlanceModifier.width(6.dp))
+                }
+                WidgetText(headline(context, state, next), 15.sp, bold = true, modifier = GlanceModifier.defaultWeight())
+                if (chip) CodeChip(ShiftCodes.shown(next.code))
+            }
+            times(context, state, next).takeIf { it.isNotEmpty() }?.let { WidgetText(it, 13.sp) }
         }
-        WidgetColors.dot(next.tone)?.let {
-            Dot(it, 10.dp)
-            Spacer(GlanceModifier.width(8.dp))
-        }
-        Column {
-            WidgetText(headline(context, state, next), 14.sp, bold = true)
-            times(context, state, next).takeIf { it.isNotEmpty() }?.let { WidgetText(it, 12.sp, WidgetColors.muted) }
+        if (days > 0) {
+            Spacer(GlanceModifier.defaultWeight())
+            Days(context, state, days, square = square, labels = true, fill = true)
         }
     }
 }
 
 @Composable
-private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, week: Boolean) {
+private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: Int) {
     val next = state.next
     val title = when {
         state.onNow && state.person.isNotEmpty() -> context.getString(R.string.widget_shift_of, state.person)
@@ -127,7 +173,7 @@ private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, week: Bo
         state.person.isNotEmpty() -> context.getString(R.string.widget_next_shift_of, state.person)
         else -> context.getString(R.string.widget_next_shift)
     }
-    Column(GlanceModifier.fillMaxSize(), verticalAlignment = if (week) Alignment.Top else Alignment.CenterVertically) {
+    Column(GlanceModifier.fillMaxSize(), verticalAlignment = if (days > 0) Alignment.Top else Alignment.CenterVertically) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             WidgetText(title, 12.sp, WidgetColors.accentInk, bold = true, modifier = GlanceModifier.defaultWeight())
             if (next != null) CodeChip(ShiftCodes.shown(next.code))
@@ -148,9 +194,9 @@ private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, week: Bo
                 WidgetText(context.getString(R.string.widget_with, it.joinToString(", ")), 12.sp, WidgetColors.muted)
             }
         }
-        if (week) {
+        if (days > 0) {
             Spacer(GlanceModifier.defaultWeight())
-            Week(context, state)
+            Days(context, state, days, square = 28.dp, labels = true, fill = true)
         }
     }
 }
@@ -167,24 +213,33 @@ private fun CodeChip(code: String) {
     }
 }
 
-/** Today and the six days after it, each a weekday over the day's square; today's in the accent. */
+/**
+ * Today and the [count] - 1 days after it, each a weekday over the day's
+ * square; today's in the accent. [fill]: spread across the width; otherwise
+ * packed at their own width (beside the shift, one row high). Without
+ * [labels] (too low for them) just the squares.
+ */
 @Composable
-private fun Week(context: Context, state: ShiftWidgetState.Shifts) {
+private fun Days(context: Context, state: ShiftWidgetState.Shifts, count: Int, square: Dp, labels: Boolean, fill: Boolean) {
     val locale = context.resources.configuration.locales[0]
-    Row(GlanceModifier.fillMaxWidth()) {
-        state.week.forEach { w ->
-            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val small = square < 26.dp
+    Row(if (fill) GlanceModifier.fillMaxWidth() else GlanceModifier, verticalAlignment = Alignment.CenterVertically) {
+        state.week.take(count).forEach { w ->
+            val cell = if (fill) GlanceModifier.defaultWeight() else GlanceModifier.width(square + 4.dp)
+            Column(cell, horizontalAlignment = Alignment.CenterHorizontally) {
                 val today = w.date == state.today
-                WidgetText(
-                    weekday(w.date.dayOfWeek, locale),
-                    10.sp,
-                    if (today) WidgetColors.accentInk else WidgetColors.muted,
-                    bold = today,
-                )
-                Spacer(GlanceModifier.height(2.dp))
+                if (labels) {
+                    WidgetText(
+                        weekday(w.date.dayOfWeek, locale),
+                        if (small) 9.sp else 10.sp,
+                        if (today) WidgetColors.accentInk else WidgetColors.muted,
+                        bold = today,
+                    )
+                    Spacer(GlanceModifier.height(if (small) 1.dp else 2.dp))
+                }
                 val (bg, ink) = WidgetColors.square(w.day?.tone)
-                Box(GlanceModifier.size(28.dp).cornerRadius(8.dp).background(bg), contentAlignment = Alignment.Center) {
-                    WidgetText(w.day?.mark.orEmpty(), 11.sp, ink, bold = true)
+                Box(GlanceModifier.size(square).cornerRadius(if (small) 6.dp else 8.dp).background(bg), contentAlignment = Alignment.Center) {
+                    WidgetText(w.day?.mark.orEmpty(), if (small) 10.sp else 11.sp, ink, bold = true)
                 }
             }
         }
