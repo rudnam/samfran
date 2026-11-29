@@ -1,13 +1,16 @@
-// Searching the list by kana or romaji, as the form's place search does:
-// "まつや", "マツヤ", "matsuya" and "matuya" all find 松屋, "hamamatsu" finds
-// 浜松市, and "ramen" finds ラーメン. Text is turned into a loose romaji key:
-// kana become romaji, the ways of spelling romaji (shi/si, tsu/tu, chi/ti,
-// fu/hu, ō/ou/oo) become one, and long vowels, doubled letters, spaces and
-// punctuation are dropped. Kanji are read by each one's readings
-// (kanji/kanji-readings.txt, from KANJIDIC2: on, kun and name readings), so
-// 松屋 is まつ or しょう, then や or おく; any way of reading it matches. It's
-// all on the device: nothing is asked of anyone. The Android app does the
-// same (core/model/…/Kana.kt); keep them alike.
+// The Places list's search. What's typed, in kanji, kana or romaji, is looked
+// for in each place's texts: its name and area, each also in English (from
+// Google, internal/restaurant/english.go), its kind and notes. "まつや",
+// "マツヤ", "matsuya" and "matuya" all find 松屋, "hamamatsu" finds 浜松市,
+// "ramen" ラーメン, and "starbucks" スターバックス (by "Starbucks").
+//
+// Text is turned into a loose romaji key: kana become romaji, the ways of
+// spelling romaji (shi/si, tsu/tu, chi/ti, fu/hu, ō/ou/oo) become one, and
+// long vowels, doubled letters, spaces and punctuation are dropped. Kanji are
+// read by each one's readings (kanji/kanji-readings.txt, from KANJIDIC2: on,
+// kun and name readings), so 松屋 is まつ or しょう, then や or おく; any way of
+// reading it matches. The Android app does the same (core/model/…/Kana.kt);
+// keep them alike.
 
 import readingsUrl from './kanji/kanji-readings.txt?url';
 

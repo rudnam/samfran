@@ -1,10 +1,14 @@
 package restaurant
 
+// What's looked up about each place in the background, a few places at a
+// time, after one is added or edited, or when the list is opened and some
+// are missing something: where it is (here), and its name and area in
+// English (english.go), for the list's search. One round does both, in that
+// order, so a place's position helps find its English name.
+//
 // Where each place is, for sorting by distance and the map. A place picked
 // from the search comes with its position. The others (typed by hand,
-// shared from Maps, or saved before positions were kept) are looked up in
-// the background, a few at a time, after one is added or edited, or when
-// the list is opened and some have none:
+// shared from Maps, or saved before positions were kept) are looked up:
 //
 //  1. the map link, when it says where (a pin, coordinates, the place's
 //     feature ID), following a short link's redirects as maps.go does;
@@ -40,10 +44,10 @@ type locating struct {
 	wait bool
 }
 
-// locateSoon looks up the space's places that have no position yet, in the
-// background. now skips the wait between rounds: something was just added
-// or edited.
-func (h *Handler) locateSoon(spaceID int64, now bool) {
+// lookUpSoon starts a round for the space: positions, then, with Google,
+// English names. now skips the wait between rounds: something was just
+// added or edited.
+func (h *Handler) lookUpSoon(spaceID int64, now bool) {
 	if !h.Locate {
 		return
 	}
@@ -64,6 +68,11 @@ func (h *Handler) locateSoon(spaceID int64, now bool) {
 		defer cancel()
 		if err := h.locateSpace(ctx, spaceID); err != nil {
 			slog.WarnContext(ctx, "looking up places' positions failed", "space", spaceID, "err", err)
+		}
+		if h.google != nil {
+			if err := h.englishSpace(ctx, spaceID); err != nil {
+				slog.WarnContext(ctx, "looking up places' English names failed", "space", spaceID, "err", err)
+			}
 		}
 	}
 	if wait {

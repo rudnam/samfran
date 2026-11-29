@@ -3,17 +3,19 @@ package com.rudnam.samfran.core.model
 import java.text.Normalizer
 
 /**
- * Searching the list by kana or romaji, as the form's place search does:
- * "まつや", "マツヤ", "matsuya" and "matuya" all find 松屋, "hamamatsu" finds
- * 浜松市, and "ramen" finds ラーメン. Text is turned into a loose romaji key:
- * kana become romaji, the ways of spelling romaji (shi/si, tsu/tu, chi/ti,
- * fu/hu, ō/ou/oo) become one, and long vowels, doubled letters, spaces and
- * punctuation are dropped. Kanji are read by each one's readings
- * (kanji-readings.txt, from KANJIDIC2, kept in web/src/features/restaurants/kanji/
- * and packed into this module), so 松屋 is まつ or しょう, then や or おく; any
- * way of reading it matches. It's all on the phone: nothing is asked of
- * anyone. The web page does the same (web/src/features/restaurants/kana.ts);
- * keep them alike.
+ * The Places list's search. What's typed, in kanji, kana or romaji, is looked
+ * for in each place's texts: its name and area, each also in English (from
+ * Google, internal/restaurant/english.go), its kind and notes. "まつや",
+ * "マツヤ", "matsuya" and "matuya" all find 松屋, "hamamatsu" finds 浜松市,
+ * "ramen" ラーメン, and "starbucks" スターバックス (by "Starbucks").
+ *
+ * Text is turned into a loose romaji key: kana become romaji, the ways of
+ * spelling romaji (shi/si, tsu/tu, chi/ti, fu/hu, ō/ou/oo) become one, and
+ * long vowels, doubled letters, spaces and punctuation are dropped. Kanji are
+ * read by each one's readings (kanji-readings.txt, from KANJIDIC2, kept in
+ * web/src/features/restaurants/kanji/ and packed into this module), so 松屋 is
+ * まつ or しょう, then や or おく; any way of reading it matches. The web page
+ * does the same (web/src/features/restaurants/kana.ts); keep them alike.
  */
 object Kana {
     private val rows: Map<Char, String> = buildMap {

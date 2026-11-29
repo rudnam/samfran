@@ -108,6 +108,9 @@ export interface Restaurant {
   cover_x?: number;
   cover_y?: number;
   photo_count?: number;
+  /** The name and area in English, from Google, for the search; empty until looked up, and when Google has none. */
+  name_en?: string;
+  area_en?: string;
   /** Newest first; only from restaurant(id). */
   visits?: Visit[];
   /** Oldest first; only from restaurant(id), and left out when there are none. */

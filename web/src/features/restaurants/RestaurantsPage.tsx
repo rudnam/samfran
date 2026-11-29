@@ -327,10 +327,9 @@ export function RestaurantsPage({ tab }: { tab: Tab }) {
   );
 }
 
+/** The search (kana.ts): its name and area, each also in English, its kind, notes, and a visit's note ("where did we have that?"). */
 function matches(r: Restaurant, query: string): boolean {
-  // A visit's note too: "where did we have that?". By kana or romaji too:
-  // "matsuya" or "まつや" finds 松屋, by its kanji's readings (kana.ts).
-  return kanaMatch(query, [r.name, r.area, r.cuisine, r.notes, ...(r.visit_notes ?? []).map((v) => v.note)]);
+  return kanaMatch(query, [r.name, r.name_en ?? '', r.area, r.area_en ?? '', r.cuisine, r.notes, ...(r.visit_notes ?? []).map((v) => v.note)]);
 }
 
 /** How to order the list: an icon button, the same whichever order (it's a menu, not a toggle), opening a menu of the ways with the current one ticked. */
