@@ -881,6 +881,7 @@ button.danger-text { color: var(--danger); }
 .tile-badge.cat-shopping { background: var(--tile-yellow); color: var(--tile-yellow-ink); }
 .tile-badge.cat-other { background: var(--sunken); color: var(--muted); }
 /* A place's cover photo, big across the top of its page. */
+.place-bar { position: relative; z-index: 20; }
 .place-cover-wrap { position: relative; border-radius: var(--radius-lg); overflow: hidden; }
 .place-cover-wrap.repositioning {
   outline: 2.5px solid var(--accent-ink); outline-offset: 2px;
