@@ -16,6 +16,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.currentState
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -37,8 +38,10 @@ import java.time.format.TextStyle as DateTextStyle
 /**
  * The Next shift widget: the shift on now or the next one (when, what kind,
  * the times, who's on it too), and the days ahead as the Shifts calendar's
- * coloured squares, a 締め申請通知 day with its red dot, as many as fit: beside the shift when it's one row high,
- * under it when taller. Tapping it opens the Shifts tab.
+ * coloured squares, a 締め申請通知 day with its red dot, as many as fit:
+ * beside the shift when it's one row high, under it when taller. Tapping it
+ * opens the Shifts tab. Its settings ([NextShiftWidgetSettings]) can show
+ * everyone there during the shift too, when it's big enough for the whole card.
  *
  * Drawn at the size it really is ([SizeMode.Exact]), so how many days fit
  * follows the launcher's cells rather than the nearest of a few fixed sizes.
@@ -48,7 +51,7 @@ class NextShiftWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = Widgets.shiftState(context)
-        provideContent { NextShiftContent(state) }
+        provideContent { NextShiftContent(state, everyone = currentState(NextShiftWidgetPrefs.everyone) ?: false) }
     }
 
     companion object {
@@ -71,7 +74,7 @@ class NextShiftWidgetReceiver : GlanceAppWidgetReceiver() {
 internal fun daysThatFit(room: Dp, each: Dp): Int = (room.value / each.value).toInt().coerceAtMost(7).takeIf { it >= 3 } ?: 0
 
 @Composable
-internal fun NextShiftContent(state: ShiftWidgetState) {
+internal fun NextShiftContent(state: ShiftWidgetState, everyone: Boolean = false) {
     val context = LocalContext.current
     val size = LocalSize.current
     val oneRow = size.height < NextShiftWidget.TWO_ROWS
@@ -86,7 +89,7 @@ internal fun NextShiftContent(state: ShiftWidgetState) {
                 // One row: the shift on the left, whole (it needs about 150dp), the days that fit beside it.
                 oneRow -> CompactShift(context, state, days = daysThatFit(inner - 150.dp, 27.dp), labels = size.height >= 60.dp)
                 size.width >= NextShiftWidget.FULL.width && size.height >= NextShiftWidget.FULL.height ->
-                    FullShift(context, state, days = daysThatFit(inner, 30.dp))
+                    FullShift(context, state, days = daysThatFit(inner, 30.dp), everyone = everyone, height = size.height)
                 else -> TightShift(context, state, days = daysThatFit(inner, 27.dp), square = if (size.height < 120.dp) 22.dp else 26.dp, chip = size.width >= 170.dp)
             }
         }
@@ -164,8 +167,27 @@ private fun TightShift(context: Context, state: ShiftWidgetState.Shifts, days: I
     }
 }
 
+/**
+ * Who's at work with them, in as many lines as there's [room] for: those on
+ * the same shift ("With A, B"); with [everyone], also the others there
+ * during it, each with their code ("Also C 13G · D 22G"), or, without room
+ * for that line, how many ("+2").
+ */
+internal fun coworkerLines(context: Context, next: ShiftDay, everyone: Boolean, room: Int): List<String> {
+    val others = if (everyone) next.others else emptyList()
+    val withLine = next.with.takeIf { it.isNotEmpty() }?.let { context.getString(R.string.widget_with, it.joinToString(", ")) }
+    val also = others.takeIf { it.isNotEmpty() }?.joinToString(" · ") { "${it.name} ${ShiftCodes.shown(it.code)}" }
+    return when {
+        room <= 0 -> emptyList()
+        also == null -> listOfNotNull(withLine)
+        withLine == null -> listOf(context.getString(R.string.widget_also, also))
+        room >= 2 -> listOf(withLine, context.getString(R.string.widget_also, also))
+        else -> listOf("$withLine  ${context.getString(R.string.widget_more, others.size)}")
+    }
+}
+
 @Composable
-private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: Int) {
+private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: Int, everyone: Boolean, height: Dp) {
     val next = state.next
     val title = when {
         state.onNow && state.person.isNotEmpty() -> context.getString(R.string.widget_shift_of, state.person)
@@ -190,9 +212,10 @@ private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: In
                 WidgetText(headline(context, state, next), 17.sp, bold = true)
             }
             times(context, state, next).takeIf { it.isNotEmpty() }?.let { WidgetText(it, 15.sp) }
-            next.with.takeIf { it.isNotEmpty() }?.let {
-                WidgetText(context.getString(R.string.widget_with, it.joinToString(", ")), 12.sp, WidgetColors.muted)
-            }
+            // Room left for lines of names (about 16dp each) under the shift and above the days.
+            val used = 24.dp + 63.dp + (if (days > 0) 50.dp else 0.dp)
+            val room = ((height - used).value / 16).toInt().coerceIn(0, 2)
+            coworkerLines(context, next, everyone, room).forEach { WidgetText(it, 12.sp, WidgetColors.muted) }
         }
         if (days > 0) {
             Spacer(GlanceModifier.defaultWeight())
