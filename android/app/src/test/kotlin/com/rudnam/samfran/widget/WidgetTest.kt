@@ -240,7 +240,7 @@ class WidgetScreenshotTest {
         val next = onNow.next!! // 13F: タナカ ユイ on it, ヤマダ ハナ 9F and サトウ ミオ 17F there too
         assertEquals(listOf("With タナカ ユイ"), coworkerLines(context, next, everyone = false, room = 2))
         assertEquals(listOf("With タナカ ユイ", "Also ヤマダ ハナ 9F · サトウ ミオ 17F"), coworkerLines(context, next, everyone = true, room = 2))
-        assertEquals(listOf("With タナカ ユイ  +2"), coworkerLines(context, next, everyone = true, room = 1))
+        assertEquals(listOf("With タナカ ユイ · ヤマダ ハナ 9F · サトウ ミオ 17F"), coworkerLines(context, next, everyone = true, room = 1))
         assertEquals(emptyList<String>(), coworkerLines(context, next, everyone = true, room = 0))
         assertEquals(listOf("Also ヤマダ ハナ 9F · サトウ ミオ 17F"), coworkerLines(context, next.copy(with = emptyList()), everyone = true, room = 1))
     }

@@ -192,21 +192,21 @@ private fun TightShift(context: Context, state: ShiftWidgetState.Shifts, days: I
 }
 
 /**
- * Who's at work with them, in as many lines as there's [room] for: those on
- * the same shift ("With A, B"); with [everyone], also the others there
- * during it, each with their code ("Also C 13G · D 22G"), or, without room
- * for that line, how many ("+2").
+ * Who's at work with them, in the lines there's [room] for: those on the
+ * same shift ("With A, B"); with [everyone], also the others there during
+ * it, each with their code, on a line of their own ("Also C 13G · D 22G")
+ * when there's room for two, else after them on the one ("With A · C 13G ·
+ * D 22G", cut short with "…" when it's long).
  */
 internal fun coworkerLines(context: Context, next: ShiftDay, everyone: Boolean, room: Int): List<String> {
-    val others = if (everyone) next.others else emptyList()
+    val others = if (everyone) next.others.map { "${it.name} ${ShiftCodes.shown(it.code)}" } else emptyList()
     val withLine = next.with.takeIf { it.isNotEmpty() }?.let { context.getString(R.string.widget_with, it.joinToString(", ")) }
-    val also = others.takeIf { it.isNotEmpty() }?.joinToString(" · ") { "${it.name} ${ShiftCodes.shown(it.code)}" }
     return when {
         room <= 0 -> emptyList()
-        also == null -> listOfNotNull(withLine)
-        withLine == null -> listOf(context.getString(R.string.widget_also, also))
-        room >= 2 -> listOf(withLine, context.getString(R.string.widget_also, also))
-        else -> listOf("$withLine  ${context.getString(R.string.widget_more, others.size)}")
+        others.isEmpty() -> listOfNotNull(withLine)
+        withLine == null -> listOf(context.getString(R.string.widget_also, others.joinToString(" · ")))
+        room >= 2 -> listOf(withLine, context.getString(R.string.widget_also, others.joinToString(" · ")))
+        else -> listOf(context.getString(R.string.widget_with, (next.with + others).joinToString(" · ")))
     }
 }
 
@@ -223,6 +223,7 @@ private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: In
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             WidgetText(title, 12.sp, WidgetColors.accentInk, bold = true, modifier = GlanceModifier.defaultWeight())
             if (next != null) {
+                Spacer(GlanceModifier.width(6.dp))
                 EveryoneButton(context, everyone)
                 Spacer(GlanceModifier.width(6.dp))
                 CodeChip(ShiftCodes.shown(next.code))
@@ -240,9 +241,10 @@ private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: In
                 WidgetText(headline(context, state, next), 17.sp, bold = true)
             }
             times(context, state, next).takeIf { it.isNotEmpty() }?.let { WidgetText(it, 15.sp) }
-            // Room left for lines of names (about 16dp each) under the shift and above the days.
-            val used = 24.dp + 63.dp + (if (days > 0) 50.dp else 0.dp)
-            val room = ((height - used).value / 16).toInt().coerceIn(0, 2)
+            // Lines of names there's room for (18dp each), leaving a gap above the days: the frame's
+            // padding (24), the top row (22, then 4), the headline (22) and times (20), the days (42), the gap (12).
+            val used = 24.dp + 26.dp + 42.dp + (if (days > 0) 54.dp else 0.dp)
+            val room = ((height - used).value / 18).toInt().coerceIn(0, 2)
             coworkerLines(context, next, everyone, room).forEach { WidgetText(it, 12.sp, WidgetColors.muted) }
         }
         if (days > 0) {
@@ -260,12 +262,12 @@ private fun weekday(day: java.time.DayOfWeek, locale: java.util.Locale): String 
 @Composable
 private fun EveryoneButton(context: Context, on: Boolean) {
     Box(
-        GlanceModifier.size(26.dp).cornerRadius(8.dp).background(if (on) WidgetColors.accent else WidgetColors.sunken)
+        GlanceModifier.size(22.dp).cornerRadius(7.dp).background(if (on) WidgetColors.accent else WidgetColors.sunken)
             .clickable(actionRunCallback<ToggleEveryone>())
             .semantics { contentDescription = context.getString(R.string.widget_everyone) },
         contentAlignment = Alignment.Center,
     ) {
-        Image(ImageProvider(R.drawable.widget_people), contentDescription = null, modifier = GlanceModifier.size(16.dp),
+        Image(ImageProvider(R.drawable.widget_people), contentDescription = null, modifier = GlanceModifier.size(14.dp),
             colorFilter = ColorFilter.tint(if (on) WidgetColors.accentText else WidgetColors.muted))
     }
 }

@@ -95,7 +95,6 @@
     <string name="widget_until">until %1$s</string>
     <string name="widget_with">With %1$s</string>
     <string name="widget_also">Also %1$s</string>
-    <string name="widget_more">+%1$d</string>
     <string name="widget_everyone">Show everyone there</string>
     <string name="widget_no_shifts">No shifts coming up</string>
     <string name="widget_open_app">Open SamFran to see it here</string>
