@@ -37,7 +37,7 @@ import java.time.format.TextStyle as DateTextStyle
 /**
  * The Next shift widget: the shift on now or the next one (when, what kind,
  * the times, who's on it too), and the days ahead as the Shifts calendar's
- * coloured squares, as many as fit: beside the shift when it's one row high,
+ * coloured squares, a 締め申請通知 day with its red dot, as many as fit: beside the shift when it's one row high,
  * under it when taller. Tapping it opens the Shifts tab.
  *
  * Drawn at the size it really is ([SizeMode.Exact]), so how many days fit
@@ -215,7 +215,8 @@ private fun CodeChip(code: String) {
 
 /**
  * Today and the [count] - 1 days after it, each a weekday over the day's
- * square; today's in the accent. [fill]: spread across the width; otherwise
+ * square, a 締め申請通知 day's with the calendar's red dot in its corner;
+ * today's in the accent. [fill]: spread across the width; otherwise
  * packed at their own width (beside the shift, one row high). Without
  * [labels] (too low for them) just the squares.
  */
@@ -240,6 +241,11 @@ private fun Days(context: Context, state: ShiftWidgetState.Shifts, count: Int, s
                 val (bg, ink) = WidgetColors.square(w.day?.tone)
                 Box(GlanceModifier.size(square).cornerRadius(if (small) 6.dp else 8.dp).background(bg), contentAlignment = Alignment.Center) {
                     WidgetText(w.day?.mark.orEmpty(), if (small) 10.sp else 11.sp, ink, bold = true)
+                    if (w.closing) {
+                        Box(GlanceModifier.fillMaxSize().padding(3.dp), contentAlignment = Alignment.TopEnd) {
+                            Dot(WidgetColors.danger, if (small) 5.dp else 6.dp)
+                        }
+                    }
                 }
             }
         }

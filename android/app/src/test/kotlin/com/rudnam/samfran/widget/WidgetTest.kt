@@ -85,6 +85,19 @@ class ShiftWidgetStateTest {
     }
 
     @Test
+    fun closingDaysAreMarked() {
+        // November's usual 15th and 31st: the 31st is its last day, the 30th.
+        val s = state("2026-11-26T01:00:00Z")
+        assertEquals(listOf(LocalDate.of(2026, 11, 30)), s.week.filter { it.closing }.map { it.date })
+        // A month's own days win over the usual ones.
+        val own = state("2026-11-26T01:00:00Z", listOf(Samples.november.copy(closingDays = listOf(27))))
+        assertEquals(listOf(LocalDate.of(2026, 11, 27)), own.week.filter { it.closing }.map { it.date })
+        // A month not on the phone: the usual days.
+        val dec = state("2026-11-28T01:00:00Z", listOf(Samples.november.copy(settings = Samples.november.settings.copy(closingDays = listOf(1, 31)))))
+        assertEquals(listOf(LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 1)), dec.week.filter { it.closing }.map { it.date })
+    }
+
+    @Test
     fun nothingOnThePhone() {
         assertEquals(ShiftWidgetState.Empty, shiftWidgetState(emptyList(), at("2026-11-26T01:00:00Z"), tokyo))
     }
