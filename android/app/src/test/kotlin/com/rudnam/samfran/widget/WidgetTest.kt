@@ -218,6 +218,33 @@ class WidgetScreenshotTest {
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
     fun shiftFourByTwoLowJapanese() = shot("shift-4x2-low-ja", DpSize(330.dp, 104.dp)) { NextShiftContent(night) }
 
+    // With its "Everyone there" button on: the others there too, in the lines there's room for.
+    @Test fun shiftEveryoneLarge() = shot("shift-everyone-large", large) { NextShiftContent(onNow, everyone = true) }
+
+    @Test fun shiftEveryoneTall() = shot("shift-everyone-tall", DpSize(300.dp, 240.dp)) { NextShiftContent(onNow, everyone = true) }
+
+    @Test fun shiftEveryoneTight() = shot("shift-everyone-tight", DpSize(150.dp, 170.dp)) { NextShiftContent(onNow, everyone = true) }
+
+    @Test fun shiftEveryoneNight() = shot("shift-everyone-night", DpSize(300.dp, 240.dp)) { NextShiftContent(night, everyone = true) }
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun shiftEveryoneJapanese() = shot("shift-everyone-ja", DpSize(300.dp, 240.dp)) { NextShiftContent(onNow, everyone = true) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun shiftEveryoneDark() = shot("shift-everyone-dark", large) { NextShiftContent(onNow, everyone = true) }
+
+    @Test
+    fun coworkerLinesFitTheRoom() {
+        val next = onNow.next!! // 13F: タナカ ユイ on it, ヤマダ ハナ 9F and サトウ ミオ 17F there too
+        assertEquals(listOf("With タナカ ユイ"), coworkerLines(context, next, everyone = false, room = 2))
+        assertEquals(listOf("With タナカ ユイ", "Also ヤマダ ハナ 9F · サトウ ミオ 17F"), coworkerLines(context, next, everyone = true, room = 2))
+        assertEquals(listOf("With タナカ ユイ · ヤマダ ハナ 9F · サトウ ミオ 17F"), coworkerLines(context, next, everyone = true, room = 1))
+        assertEquals(emptyList<String>(), coworkerLines(context, next, everyone = true, room = 0))
+        assertEquals(listOf("Also ヤマダ ハナ 9F · サトウ ミオ 17F"), coworkerLines(context, next.copy(with = emptyList()), everyone = true, room = 1))
+    }
+
     @Test fun shiftNoneLeft() = shot("shift-none", large) { NextShiftContent(state("2026-11-30T01:00:00Z")) }
 
     @Test fun shiftEmpty() = shot("shift-empty", medium) { NextShiftContent(ShiftWidgetState.Empty) }
