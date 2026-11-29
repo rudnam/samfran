@@ -96,7 +96,7 @@ object LockNotifications {
         val minutes = data["minutes"]?.toIntOrNull() ?: 0
         fun quoted(s: String?) = s?.takeIf { it.isNotBlank() }?.let { c.getString(R.string.notify_quoted, it) }
         val builder = Notification.Builder(c, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_lock)
+            .setSmallIcon(R.drawable.ic_stat_bear)
             .setContentIntent(ShiftPrompt.open(c, 31 + (id % 1000).toInt(), "locks"))
             .setAutoCancel(true)
         when (data["type"]) {
@@ -169,7 +169,7 @@ object LockNotifications {
             TAG,
             id.toInt(),
             Notification.Builder(c, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_lock)
+                .setSmallIcon(R.drawable.ic_stat_bear)
                 .setContentTitle(text)
                 .setContentIntent(ShiftPrompt.open(c, 31 + (id % 1000).toInt(), "locks"))
                 .setAutoCancel(true)

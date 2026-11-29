@@ -166,7 +166,7 @@ class MealPrompt : BroadcastReceiver() {
             }
             val open = ShiftPrompt.open(c, 21 + item.meal.ordinal, "shifts")
             val builder = Notification.Builder(c, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_meal)
+                .setSmallIcon(R.drawable.ic_stat_bear)
                 .setContentTitle(title)
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(open)

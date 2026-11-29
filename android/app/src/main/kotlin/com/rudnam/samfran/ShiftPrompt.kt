@@ -132,7 +132,7 @@ class ShiftPrompt : BroadcastReceiver() {
             val stop = end?.stopName ?: prefs(c).getString(STOP, "").orEmpty()
             val start = if (end != null && end.stopId > 0) "bus?start=1&stop=${end.stopId}" else "bus?start=1"
             val b = Notification.Builder(c, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_bus)
+                .setSmallIcon(R.drawable.ic_stat_bear)
                 .setContentTitle(c.getString(R.string.shift_end_title))
                 .setContentText(if (stop.isEmpty()) c.getString(R.string.shift_end_text) else c.getString(R.string.shift_end_text_named, stop))
                 .setCategory(Notification.CATEGORY_REMINDER)
