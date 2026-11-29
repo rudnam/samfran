@@ -330,7 +330,7 @@ export function RestaurantForm({ id, want, shared }: { id?: number; want?: boole
             if (e.target.value.length - fields.map_url.length > 5) takeLink(e.target.value);
             else set('map_url', e.target.value);
           }}
-          onBlur={(e) => void nameFromLink(e.target.value.trim())}
+          onBlur={(e) => void detailsFromLink(e.target.value.trim(), fields.name)}
           onPaste={(e) => {
             if (pasteLink(e.clipboardData.getData('text'))) e.preventDefault();
           }}
