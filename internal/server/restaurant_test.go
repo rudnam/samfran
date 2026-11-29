@@ -25,6 +25,8 @@ type restaurantJSON struct {
 	} `json:"ratings"`
 	Cover        *string `json:"cover"`
 	CoverPhotoID *int64  `json:"cover_photo_id"`
+	CoverX       int     `json:"cover_x"`
+	CoverY       int     `json:"cover_y"`
 	PhotoCount   int     `json:"photo_count"`
 	Visits       []struct {
 		ID        int64  `json:"id"`

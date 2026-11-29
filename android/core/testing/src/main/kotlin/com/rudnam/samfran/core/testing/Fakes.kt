@@ -171,17 +171,37 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
 
     override suspend fun setCover(id: Long, photo: Long) = change(id) {
         chosenCovers[id] = photo
+        chosenCoverPos.remove(id)
+        it.withPhotos(it.visits.orEmpty())
+    }
+
+    override suspend fun setCoverPosition(id: Long, x: Int, y: Int) = change(id) {
+        val all = it.visits.orEmpty().flatMap { v -> v.photos }
+        val current = all.firstOrNull { p -> p.id == chosenCovers[id] } ?: all.maxByOrNull { p -> p.id }
+            ?: return@change it
+        chosenCovers[id] = current.id
+        chosenCoverPos[id] = x to y
         it.withPhotos(it.visits.orEmpty())
     }
 
     /** The photo chosen as each place's cover. */
     private val chosenCovers = mutableMapOf<Long, Long>()
+    private val chosenCoverPos = mutableMapOf<Long, Pair<Int, Int>>()
 
     /** With these visits, and the cover (the chosen one, else the newest) and count they make. */
     private fun Restaurant.withPhotos(visits: List<Visit>): Restaurant {
         val all = visits.flatMap { it.photos }
-        val c = all.firstOrNull { p -> p.id == chosenCovers[id] } ?: all.maxByOrNull { it.id }
-        return copy(visits = visits, photoCount = all.size, cover = c?.thumbUrl, coverPhotoId = c?.id)
+        val chosen = all.firstOrNull { p -> p.id == chosenCovers[id] }
+        val c = chosen ?: all.maxByOrNull { it.id }
+        val pos = if (chosen != null) chosenCoverPos[id] else null
+        return copy(
+            visits = visits,
+            photoCount = all.size,
+            cover = c?.thumbUrl,
+            coverPhotoId = c?.id,
+            coverX = pos?.first ?: 50,
+            coverY = pos?.second ?: 50,
+        )
     }
 
     override suspend fun rate(id: Long, stars: Int) = change(id) { r ->

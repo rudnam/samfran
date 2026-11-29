@@ -6,7 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
@@ -47,7 +46,7 @@ class UpdateNoticeScreenshotTest {
         ),
     )
 
-    private fun shot(name: String, update: AppUpdate, dark: Boolean = false, expand: Boolean = false) {
+    private fun shot(name: String, update: AppUpdate, dark: Boolean = false) {
         compose.setContent {
             SamFranTheme(darkTheme = dark) {
                 Box(Modifier.padding(16.dp)) {
@@ -55,9 +54,8 @@ class UpdateNoticeScreenshotTest {
                 }
             }
         }
-        if (expand) {
-            compose.onNodeWithText("Show all").performClick()
-        }
+        compose.onNodeWithText("Show what's new when an update is ready", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("アップデート時に変更内容を表示するようにしました", substring = true).assertDoesNotExist()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/update-notice-$name.png")
     }
 
@@ -70,17 +68,4 @@ class UpdateNoticeScreenshotTest {
     @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
     fun japanese() = shot("ja", sampleUpdate)
-
-    @Test
-    fun expandedLongList() = shot(
-        "expanded",
-        sampleUpdate.copy(
-            changelog = sampleUpdate.changelog + ChangelogEntry(
-                versionCode = 40,
-                versionName = "2.0.40",
-                en = listOf("Better place search", "Smoother dark mode transitions"),
-            ),
-        ),
-        expand = true,
-    )
 }

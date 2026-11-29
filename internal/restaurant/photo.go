@@ -147,12 +147,31 @@ func (s *Store) DeletePhoto(ctx context.Context, spaceID, id, photoID int64) err
 	return oneRow(res, err)
 }
 
-// SetCover makes one of the restaurant's photos its cover.
-func (s *Store) SetCover(ctx context.Context, spaceID, id, photoID int64) error {
+// SetCover makes one of the restaurant's photos its cover (resetting the
+// focal point to 50/50 unless x/y are given), or adjusts the current cover's
+// focal point (pinning cover_photo_id to the newest photo if none was chosen).
+func (s *Store) SetCover(ctx context.Context, spaceID, id int64, photoID *int64, x, y *int) error {
+	if photoID != nil {
+		cx, cy := 50, 50
+		if x != nil {
+			cx = *x
+		}
+		if y != nil {
+			cy = *y
+		}
+		res, err := s.db.ExecContext(ctx, `
+			UPDATE restaurants r SET cover_photo_id = p.id, cover_x = $4, cover_y = $5
+			FROM restaurant_photos p
+			WHERE p.id = $3 AND p.restaurant_id = r.id AND r.id = $1 AND r.space_id = $2`, id, spaceID, *photoID, cx, cy)
+		return oneRow(res, err)
+	}
 	res, err := s.db.ExecContext(ctx, `
-		UPDATE restaurants r SET cover_photo_id = p.id
-		FROM restaurant_photos p
-		WHERE p.id = $3 AND p.restaurant_id = r.id AND r.id = $1 AND r.space_id = $2`, id, spaceID, photoID)
+		UPDATE restaurants r
+		SET cover_photo_id = coalesce(r.cover_photo_id, (SELECT max(p.id) FROM restaurant_photos p WHERE p.restaurant_id = r.id)),
+			cover_x = coalesce($3, r.cover_x),
+			cover_y = coalesce($4, r.cover_y)
+		WHERE r.id = $1 AND r.space_id = $2
+			AND EXISTS (SELECT 1 FROM restaurant_photos p WHERE p.restaurant_id = r.id)`, id, spaceID, x, y)
 	return oneRow(res, err)
 }
 
@@ -339,20 +358,28 @@ func (h *Handler) deletePhoto(w http.ResponseWriter, r *http.Request) error {
 
 var errNoPhoto = httpx.Errorf(http.StatusNotFound, "no such photo")
 
-// setCover is PUT /api/restaurants/{id}/cover, {"photo_id": n}: one of its
-// photos becomes the picture the list shows for it.
+// setCover is PUT /api/restaurants/{id}/cover, {"photo_id"?: n, "x"?: 0..100, "y"?: 0..100}:
+// chooses one of its photos as the cover, and/or adjusts its focal point.
 func (h *Handler) setCover(w http.ResponseWriter, r *http.Request) error {
 	id, ok := pathID(r, "id")
 	if !ok {
 		return errNoSuch
 	}
 	var in struct {
-		PhotoID int64 `json:"photo_id"`
+		PhotoID *int64 `json:"photo_id"`
+		X       *int   `json:"x"`
+		Y       *int   `json:"y"`
 	}
 	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {
 		return err
 	}
-	err := h.store.SetCover(r.Context(), space.SpaceFrom(r), id, in.PhotoID)
+	if in.PhotoID == nil && in.X == nil && in.Y == nil {
+		return httpx.Errorf(http.StatusBadRequest, "photo_id or x/y is required")
+	}
+	if (in.X != nil && (*in.X < 0 || *in.X > 100)) || (in.Y != nil && (*in.Y < 0 || *in.Y > 100)) {
+		return httpx.Errorf(http.StatusBadRequest, "cover position must be between 0 and 100")
+	}
+	err := h.store.SetCover(r.Context(), space.SpaceFrom(r), id, in.PhotoID, in.X, in.Y)
 	if errors.Is(err, db.ErrNotFound) {
 		return errNoPhoto
 	} else if err != nil {

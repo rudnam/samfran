@@ -261,16 +261,8 @@ private fun Banners(state: ShellState, onUpdate: () -> Unit, shell: ShellActions
     }
 }
 
-private const val COLLAPSED_CHANGELOG_ITEMS = 3
-
 @Composable
 internal fun UpdateNotice(update: AppUpdate, onLater: () -> Unit, onUpdate: () -> Unit) {
-    val japanese = LocalConfiguration.current.locales[0]?.language == "ja"
-    val notes = remember(update.changelog, japanese) {
-        update.changelog.flatMap { it.notesFor(japanese) }
-    }
-    var expanded by remember(update.versionCode) { mutableStateOf(false) }
-
     Notice(actions = {
         LinkButton(stringResource(R.string.update_later), onLater, quiet = true)
         PrimaryButton(stringResource(R.string.update_now), onUpdate)
@@ -280,26 +272,6 @@ internal fun UpdateNotice(update: AppUpdate, onLater: () -> Unit, onUpdate: () -
             else stringResource(R.string.update_unnamed),
             fontWeight = FontWeight.Bold,
         )
-        if (notes.isNotEmpty()) {
-            val visible = if (expanded || notes.size <= COLLAPSED_CHANGELOG_ITEMS) notes else notes.take(COLLAPSED_CHANGELOG_ITEMS)
-            val listModifier = if (expanded) {
-                Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())
-            } else {
-                Modifier
-            }
-            Column(listModifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (note in visible) {
-                    Text("• $note", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            if (notes.size > COLLAPSED_CHANGELOG_ITEMS) {
-                LinkButton(
-                    stringResource(if (expanded) R.string.update_show_less else R.string.update_show_all),
-                    onClick = { expanded = !expanded },
-                    quiet = true,
-                )
-            }
-        }
     }
 }
 

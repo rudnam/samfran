@@ -66,6 +66,9 @@ interface FoodRepository {
     /** One of the place's photos becomes the picture the list shows for it. */
     suspend fun setCover(id: Long, photo: Long): Outcome<Restaurant>
 
+    /** Adjusts the cover photo's focal point (0–100%). */
+    suspend fun setCoverPosition(id: Long, x: Int, y: Int): Outcome<Restaurant>
+
     /** The signed-in person's rating; 0 clears it. */
     suspend fun rate(id: Long, stars: Int): Outcome<Restaurant>
 
@@ -147,6 +150,7 @@ internal class OfflineFirstFoodRepository @Inject constructor(
 
     override suspend fun deletePhoto(id: Long, photo: Long) = changed { network.deletePhoto(id, photo) }
     override suspend fun setCover(id: Long, photo: Long) = changed { network.setCover(id, photo) }
+    override suspend fun setCoverPosition(id: Long, x: Int, y: Int) = changed { network.setCoverPosition(id, x, y) }
 
     override suspend fun rate(id: Long, stars: Int) = changed { network.rate(id, stars) }
 

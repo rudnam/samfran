@@ -93,6 +93,7 @@ fun SubPage(
     title: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     bottomBar: (@Composable () -> Unit)? = null,
+    scrollEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     CompositionLocalProvider(LocalContentColor provides SamFranTheme.colors.text) {
@@ -114,7 +115,7 @@ fun SubPage(
                 .weight(1f)
                 .fillMaxWidth()
                 .widthIn(max = MaxContentWidth)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), enabled = scrollEnabled)
                 .padding(horizontal = 16.dp)
                 .padding(top = 4.dp, bottom = 24.dp)
                 .then(if (bottomBar == null) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier),

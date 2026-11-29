@@ -183,6 +183,19 @@ test('photos: added to a visit as they were taken, shown in a strip, opened full
   await expect(page.locator('img.place-cover')).toHaveAttribute('src', photos[1].url);
   await expect(strip.getByRole('button', { name: /^Photo / })).toHaveCount(1);
 
+  // The cover's focal point can be repositioned and saved.
+  await page.getByRole('button', { name: 'Reposition' }).click();
+  const coverBox = page.getByRole('application', { name: 'Reposition' });
+  await coverBox.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowUp');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(coverBox).toHaveCount(0);
+  const adjusted = await (await page.request.get(`/api/restaurants/${id}`)).json();
+  expect(adjusted.cover_x).toBe(45);
+  expect(adjusted.cover_y).toBe(45);
+  await expect(page.locator('img.place-cover')).toHaveCSS('object-position', '45% 45%');
+
   // On the list, the place's cover photo is where its category's icon was, with the icon in its corner.
   await page.getByRole('link', { name: 'Our places' }).click();
   const card = page.getByRole('list', { name: 'Been there' }).getByRole('listitem').first();

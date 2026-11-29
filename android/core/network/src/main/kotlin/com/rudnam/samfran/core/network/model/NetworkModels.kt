@@ -163,6 +163,8 @@ data class NetworkRestaurant(
     val ratings: List<NetworkRating> = emptyList(),
     val cover: String? = null,
     @SerialName("cover_photo_id") val coverPhotoId: Long? = null,
+    @SerialName("cover_x") val coverX: Int = 50,
+    @SerialName("cover_y") val coverY: Int = 50,
     @SerialName("photo_count") val photoCount: Int = 0,
     val visits: List<NetworkVisit>? = null,
     @SerialName("visit_notes") val visitNotes: List<NetworkVisitNote>? = null,
@@ -180,7 +182,11 @@ data class NetworkComment(
 
 /** A place's cover photo (PUT /api/restaurants/{id}/cover). */
 @Serializable
-data class NetworkCoverInput(@SerialName("photo_id") val photoId: Long)
+data class NetworkCoverInput(
+    @SerialName("photo_id") val photoId: Long? = null,
+    val x: Int? = null,
+    val y: Int? = null,
+)
 
 /** A new comment (POST /api/restaurants/{id}/comments). */
 @Serializable
@@ -203,6 +209,8 @@ fun NetworkRestaurant.asModel() = Restaurant(
     ratings = ratings.map { Rating(it.name, it.me, it.stars) },
     cover = cover?.let(::onServer),
     coverPhotoId = coverPhotoId,
+    coverX = coverX,
+    coverY = coverY,
     photoCount = photoCount,
     visits = visits?.map { v ->
         Visit(v.id, LocalDate.parse(v.visitedOn), v.note, v.addedBy, v.photos.map { Photo(it.id, onServer(it.url), onServer(it.thumbUrl), it.width, it.height, it.addedBy) })

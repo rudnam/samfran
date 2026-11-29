@@ -231,7 +231,8 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     suspend fun updateVisit(id: Long, visit: Long, visitedOn: String, note: String) = call { api.updateVisit(id, visit, NetworkVisitInput(visitedOn, note)) }
     suspend fun deleteVisit(id: Long, visit: Long) = call { api.deleteVisit(id, visit) }
     suspend fun deletePhoto(id: Long, photo: Long) = call { api.deletePhoto(id, photo) }
-    suspend fun setCover(id: Long, photo: Long) = call { api.setCover(id, NetworkCoverInput(photo)) }
+    suspend fun setCover(id: Long, photo: Long) = call { api.setCover(id, NetworkCoverInput(photoId = photo)) }
+    suspend fun setCoverPosition(id: Long, x: Int, y: Int) = call { api.setCover(id, NetworkCoverInput(x = x, y = y)) }
 
     /** Reads a photo's original at [url], as it was taken, handing [write] its kind and bytes as they come. */
     suspend fun downloadPhoto(url: String, write: (contentType: String?, InputStream) -> Unit) = call {

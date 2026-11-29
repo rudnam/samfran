@@ -162,6 +162,9 @@
     <string name="sending_photo">写真を送信中</string>
     <string name="delete_photo_title">この写真を削除しますか？</string>
     <string name="is_cover">カバー写真</string>
+    <string name="reposition_cover">位置を調整</string>
+    <string name="drag_to_reposition">ドラッグして位置を調整</string>
+    <string name="center_cover">中央に戻す</string>
     <string name="more">その他</string>
     <string name="make_cover">カバーにする</string>
     <string name="download">ダウンロード</string>

@@ -91,6 +91,8 @@ type Restaurant struct {
 	// null without photos. CoverPhotoID is that photo's id.
 	Cover        *string `json:"cover"`
 	CoverPhotoID *int64  `json:"cover_photo_id"`
+	CoverX       int     `json:"cover_x"`
+	CoverY       int     `json:"cover_y"`
 	PhotoCount   int     `json:"photo_count"`
 	// What was written about visits (those with a note), newest first, so a
 	// search can find "where did we have that?".
@@ -130,6 +132,8 @@ const selectRestaurants = `
 		(SELECT count(*) FROM restaurant_visits v WHERE v.restaurant_id = r.id),
 		(SELECT to_char(max(v.visited_on), 'YYYY-MM-DD') FROM restaurant_visits v WHERE v.restaurant_id = r.id),
 		coalesce(r.cover_photo_id, (SELECT max(p.id) FROM restaurant_photos p WHERE p.restaurant_id = r.id)),
+		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_x END,
+		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_y END,
 		(SELECT count(*) FROM restaurant_photos p WHERE p.restaurant_id = r.id)
 	FROM restaurants r
 	LEFT JOIN users u ON u.id = r.added_by
@@ -148,7 +152,7 @@ func (s *Store) query(ctx context.Context, me int64, where string, args ...any) 
 		var addedName, addedEmail string
 		var cover sql.NullInt64
 		if err := rows.Scan(&r.ID, &r.Name, &r.Area, &r.Cuisine, &r.Category, &r.Lat, &r.Lng, &r.MapURL, &r.Notes, &addedName, &addedEmail,
-			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.PhotoCount); err != nil {
+			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.CoverX, &r.CoverY, &r.PhotoCount); err != nil {
 			return nil, err
 		}
 		if cover.Valid {

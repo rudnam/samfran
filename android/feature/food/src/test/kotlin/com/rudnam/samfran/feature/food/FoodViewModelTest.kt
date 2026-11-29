@@ -240,9 +240,19 @@ class FoodViewModelTest {
         vm.setCover(added.first().id)
         assertEquals(added.first().thumbUrl, vm.state.value.place!!.cover)
         assertEquals(added.first().id, vm.state.value.place!!.coverPhotoId)
+        assertEquals(50, vm.state.value.place!!.coverX)
+        assertEquals(50, vm.state.value.place!!.coverY)
+
+        // Cover position can be adjusted; switching cover or deleting it resets to 50/50.
+        vm.setCoverPosition(20, 80)
+        assertEquals(20, vm.state.value.place!!.coverX)
+        assertEquals(80, vm.state.value.place!!.coverY)
+
         vm.deletePhoto(added.first().id)
         assertEquals(before + 1, vm.state.value.place!!.visits!!.first().photos.size)
         assertEquals(added.last().id, vm.state.value.place!!.coverPhotoId)
+        assertEquals(50, vm.state.value.place!!.coverX)
+        assertEquals(50, vm.state.value.place!!.coverY)
 
         vm.addPhotos(visit, listOf("content://unreadable/3"))
         testScheduler.runCurrent()

@@ -93,6 +93,9 @@ data class Restaurant(
     val cover: String? = null,
     /** The photo [cover] is; null without photos (or from a server before covers could be chosen). */
     val coverPhotoId: Long? = null,
+    /** Focal point (0–100%) for cropping [cover]. */
+    val coverX: Int = 50,
+    val coverY: Int = 50,
     val photoCount: Int = 0,
     /** Newest first; only on one place's page. */
     val visits: List<Visit>? = null,

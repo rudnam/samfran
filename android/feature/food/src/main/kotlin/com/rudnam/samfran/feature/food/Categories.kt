@@ -119,7 +119,14 @@ fun PlaceCategory.colors(): Pair2 {
  * with the category's icon in the corner so the kind of place still shows.
  */
 @Composable
-fun CategoryTile(category: PlaceCategory, modifier: Modifier = Modifier, size: Dp = 48.dp, cover: String? = null) {
+fun CategoryTile(
+    category: PlaceCategory,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+    cover: String? = null,
+    coverX: Int = 50,
+    coverY: Int = 50,
+) {
     val colors = category.colors()
     if (cover != null) {
         Box(modifier.size(size)) {
@@ -133,6 +140,7 @@ fun CategoryTile(category: PlaceCategory, modifier: Modifier = Modifier, size: D
                     model = cover,
                     contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    alignment = androidx.compose.ui.BiasAlignment(coverX / 50f - 1f, coverY / 50f - 1f),
                     modifier = Modifier.matchParentSize(),
                 )
             }
