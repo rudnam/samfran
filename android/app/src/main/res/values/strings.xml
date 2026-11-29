@@ -96,10 +96,7 @@
     <string name="widget_with">With %1$s</string>
     <string name="widget_also">Also %1$s</string>
     <string name="widget_more">+%1$d</string>
-    <string name="widget_settings_title">Next shift widget</string>
     <string name="widget_everyone">Show everyone there</string>
-    <string name="widget_everyone_hint">Everyone at work during the shift, with their codes, not only those on the same shift. When the widget is small, just how many.</string>
-    <string name="widget_done">Done</string>
     <string name="widget_no_shifts">No shifts coming up</string>
     <string name="widget_open_app">Open SamFran to see it here</string>
     <string name="widget_bus">Ride alarm</string>

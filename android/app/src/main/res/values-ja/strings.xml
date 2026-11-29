@@ -92,10 +92,7 @@
     <string name="widget_with">一緒: %1$s</string>
     <string name="widget_also">ほか: %1$s</string>
     <string name="widget_more">ほか%1$d人</string>
-    <string name="widget_settings_title">次のシフトのウィジェット</string>
     <string name="widget_everyone">同じ時間帯の人を表示</string>
-    <string name="widget_everyone_hint">同じシフトの人だけでなく、勤務中にいる全員をコード付きで表示します。ウィジェットが小さいときは人数だけ。</string>
-    <string name="widget_done">完了</string>
     <string name="widget_no_shifts">予定のシフトはありません</string>
     <string name="widget_open_app">SamFranを開くとここに表示されます</string>
     <string name="widget_bus">乗り過ごしアラーム</string>

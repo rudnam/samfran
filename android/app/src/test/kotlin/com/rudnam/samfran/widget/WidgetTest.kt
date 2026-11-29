@@ -218,7 +218,7 @@ class WidgetScreenshotTest {
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
     fun shiftFourByTwoLowJapanese() = shot("shift-4x2-low-ja", DpSize(330.dp, 104.dp)) { NextShiftContent(night) }
 
-    // With "Show everyone there" on: the others there too, in the lines there's room for.
+    // With its "Everyone there" button on: the others there too, in the lines there's room for.
     @Test fun shiftEveryoneLarge() = shot("shift-everyone-large", large) { NextShiftContent(onNow, everyone = true) }
 
     @Test fun shiftEveryoneTall() = shot("shift-everyone-tall", DpSize(300.dp, 240.dp)) { NextShiftContent(onNow, everyone = true) }

@@ -15,7 +15,19 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.ColorFilter
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.clickable
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.glance.currentState
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -40,8 +52,9 @@ import java.time.format.TextStyle as DateTextStyle
  * the times, who's on it too), and the days ahead as the Shifts calendar's
  * coloured squares, a 締め申請通知 day with its red dot, as many as fit:
  * beside the shift when it's one row high, under it when taller. Tapping it
- * opens the Shifts tab. Its settings ([NextShiftWidgetSettings]) can show
- * everyone there during the shift too, when it's big enough for the whole card.
+ * opens the Shifts tab. The whole card (when it's big enough) has the Shifts
+ * tab's "Everyone there" button: it shows everyone there during the shift
+ * too, for that widget, until it's tapped again.
  *
  * Drawn at the size it really is ([SizeMode.Exact]), so how many days fit
  * follows the launcher's cells rather than the nearest of a few fixed sizes.
@@ -51,7 +64,7 @@ class NextShiftWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = Widgets.shiftState(context)
-        provideContent { NextShiftContent(state, everyone = currentState(NextShiftWidgetPrefs.everyone) ?: false) }
+        provideContent { NextShiftContent(state, everyone = currentState(everyoneKey) ?: false) }
     }
 
     companion object {
@@ -63,6 +76,17 @@ class NextShiftWidget : GlanceAppWidget() {
 
         /** The frame's padding on each side (WidgetFrame). */
         val SIDE = 14.dp
+    }
+}
+
+/** Each Next shift widget's own "Everyone there" (Glance's state for it): off until its button is tapped. */
+internal val everyoneKey = booleanPreferencesKey("everyone")
+
+/** The "Everyone there" button: on or off, for that widget. */
+class ToggleEveryone : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        updateAppWidgetState(context, glanceId) { prefs: MutablePreferences -> prefs[everyoneKey] = !(prefs[everyoneKey] ?: false) }
+        NextShiftWidget().update(context, glanceId)
     }
 }
 
@@ -198,7 +222,11 @@ private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: In
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = if (days > 0) Alignment.Top else Alignment.CenterVertically) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             WidgetText(title, 12.sp, WidgetColors.accentInk, bold = true, modifier = GlanceModifier.defaultWeight())
-            if (next != null) CodeChip(ShiftCodes.shown(next.code))
+            if (next != null) {
+                EveryoneButton(context, everyone)
+                Spacer(GlanceModifier.width(6.dp))
+                CodeChip(ShiftCodes.shown(next.code))
+            }
         }
         Spacer(GlanceModifier.height(4.dp))
         if (next == null) {
@@ -227,6 +255,20 @@ private fun FullShift(context: Context, state: ShiftWidgetState.Shifts, days: In
 /** A weekday over its square: "Su", "Mo", "Tu" in English (one letter leaves T and S twice), 日, 月, 火 in Japanese. */
 private fun weekday(day: java.time.DayOfWeek, locale: java.util.Locale): String =
     if (locale.language == "ja") day.getDisplayName(DateTextStyle.NARROW, locale) else day.getDisplayName(DateTextStyle.SHORT, locale).take(2)
+
+/** "Everyone there", as in the Shifts tab: two people, filled in the accent when on. Tapping it shows or hides the others there. */
+@Composable
+private fun EveryoneButton(context: Context, on: Boolean) {
+    Box(
+        GlanceModifier.size(26.dp).cornerRadius(8.dp).background(if (on) WidgetColors.accent else WidgetColors.sunken)
+            .clickable(actionRunCallback<ToggleEveryone>())
+            .semantics { contentDescription = context.getString(R.string.widget_everyone) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(ImageProvider(R.drawable.widget_people), contentDescription = null, modifier = GlanceModifier.size(16.dp),
+            colorFilter = ColorFilter.tint(if (on) WidgetColors.accentText else WidgetColors.muted))
+    }
+}
 
 /** The code as on the sheet ("13F"), on the sunken ground. */
 @Composable

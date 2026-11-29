@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Next shift widget (widget/NextShiftWidget.kt): 4×2 to start with, from 2×1 up, with the days ahead that fit; redrawn every half hour, and whenever the app syncs. Its settings (NextShiftWidgetSettings: show everyone there) open from the launcher's widget settings, not when it's placed. -->
+<!-- The Next shift widget (widget/NextShiftWidget.kt): 4×2 to start with, from 2×1 up, with the days ahead that fit; redrawn every half hour, and whenever the app syncs. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_shift_description"
     android:initialLayout="@layout/glance_default_loading_layout"
@@ -12,6 +12,4 @@
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen"
-    android:configure="com.rudnam.samfran.widget.NextShiftWidgetSettings"
-    android:widgetFeatures="reconfigurable|configuration_optional" />
+    android:widgetCategory="home_screen" />

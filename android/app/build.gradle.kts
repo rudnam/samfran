@@ -129,7 +129,7 @@ dependencies {
     implementation(libs.firebase.messaging)
     // The home-screen widgets (widget/).
     implementation(libs.androidx.glance.appwidget)
-    // Each widget's own settings (NextShiftWidgetSettings), kept in Glance's Preferences.
+    // Each widget's own state (the Next shift widget's "Everyone there"), kept in Glance's Preferences.
     implementation(libs.androidx.datastore.preferences)
 
     testImplementation(project(":core:testing"))
