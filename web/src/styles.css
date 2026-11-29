@@ -363,7 +363,7 @@ select.language { width: auto; padding: 6px 10px; }
   background: var(--surface); color: var(--text); box-shadow: var(--shadow);
 }
 .icon-toggle.on { background: var(--text); color: var(--bg); box-shadow: none; }
-.cat-menu { position: relative; }
+.cat-menu { position: relative; z-index: 20; }
 .cat-menu-button {
   display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 12px; border-radius: var(--radius);
   background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-weight: 700; font-size: var(--text-small);

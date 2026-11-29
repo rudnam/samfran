@@ -110,7 +110,7 @@ for (const [name, viewport] of [
     await page.getByRole('button', { name: /^Photo 1 of 4/ }).click();
     await expect(page.getByRole('img', { name: 'Photo 1 of 4' })).toHaveJSProperty('complete', true);
     await shot('4f-photo-viewer');
-    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'More' }).click();
     await expect(page.getByRole('menu', { name: 'More' })).toBeVisible();
     await shot('4g-photo-menu');
     await page.keyboard.press('Escape'); // the menu first, then the viewer

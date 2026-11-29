@@ -180,7 +180,7 @@ export function RestaurantDetail({ id }: { id: number }) {
 
   return (
     <section className="stack">
-      <div className="row between">
+      <div className="row spread">
         <BackLink href={href(beenOn ? 'home' : 'want')} label="Our places" />
         {r.cover && !repositioning && (
           <div className="cat-menu" ref={coverMenuBox}>
