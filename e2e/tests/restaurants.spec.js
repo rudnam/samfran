@@ -162,7 +162,7 @@ test('want to go, then been', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Been there' })).toContainText('Blue Sky Café');
 });
 
-test('a place shared from Google Maps opens Add a place, filled in', async ({ page }) => {
+test('a place shared from Google Maps opens Add a place, filled in, on want to go', async ({ page }) => {
   await signUp(page);
   // What an installed web app gets from Android's share menu (share_target).
   const text = 'Taco Loco\nhttps://maps.app.goo.gl/AbC123';
@@ -171,9 +171,11 @@ test('a place shared from Google Maps opens Add a place, filled in', async ({ pa
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Taco Loco');
   await expect(page.getByLabel('Google Maps link')).toHaveValue('https://maps.app.goo.gl/AbC123');
   await expect(page).not.toHaveURL(/text=/);
-  await page.getByRole('radio', { name: 'Want to go' }).click();
+  // Saved for later, not a visit: it starts on Want to go, with no visit date or stars.
+  await expect(page.getByRole('radio', { name: 'Want to go' })).toBeChecked();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Taco Loco' })).toBeVisible();
+  await expect(page.getByText(/^Been · /)).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Open in Maps' })).toHaveAttribute('href', 'https://maps.app.goo.gl/AbC123');
 });
 

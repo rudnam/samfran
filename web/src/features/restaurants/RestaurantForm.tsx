@@ -126,7 +126,8 @@ const empty: RestaurantFields = { name: '', area: '', cuisine: '', category: 'ea
 
 /**
  * id edits that restaurant; without it, adds one. want starts on the
- * want-to-go side. shared is text shared from Google Maps, to fill it in.
+ * want-to-go side. shared is text shared from Google Maps, to fill it in;
+ * it starts on want to go too, so a place saved for later isn't logged as a visit.
  */
 export function RestaurantForm({ id, want, shared }: { id?: number; want?: boolean; shared?: string }) {
   const [fields, setFields] = useState<RestaurantFields | null>(() => {
@@ -136,7 +137,7 @@ export function RestaurantForm({ id, want, shared }: { id?: number; want?: boole
   });
   const [lookingUp, setLookingUp] = useState(false);
   const [canPaste, setCanPaste] = useState(() => typeof navigator !== 'undefined' && !!navigator.clipboard?.readText);
-  const [been, setBeen] = useState(!want);
+  const [been, setBeen] = useState(!want && !shared);
   const [visitedOn, setVisitedOn] = useState(today());
   const [stars, setStars] = useState(0);
   // A category picked by hand stays; until then, the picked place sets it.
