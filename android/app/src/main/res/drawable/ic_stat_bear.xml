@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The bear from the launcher icon (ic_launcher_monochrome), upright and alone: every notification's
      status bar icon (white on transparent, as status bar icons must be). Its face is one even-odd path,
-     so the eyes, muzzle and stitched seam are holes in the head. -->
+     so the eyes, muzzle and both stitched seams (forehead and cheek) are holes in the head. A stitch is
+     split where it crosses its seam, as overlapping holes would fill back in. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="300" android:viewportHeight="300">
     <group android:translateX="150" android:translateY="148.5">
         <path android:fillColor="#FFFFFFFF" android:pathData="M-125,-97a32,32 0,1 0,64 0a32,32 0,1 0,-64 0zM61,-97a32,32 0,1 0,64 0a32,32 0,1 0,-64 0z" />
         <path android:fillType="evenOdd" android:fillColor="#FFFFFFFF"
-            android:pathData="M-138,10a138,122 0,1 0,276 0a138,122 0,1 0,-276 0zM-68,0a13,13 0,1 0,26 0a13,13 0,1 0,-26 0zM45,0a13,13 0,1 0,26 0a13,13 0,1 0,-26 0zM-46,37a49,39 0,1 0,98 0a49,39 0,1 0,-98 0zM-3,-100h8v96h-8zM-20,-69h17v8h-17zM5,-70h16v8h-16zM-20,-54h17v8h-17zM5,-53h16v8h-16zM-18,-42h15v8h-15zM5,-43h16v8h-16z" />
+            android:pathData="M-138,10a138,122 0,1 0,276 0a138,122 0,1 0,-276 0zM-68,0a13,13 0,1 0,26 0a13,13 0,1 0,-26 0zM45,0a13,13 0,1 0,26 0a13,13 0,1 0,-26 0zM-46,37a49,39 0,1 0,98 0a49,39 0,1 0,-98 0zM-3,-100h8v96h-8zM-20,-69h17v8h-17zM5,-70h16v8h-16zM-20,-54h17v8h-17zM5,-53h16v8h-16zM-18,-42h15v8h-15zM5,-43h16v8h-16zM-44.8,47.1L-48.6,49.1L-52.5,51.0L-56.4,52.9L-60.3,54.7L-64.3,56.5L-68.3,58.3L-72.3,60.0L-76.3,61.6L-80.4,63.1L-84.4,64.6L-88.5,66.0L-92.6,67.4L-96.7,68.7L-100.8,69.9L-104.9,71.1L-109.0,72.1L-107.0,79.9L-102.8,78.8L-98.6,77.6L-94.3,76.3L-90.1,75.0L-85.9,73.6L-81.7,72.2L-77.6,70.6L-73.4,69.0L-69.3,67.4L-65.1,65.6L-61.1,63.8L-57.0,62.0L-53.0,60.1L-49.0,58.2L-45.0,56.2L-41.1,54.2zM-65.8,44.4L-62.7,52.8L-55.2,50.0L-58.2,41.6zM-58.3,65.0L-53.8,77.4L-46.2,74.6L-50.7,62.3zM-78.7,50.4L-75.7,58.6L-68.2,55.8L-71.3,47.6zM-71.1,70.7L-66.7,82.4L-59.3,79.6L-63.6,67.9zM-91.8,55.3L-88.9,63.6L-81.3,60.9L-84.2,52.7zM-84.5,75.8L-80.8,86.3L-73.2,83.7L-77.0,73.1z" />
         <path android:fillColor="#FFFFFFFF" android:pathData="M-17,14a20,15 0,1 0,40 0a20,15 0,1 0,-40 0z" />
     </group>
 </vector>
