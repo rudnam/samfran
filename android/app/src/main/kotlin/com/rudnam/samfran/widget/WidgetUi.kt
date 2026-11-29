@@ -42,6 +42,9 @@ internal object WidgetColors {
     val accentInk = ColorProvider(day = l.accentInk, night = d.accentInk)
     val accentText = ColorProvider(day = l.accentText, night = d.accentText)
 
+    /** The 締め申請通知 dot (.cal-flag). */
+    val danger = ColorProvider(day = l.danger, night = d.danger)
+
     /** A thin line on the accent. */
     val accentLine = ColorProvider(day = l.accentText.copy(alpha = 0.3f), night = d.accentText.copy(alpha = 0.3f))
 

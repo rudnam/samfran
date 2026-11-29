@@ -7,6 +7,7 @@ import com.rudnam.samfran.core.model.ShiftMonth
 import com.rudnam.samfran.core.model.Space
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 /** What the Next shift widget shows. */
@@ -27,7 +28,8 @@ sealed interface ShiftWidgetState {
     ) : ShiftWidgetState
 }
 
-data class WeekDay(val date: LocalDate, val day: ShiftDay?)
+/** A day of the week ahead: its shift, if the phone has it, and whether it's a 締め申請通知 day (the hours are sent in). */
+data class WeekDay(val date: LocalDate, val day: ShiftDay?, val closing: Boolean = false)
 
 /**
  * The shifts are the signed-in person's own: "whose shifts" ([person], free
@@ -61,12 +63,18 @@ fun shiftWidgetState(months: List<ShiftMonth>, now: Instant, zone: ZoneId): Shif
     }
     val onNow = next?.start?.toInstant()?.let { !it.isAfter(now) } == true
     val byDate = days.associateBy { it.date }
+    // 締め申請通知: the month's own days, else (a month not on the phone) the usual ones, a day past its end being its last.
+    val usual = months.first().settings.closingDays
+    fun closing(d: LocalDate): Boolean {
+        val sent = months.firstOrNull { it.month == YearMonth.from(d) }?.closing ?: usual
+        return sent.any { minOf(it, d.lengthOfMonth()) == d.dayOfMonth }
+    }
     return ShiftWidgetState.Shifts(
         person = months.first().settings.personName,
         next = next,
         onNow = onNow,
         today = today,
-        week = (0L..6L).map { today.plusDays(it).let { d -> WeekDay(d, byDate[d]) } },
+        week = (0L..6L).map { today.plusDays(it).let { d -> WeekDay(d, byDate[d], closing(d)) } },
     )
 }
 
