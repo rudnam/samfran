@@ -118,12 +118,11 @@ data class Restaurant(
     /** Kind and area, as the place's page writes them under its name, after the category. */
     val subtitle: String get() = listOf(cuisine, area).filter { it.isNotBlank() }.joinToString(" · ")
 
-    /** The search matches its name, area, kind, notes or a visit's note ("where did we have that?"). */
-    fun matches(query: String): Boolean {
-        val q = query.trim()
-        if (q.isEmpty()) return true
-        return (listOf(name, area, cuisine, notes) + visitNotes.map { it.note }).any { it.contains(q, ignoreCase = true) }
-    }
+    /**
+     * The search matches its name, area, kind, notes or a visit's note ("where did we have that?"),
+     * by kana or romaji too: "matsuya" or "まつや" finds 松屋, by its kanji's readings ([Kana]).
+     */
+    fun matches(query: String): Boolean = Kana.matches(query, listOf(name, area, cuisine, notes) + visitNotes.map { it.note })
 
     /** Meters from [here], or null when where it is isn't known. */
     fun metersFrom(here: Pair<Double, Double>): Double? {

@@ -13,6 +13,7 @@ import { categories, categoryName, categoryOf, categoryShort, CategoryTile, Icon
 import { shortDate } from './format';
 import { byDistance, distanceText, useLocation } from './nearby';
 import { PlacesMap } from './PlacesMap';
+import { kanaMatch, loadKanji } from './kana';
 import { ErrorText } from '../../components/ErrorText';
 
 export type Tab = 'been' | 'want';
@@ -157,6 +158,11 @@ export function RestaurantsPage({ tab }: { tab: Tab }) {
   // Search is a button until it's wanted; open while there's something typed.
   const searchable = (list?.length ?? 0) > 4;
   const searching = searchable && (searchOpen || query !== '');
+  // The kanji's readings, for finding 松屋 by "matsuya", once search is opened.
+  const [, setKanjiLoaded] = useState(false);
+  useEffect(() => {
+    if (searching) void loadKanji().then(() => setKanjiLoaded(true));
+  }, [searching]);
 
   return (
     <section className="stack">
@@ -322,10 +328,9 @@ export function RestaurantsPage({ tab }: { tab: Tab }) {
 }
 
 function matches(r: Restaurant, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  // A visit's note too: "where did we have that?"
-  return [r.name, r.area, r.cuisine, r.notes, ...(r.visit_notes ?? []).map((v) => v.note)].some((s) => s.toLowerCase().includes(q));
+  // A visit's note too: "where did we have that?". By kana or romaji too:
+  // "matsuya" or "まつや" finds 松屋, by its kanji's readings (kana.ts).
+  return kanaMatch(query, [r.name, r.area, r.cuisine, r.notes, ...(r.visit_notes ?? []).map((v) => v.note)]);
 }
 
 /** How to order the list: an icon button, the same whichever order (it's a menu, not a toggle), opening a menu of the ways with the current one ticked. */

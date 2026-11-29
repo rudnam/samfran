@@ -152,6 +152,7 @@ The code is split by **feature**: each one owns its SQL, HTTP handlers and page.
 | `internal/server/` | Wires the features into one handler; serves the web app, and the places' map page with its own Content-Security-Policy (`mappage.go`). Its tests run the whole API against a real database. |
 | `internal/testdb/` | Gives integration tests an empty, migrated database. |
 | `web/src/` | The React app: `api.ts` (typed API client), `App.tsx` (sign-in gate), `components/`, and `features/<name>/` pages. `i18n.tsx`, `language.ts` and `locales/ja.ts` translate it (below); `theme.ts` keeps the light or dark pick (Us → This device → Appearance). |
+| `web/src/features/restaurants/kana.ts`, `kanji/` | The Places list's search by kana or romaji: "matsuya", "まつや" and "マツヤ" find 松屋, by each kanji's readings in `kanji/kanji-readings.txt` (from [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), © EDRDG, CC BY-SA 4.0; remade by `web/scripts/kanji-readings.py`), loaded when search is opened. All on the device. The Android app packs the same file and does the same (`android/core/model/…/Kana.kt`). |
 | `web/landing.html`, `web/src/landing.*` | The introduction page at `/`. Its Japanese is in each element's `data-ja`. |
 | `e2e/` | Playwright browser tests, the throwaway stack that `verify.sh` and `preview.sh` use, and `seed/`, the preview's sample data. |
 | `.claude/` | Claude Code hooks: make Docker work in cloud sessions, and stop this folder's preview when a session ends. |

@@ -153,3 +153,37 @@ class BusTest {
         assertFalse(space.hasRoom)
     }
 }
+
+class KanaTest {
+    @Test
+    fun `kana, katakana and the ways of writing romaji all match`() {
+        val cases = listOf(
+            "matsuya" to "まつや", "matuya" to "まつや", "マツヤ" to "まつや", "まつ" to "まつや",
+            "ramen" to "ラーメンたろう", "raamen" to "ラーメン", "らーめん" to "ラーメン",
+            "tokyo" to "とうきょう", "toukyou" to "とうきょう", "tōkyō" to "とうきょう",
+            "sushi" to "すし", "sush" to "すし", "shimbashi" to "しんばし", "matcha" to "まっちゃ",
+            "ippudo" to "いっぷうどう", "cafe" to "カフェ", "jinja" to "じんじゃ", "tsukiji" to "つきじ",
+            "gyoza" to "ぎょうざ", "coco ichi" to "ここいちばんや",
+            "まつや" to "Matsuya", "はままつ" to "Hamamatsu", "ヨシノヤ" to "Yoshinoya", "とうきょう" to "Tokyo",
+            // Kanji, by their readings.
+            "matsuya" to "松屋", "まつや" to "松屋", "マツヤ" to "松屋", "hamamatsu" to "浜松市 中央区", "chuo" to "浜松市 中央区",
+            "yoshinoya" to "吉野家", "ichiran" to "一蘭", "cocoichibanya" to "CoCo壱番屋", "tokyo" to "東京", "shinjuku" to "新宿",
+            "nakajima" to "中島公園", "ippudo" to "一風堂", "ishimatsu" to "石松餃子", "gyoza" to "石松餃子", "ohsho" to "餃子の王将",
+            "sasaki" to "佐々木", "sensoji" to "浅草寺", "fushimi inari" to "伏見稲荷大社", "soba" to "蕎麦処",
+        )
+        for ((q, text) in cases) assertTrue("$q in $text", Kana.matches(q, listOf(text)))
+        assertFalse(Kana.matches("kyoto", listOf("おおさか")))
+        assertFalse(Kana.matches("yoshinoya", listOf("松屋")))
+        assertFalse(Kana.matches("ka", listOf("松屋"))) // too short to read kanji by
+        assertTrue(Kana.matches("松", listOf("松屋")))
+    }
+
+    @Test
+    fun `a place is found by its name's and area's readings`() {
+        val p = Restaurant(1, "松屋", area = "浜松市")
+        assertTrue(p.matches("Matsuya"))
+        assertTrue(p.matches("はままつ"))
+        assertTrue(p.matches("松屋"))
+        assertFalse(p.matches("yoshinoya"))
+    }
+}
