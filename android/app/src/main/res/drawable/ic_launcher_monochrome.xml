@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 13's themed icon: the penguin and the bear from web/public/icon.svg in one colour.
-     Each face is one even-odd path, so its features are holes in the head. -->
+     Each face is one even-odd path, so its features (the bear's stitched seam too) are holes in the head. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
     <group android:scaleX="0.64" android:scaleY="0.64" android:pivotX="256" android:pivotY="256">
@@ -18,7 +18,7 @@
         <group android:translateX="354" android:translateY="342" android:rotation="8" android:scaleX="0.9" android:scaleY="0.9">
             <path android:fillColor="#FFFFFFFF" android:pathData="M-125,-97a32,32 0,1 0,64 0a32,32 0,1 0,-64 0zM61,-97a32,32 0,1 0,64 0a32,32 0,1 0,-64 0z" />
             <path android:fillType="evenOdd" android:fillColor="#FFFFFFFF"
-                android:pathData="M-138,10a138,122 0,1 0,276 0a138,122 0,1 0,-276 0zM-68,0a13,13 0,1 0,26 0a13,13 0,1 0,-26 0zM45,0a13,13 0,1 0,26 0a13,13 0,1 0,-26 0zM-46,37a49,39 0,1 0,98 0a49,39 0,1 0,-98 0zM-3,-100h8v96h-8z" />
+                android:pathData="M-138,10a138,122 0,1 0,276 0a138,122 0,1 0,-276 0zM-68,0a13,13 0,1 0,26 0a13,13 0,1 0,-26 0zM45,0a13,13 0,1 0,26 0a13,13 0,1 0,-26 0zM-46,37a49,39 0,1 0,98 0a49,39 0,1 0,-98 0zM-3,-100h8v96h-8zM-20,-69h17v8h-17zM5,-70h16v8h-16zM-20,-54h17v8h-17zM5,-53h16v8h-16zM-18,-42h15v8h-15zM5,-43h16v8h-16z" />
             <path android:fillColor="#FFFFFFFF" android:pathData="M-17,14a20,15 0,1 0,40 0a20,15 0,1 0,-40 0z" />
         </group>
     </group>
