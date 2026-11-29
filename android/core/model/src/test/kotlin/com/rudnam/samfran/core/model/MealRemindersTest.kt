@@ -89,4 +89,36 @@ class MealRemindersTest {
         assertEquals(setOf(MealKind.Lunch, MealKind.Dinner), nextDayMeals("Night", defs.getValue("Night")))
         assertTrue(nextDayMeals("Off", defs.getValue("Off")).isEmpty())
     }
+
+    private fun offDay(date: LocalDate) = ShiftDay(date, "法", ShiftKind.Off, "Day off")
+
+    private fun jst(s: String) = OffsetDateTime.parse("$s+09:00").toInstant()
+
+    @Test
+    fun `a day off after a night shift doesn't add breakfast to the night shift's dinner`() {
+        // 29 Nov 22F, 30 Nov 法: the night shift's dinner at 08:00, then the day off from lunch.
+        val night = workDay(LocalDate.of(2026, 11, 29), "22F", "Night", 22)
+        val meals = computeMealReminders(listOf(night, offDay(LocalDate.of(2026, 11, 30))), defaultMealReminders(), zone, jst("2026-11-29T00:00:00"))
+        assertEquals(
+            listOf(
+                jst("2026-11-29T20:00:00") to "Night", jst("2026-11-30T03:00:00") to "Night", jst("2026-11-30T08:00:00") to "Night",
+                jst("2026-11-30T13:00:00") to "Off", jst("2026-11-30T19:00:00") to "Off",
+            ),
+            meals.map { it.at to it.shiftKey },
+        )
+    }
+
+    @Test
+    fun `no two reminders come together, whatever follows whatever`() {
+        val starts = mapOf("Early" to 7, "Middle" to 9, "Late" to 13, "Night" to 22)
+        val kinds = starts.keys + "Off"
+        fun day(kind: String, date: LocalDate) = if (kind == "Off") offDay(date) else workDay(date, "x", kind, starts.getValue(kind))
+        for (a in kinds) for (b in kinds) for (c in kinds) {
+            val d = LocalDate.of(2026, 11, 10)
+            val meals = computeMealReminders(listOf(day(a, d), day(b, d.plusDays(1)), day(c, d.plusDays(2))), defaultMealReminders(), zone, jst("2026-11-01T00:00:00"))
+            meals.zipWithNext().forEach { (x, y) ->
+                assertTrue("$a, $b, $c: ${x.shiftKey} ${x.meal} at ${x.at} then ${y.shiftKey} ${y.meal} at ${y.at}", !y.at.isBefore(x.at.plus(MEAL_GAP)))
+            }
+        }
+    }
 }
