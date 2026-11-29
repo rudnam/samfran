@@ -237,13 +237,24 @@ export function RestaurantForm({ id, want, shared }: { id?: number; want?: boole
     setFields((f) => (f ? { ...f, [key]: value } : f));
   }
 
-  /** Fills in the name from a Maps link when it's still empty. */
-  async function nameFromLink(url: string) {
-    if (!isMapsLink(url) || fields?.name.trim()) return;
+  /** Fills in the name and details from a Maps link without overwriting user-entered fields. */
+  async function detailsFromLink(url: string, hintName = '') {
+    if (!isMapsLink(url)) return;
     setLookingUp(true);
     try {
-      const { name } = await api.lookupMap(url);
-      if (name) setFields((f) => (f && !f.name.trim() ? { ...f, name } : f));
+      const res = await api.lookupMap(url, false, true, hintName);
+      setFields((f) =>
+        f
+          ? {
+              ...f,
+              name: f.name.trim() ? f.name : res.name || f.name,
+              area: f.area.trim() ? f.area : res.area || f.area,
+              cuisine: f.cuisine.trim() ? f.cuisine : res.food || f.cuisine,
+              category: categoryPicked || !res.category ? f.category : categoryOf(res.category),
+              ...(f.lat === undefined && res.lat !== undefined ? { lat: res.lat, lng: res.lng } : {}),
+            }
+          : f,
+      );
     } catch {
       // Not found or offline: they can type it.
     } finally {
@@ -251,16 +262,17 @@ export function RestaurantForm({ id, want, shared }: { id?: number; want?: boole
     }
   }
 
-  // Shared from Maps with only a link: ask the server for the name.
+  // Shared from Maps: look up details (and name if missing) from the link.
   useEffect(() => {
-    if (!id && shared && fields && !fields.name && fields.map_url) void nameFromLink(fields.map_url);
+    if (!id && shared && fields && fields.map_url) void detailsFromLink(fields.map_url, fields.name);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** A pasted "Name\nhttps://maps…" goes into both fields. */
+  /** A pasted "Name\nhttps://maps…" goes into both fields and looks up details. */
   function pasteLink(text: string): boolean {
     const s = parseShared(text);
     if (!s.url || s.url === text.trim()) return false; // a plain link: let the field take it
     setFields((f) => (f ? { ...f, map_url: s.url, name: f.name.trim() ? f.name : s.name } : f));
+    void detailsFromLink(s.url, s.name);
     return true;
   }
 
@@ -288,12 +300,12 @@ export function RestaurantForm({ id, want, shared }: { id?: number; want?: boole
     }
   }
 
-  /** Takes a link however it came (typed, pasted, the Paste button) and looks up its name. */
+  /** Takes a link however it came (typed, pasted, the Paste button) and looks up its details. */
   function takeLink(text: string) {
     if (pasteLink(text)) return;
     const url = text.trim();
     set('map_url', url);
-    if (isMapsLink(url)) void nameFromLink(url);
+    if (isMapsLink(url)) void detailsFromLink(url, fields?.name ?? '');
   }
 
   async function pasteFromClipboard() {
@@ -318,7 +330,7 @@ export function RestaurantForm({ id, want, shared }: { id?: number; want?: boole
             if (e.target.value.length - fields.map_url.length > 5) takeLink(e.target.value);
             else set('map_url', e.target.value);
           }}
-          onBlur={(e) => void nameFromLink(e.target.value.trim())}
+          onBlur={(e) => void detailsFromLink(e.target.value.trim(), fields.name)}
           onPaste={(e) => {
             if (pasteLink(e.clipboardData.getData('text'))) e.preventDefault();
           }}

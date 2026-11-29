@@ -21,8 +21,11 @@ import (
 
 // Place is what a Maps link tells us.
 type Place struct {
-	Name   string `json:"name"`
-	MapURL string `json:"map_url"`
+	Name     string `json:"name"`
+	MapURL   string `json:"map_url"`
+	Area     string `json:"area,omitempty"`
+	Category string `json:"category,omitempty"`
+	Food     string `json:"food,omitempty"`
 	// Lat and Lng, when the address gives a position (a bus stop's, say).
 	Lat *float64 `json:"lat,omitempty"`
 	Lng *float64 `json:"lng,omitempty"`
@@ -163,6 +166,10 @@ func (h *Handler) lookupHandler(w http.ResponseWriter, r *http.Request) error {
 		// they're looked up by the place's name (geocode.go). The Bus tab
 		// needs them; the restaurant form doesn't.
 		Position bool `json:"position"`
+		// Details asks for Area, Category, Food, and coordinates from Google
+		// Places when configured, using Name (if the link didn't carry it).
+		Details bool   `json:"details"`
+		Name    string `json:"name"`
 	}
 	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {
 		return err
@@ -174,6 +181,27 @@ func (h *Handler) lookupHandler(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		// Google unreachable or slow: the person can still type the name.
 		place = Place{MapURL: strings.TrimSpace(in.URL)}
+	}
+	if place.Name == "" {
+		place.Name = strings.TrimSpace(in.Name)
+	}
+	if in.Details && h.google != nil && place.Name != "" {
+		var near *[2]float64
+		if place.Lat != nil && place.Lng != nil {
+			near = &[2]float64{*place.Lat, *place.Lng}
+		}
+		if found, ok := h.google.findByLink(r.Context(), place.Name, near, language(r)); ok {
+			if place.Name == "" {
+				place.Name = found.Name
+			}
+			place.Area = found.Area
+			place.Category = found.Category
+			place.Food = found.Food
+			if place.Lat == nil && (found.Lat != 0 || found.Lng != 0) {
+				lat, lng := found.Lat, found.Lng
+				place.Lat, place.Lng = &lat, &lng
+			}
+		}
 	}
 	if in.Position && place.Lat == nil && place.Name != "" && h.places != nil {
 		place.Lat, place.Lng = h.places.find(r.Context(), place.Name)

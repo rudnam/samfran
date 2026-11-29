@@ -114,3 +114,36 @@ func TestPlaceCoords(t *testing.T) {
 		t.Errorf("no coordinates, got %v", *lat)
 	}
 }
+
+func TestLookupDetailsWithGoogle(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"places":[{
+			"id":"p1",
+			"displayName":{"text":"炭焼きレストランさわやか 浜松鴨江店"},
+			"addressComponents":[
+				{"longText":"浜松市","types":["locality"]},
+				{"longText":"中央区","types":["sublocality_level_1"]}
+			],
+			"location":{"latitude":34.706,"longitude":137.716},
+			"types":["restaurant"],
+			"primaryType":"steak_house",
+			"primaryTypeDisplayName":{"text":"ステーキハウス"},
+			"googleMapsUri":"https://maps.google.com/?cid=123"
+		}]}`))
+	}))
+	defer srv.Close()
+
+	g := &googlePlaces{base: srv.URL + "/", key: "test", client: srv.Client()}
+	// Nearby coordinates match (within 1000m).
+	near := [2]float64{34.7062, 137.7162}
+	found, ok := g.findByLink(context.Background(), "さわやか", &near, "en")
+	if !ok || found.Area != "浜松市 中央区" || found.Category != CategoryEat || found.Food != "Steak house" {
+		t.Fatalf("findByLink near: ok=%v %+v", ok, found)
+	}
+	// Far-away coordinates (> 1000m) are rejected so a wrong branch isn't picked.
+	far := [2]float64{35.68, 139.76}
+	if _, ok := g.findByLink(context.Background(), "さわやか", &far, "en"); ok {
+		t.Errorf("findByLink far should have rejected >1000m match")
+	}
+}

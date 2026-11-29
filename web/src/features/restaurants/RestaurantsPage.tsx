@@ -272,7 +272,7 @@ export function RestaurantsPage({ tab }: { tab: Tab }) {
           {shown.map((r) => (
             <li key={r.id}>
               <a className="spot" href={href('restaurant', { id: r.id })}>
-                <CategoryTile category={categoryOf(r.category)} cover={r.cover} />
+                <CategoryTile category={categoryOf(r.category)} cover={r.cover} coverX={r.cover_x} coverY={r.cover_y} />
                 <span className="spot-body">
                   <span className="spot-name">{r.name}</span>
                   <span className="spot-line">

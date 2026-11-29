@@ -101,6 +101,9 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
     val list = MutableStateFlow(places)
     var next: Outcome<Nothing>? = null
     var lookupName = ""
+    var lookupArea = ""
+    var lookupCategory: com.rudnam.samfran.core.model.PlaceCategory? = null
+    var lookupFood = ""
     var places: List<com.rudnam.samfran.core.model.FoundPlace> = Samples.places
     private var nextId = 100L
 
@@ -171,17 +174,37 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
 
     override suspend fun setCover(id: Long, photo: Long) = change(id) {
         chosenCovers[id] = photo
+        chosenCoverPos.remove(id)
+        it.withPhotos(it.visits.orEmpty())
+    }
+
+    override suspend fun setCoverPosition(id: Long, x: Int, y: Int) = change(id) {
+        val all = it.visits.orEmpty().flatMap { v -> v.photos }
+        val current = all.firstOrNull { p -> p.id == chosenCovers[id] } ?: all.maxByOrNull { p -> p.id }
+            ?: return@change it
+        chosenCovers[id] = current.id
+        chosenCoverPos[id] = x to y
         it.withPhotos(it.visits.orEmpty())
     }
 
     /** The photo chosen as each place's cover. */
     private val chosenCovers = mutableMapOf<Long, Long>()
+    private val chosenCoverPos = mutableMapOf<Long, Pair<Int, Int>>()
 
     /** With these visits, and the cover (the chosen one, else the newest) and count they make. */
     private fun Restaurant.withPhotos(visits: List<Visit>): Restaurant {
         val all = visits.flatMap { it.photos }
-        val c = all.firstOrNull { p -> p.id == chosenCovers[id] } ?: all.maxByOrNull { it.id }
-        return copy(visits = visits, photoCount = all.size, cover = c?.thumbUrl, coverPhotoId = c?.id)
+        val chosen = all.firstOrNull { p -> p.id == chosenCovers[id] }
+        val c = chosen ?: all.maxByOrNull { it.id }
+        val pos = if (chosen != null) chosenCoverPos[id] else null
+        return copy(
+            visits = visits,
+            photoCount = all.size,
+            cover = c?.thumbUrl,
+            coverPhotoId = c?.id,
+            coverX = pos?.first ?: 50,
+            coverY = pos?.second ?: 50,
+        )
     }
 
     override suspend fun rate(id: Long, stars: Int) = change(id) { r ->
@@ -195,8 +218,18 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
 
     override suspend fun deleteComment(id: Long, comment: Long) = change(id) { r -> r.copy(comments = r.comments.filter { it.id != comment }) }
 
-    override suspend fun lookup(url: String, position: Boolean): Outcome<MapLookup> =
-        next ?: Outcome.Done(MapLookup(lookupName, if (position) 34.97 else null, if (position) 138.38 else null, false))
+    override suspend fun lookup(url: String, position: Boolean, details: Boolean, name: String): Outcome<MapLookup> =
+        next ?: Outcome.Done(
+            MapLookup(
+                name = lookupName,
+                lat = if (position || details) 34.97 else null,
+                lng = if (position || details) 138.38 else null,
+                foundByName = false,
+                area = if (details) lookupArea else "",
+                category = if (details) lookupCategory else null,
+                food = if (details) lookupFood else "",
+            ),
+        )
 
     /** The sessions searches and details were asked in, in order. */
     val sessions = mutableListOf<String>()

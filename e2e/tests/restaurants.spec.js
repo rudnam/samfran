@@ -183,6 +183,20 @@ test('photos: added to a visit as they were taken, shown in a strip, opened full
   await expect(page.locator('img.place-cover')).toHaveAttribute('src', photos[1].url);
   await expect(strip.getByRole('button', { name: /^Photo / })).toHaveCount(1);
 
+  // The cover's focal point can be adjusted from the More menu and saved.
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Adjust cover' }).click();
+  const coverBox = page.getByRole('application', { name: 'Adjust cover' });
+  await coverBox.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowUp');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(coverBox).toHaveCount(0);
+  const adjusted = await (await page.request.get(`/api/restaurants/${id}`)).json();
+  expect(adjusted.cover_x).toBe(45);
+  expect(adjusted.cover_y).toBe(45);
+  await expect(page.locator('img.place-cover')).toHaveCSS('object-position', '45% 45%');
+
   // On the list, the place's cover photo is where its category's icon was, with the icon in its corner.
   await page.getByRole('link', { name: 'Our places' }).click();
   const card = page.getByRole('list', { name: 'Been there' }).getByRole('listitem').first();
@@ -592,18 +606,14 @@ test('order: newest, oldest, best rated or by name, and remembered', async ({ pa
   await expect(been.first()).toContainText('Bento Box');
 });
 
-test('comments: once you have been, say how it was; only your own can be deleted', async ({ page }) => {
+test('comments: say what you think on any place; only your own can be deleted', async ({ page }) => {
   await signUp(page);
   await page.getByRole('link', { name: 'Add a place' }).first().click();
   await page.getByRole('radio', { name: 'Want to go' }).check();
   await page.getByLabel('Name', { exact: true }).fill('Kaze Ramen');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Kaze Ramen' })).toBeVisible();
-  // Not been yet: nothing to comment on.
-  await expect(page.getByRole('heading', { name: 'Comments' })).toHaveCount(0);
-
-  await page.getByRole('button', { name: 'Mark as been' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+  // Want-to-go places can also be commented on.
   await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible();
   await expect(page.getByText('No comments yet. How was it?')).toBeVisible();
   const post = page.getByRole('button', { name: 'Post' });

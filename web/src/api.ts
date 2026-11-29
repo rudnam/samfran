@@ -104,6 +104,9 @@ export interface Restaurant {
   cover?: string | null;
   /** The photo that cover is: the one chosen (setCover), else the newest. Missing from older servers. */
   cover_photo_id?: number | null;
+  /** Focal point (0–100%) for cropping the cover photo. */
+  cover_x?: number;
+  cover_y?: number;
   photo_count?: number;
   /** Newest first; only from restaurant(id). */
   visits?: Visit[];
@@ -232,10 +235,27 @@ export const api = {
   deletePhoto: (id: number, photo: number) => request<Restaurant>('DELETE', `/api/restaurants/${id}/photos/${photo}`),
   /** Makes one of the place's photos the picture the list shows for it. */
   setCover: (id: number, photo: number) => request<Restaurant>('PUT', `/api/restaurants/${id}/cover`, { photo_id: photo }),
+  /** Adjusts the cover photo's focal point (0–100%). */
+  setCoverPosition: (id: number, x: number, y: number) => request<Restaurant>('PUT', `/api/restaurants/${id}/cover`, { x, y }),
   /** The place's name from a Google Maps link, '' if it can't be read. */
   /** position: also find lat/lng by the place's name when the link has none (found_by_name). */
-  lookupMap: (url: string, position = false) =>
-    request<{ name: string; map_url: string; lat?: number; lng?: number; found_by_name?: boolean }>('POST', '/api/restaurants/lookup', { url, position }),
+  /** details: also fill area, category, food, and coordinates via Google Places when configured. */
+  lookupMap: (url: string, position = false, details = false, name = '') =>
+    request<{
+      name: string;
+      map_url: string;
+      area?: string;
+      category?: string;
+      food?: string;
+      lat?: number;
+      lng?: number;
+      found_by_name?: boolean;
+    }>('POST', `/api/restaurants/lookup?${new URLSearchParams({ lang: language() })}`, {
+      url,
+      position,
+      ...(details ? { details: true } : {}),
+      ...(name ? { name } : {}),
+    }),
   /** Places to eat whose names match q (2+ characters), from OpenStreetMap; near ones first when near is given. */
   searchPlaces: (q: string, near?: { lat: number; lng: number }) =>
     request<FoundPlace[]>('GET', `/api/restaurants/search?${new URLSearchParams({ q, ...(near ? { lat: String(near.lat), lng: String(near.lng) } : {}) })}`),

@@ -22,7 +22,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** What a Google Maps link leads to (POST /api/restaurants/lookup). */
-data class MapLookup(val name: String, val lat: Double?, val lng: Double?, val foundByName: Boolean)
+data class MapLookup(
+    val name: String,
+    val lat: Double?,
+    val lng: Double?,
+    val foundByName: Boolean,
+    val area: String = "",
+    val category: com.rudnam.samfran.core.model.PlaceCategory? = null,
+    val food: String = "",
+)
 
 /** The Food tab: places you've been (and when) and want to go, and their ratings. */
 interface FoodRepository {
@@ -66,6 +74,9 @@ interface FoodRepository {
     /** One of the place's photos becomes the picture the list shows for it. */
     suspend fun setCover(id: Long, photo: Long): Outcome<Restaurant>
 
+    /** Adjusts the cover photo's focal point (0–100%). */
+    suspend fun setCoverPosition(id: Long, x: Int, y: Int): Outcome<Restaurant>
+
     /** The signed-in person's rating; 0 clears it. */
     suspend fun rate(id: Long, stars: Int): Outcome<Restaurant>
 
@@ -75,8 +86,8 @@ interface FoodRepository {
     /** Takes back one of your own comments. */
     suspend fun deleteComment(id: Long, comment: Long): Outcome<Restaurant>
 
-    /** The place's name (and, with [position], where it is) from a Google Maps link. */
-    suspend fun lookup(url: String, position: Boolean = false): Outcome<MapLookup>
+    /** The place's name (and, with [position]/[details], where it is and its details) from a Google Maps link. */
+    suspend fun lookup(url: String, position: Boolean = false, details: Boolean = false, name: String = ""): Outcome<MapLookup>
 
     /**
      * Places to eat whose names match [query] (2+ characters), near ones first when [near] is given: from Google
@@ -147,6 +158,7 @@ internal class OfflineFirstFoodRepository @Inject constructor(
 
     override suspend fun deletePhoto(id: Long, photo: Long) = changed { network.deletePhoto(id, photo) }
     override suspend fun setCover(id: Long, photo: Long) = changed { network.setCover(id, photo) }
+    override suspend fun setCoverPosition(id: Long, x: Int, y: Int) = changed { network.setCoverPosition(id, x, y) }
 
     override suspend fun rate(id: Long, stars: Int) = changed { network.rate(id, stars) }
 
@@ -154,8 +166,18 @@ internal class OfflineFirstFoodRepository @Inject constructor(
 
     override suspend fun deleteComment(id: Long, comment: Long) = changed { network.deleteComment(id, comment) }
 
-    override suspend fun lookup(url: String, position: Boolean) = outcome(io) {
-        network.lookup(url.trim(), position).let { MapLookup(it.name, it.lat, it.lng, it.foundByName) }
+    override suspend fun lookup(url: String, position: Boolean, details: Boolean, name: String) = outcome(io) {
+        network.lookup(url.trim(), position, details, name.trim()).let {
+            MapLookup(
+                name = it.name,
+                lat = it.lat,
+                lng = it.lng,
+                foundByName = it.foundByName,
+                area = it.area,
+                category = it.category.takeIf(String::isNotBlank)?.let(com.rudnam.samfran.core.model.PlaceCategory::of),
+                food = it.food,
+            )
+        }
     }
 
     override suspend fun search(query: String, near: Pair<Double, Double>?, session: String) = outcome(io) {

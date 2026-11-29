@@ -88,6 +88,7 @@ interface PlaceActions {
     fun addPhotos(visit: Long, uris: List<String>)
     fun deletePhoto(photo: Long)
     fun setCover(photo: Long)
+    fun setCoverPosition(x: Int, y: Int)
     /** Saves a photo's original, as it was taken, to the phone's Pictures. */
     fun savePhoto(photo: Photo)
     fun delete()
@@ -211,6 +212,7 @@ class PlaceViewModel @Inject constructor(
 
     override fun deletePhoto(photo: Long) = change({ food.deletePhoto(id, photo) })
     override fun setCover(photo: Long) = change({ food.setCover(id, photo) })
+    override fun setCoverPosition(x: Int, y: Int) = change({ food.setCoverPosition(id, x, y) })
 
     override fun savePhoto(photo: Photo) {
         if (photo.id in local.value.saving) return

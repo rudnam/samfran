@@ -363,7 +363,7 @@ select.language { width: auto; padding: 6px 10px; }
   background: var(--surface); color: var(--text); box-shadow: var(--shadow);
 }
 .icon-toggle.on { background: var(--text); color: var(--bg); box-shadow: none; }
-.cat-menu { position: relative; }
+.cat-menu { position: relative; z-index: 20; }
 .cat-menu-button {
   display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 12px; border-radius: var(--radius);
   background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-weight: 700; font-size: var(--text-small);
@@ -881,10 +881,24 @@ button.danger-text { color: var(--danger); }
 .tile-badge.cat-shopping { background: var(--tile-yellow); color: var(--tile-yellow-ink); }
 .tile-badge.cat-other { background: var(--sunken); color: var(--muted); }
 /* A place's cover photo, big across the top of its page. */
+.place-bar { position: relative; z-index: 20; }
+.place-cover-wrap { position: relative; border-radius: var(--radius-lg); overflow: hidden; }
+.place-cover-wrap.repositioning {
+  outline: 2.5px solid var(--accent-ink); outline-offset: 2px;
+  touch-action: none; cursor: grab; user-select: none;
+}
+.place-cover-wrap.repositioning.dragging { cursor: grabbing; }
 .place-cover {
   display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 420px; object-fit: cover;
   border-radius: var(--radius-lg); background: var(--sunken) center / cover no-repeat;
 }
+.cover-hint {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  padding: 5px 12px; border-radius: 999px; pointer-events: none;
+  background: rgba(13, 11, 9, 0.72); color: #f4efe8;
+  font-size: var(--text-label-s); font-weight: 600; white-space: nowrap;
+}
+.cover-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* The photo viewer's ⋮ menu: light, over the dark viewer. */
 .viewer-menu a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-xs); color: var(--text); font-weight: 600; font-size: var(--text-body); text-decoration: none; }
 .viewer-bar .viewer-menu button.danger-text { color: var(--danger); }

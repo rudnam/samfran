@@ -91,6 +91,8 @@ type Restaurant struct {
 	// null without photos. CoverPhotoID is that photo's id.
 	Cover        *string `json:"cover"`
 	CoverPhotoID *int64  `json:"cover_photo_id"`
+	CoverX       int     `json:"cover_x"`
+	CoverY       int     `json:"cover_y"`
 	PhotoCount   int     `json:"photo_count"`
 	// What was written about visits (those with a note), newest first, so a
 	// search can find "where did we have that?".
@@ -130,6 +132,8 @@ const selectRestaurants = `
 		(SELECT count(*) FROM restaurant_visits v WHERE v.restaurant_id = r.id),
 		(SELECT to_char(max(v.visited_on), 'YYYY-MM-DD') FROM restaurant_visits v WHERE v.restaurant_id = r.id),
 		coalesce(r.cover_photo_id, (SELECT max(p.id) FROM restaurant_photos p WHERE p.restaurant_id = r.id)),
+		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_x END,
+		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_y END,
 		(SELECT count(*) FROM restaurant_photos p WHERE p.restaurant_id = r.id)
 	FROM restaurants r
 	LEFT JOIN users u ON u.id = r.added_by
@@ -148,7 +152,7 @@ func (s *Store) query(ctx context.Context, me int64, where string, args ...any) 
 		var addedName, addedEmail string
 		var cover sql.NullInt64
 		if err := rows.Scan(&r.ID, &r.Name, &r.Area, &r.Cuisine, &r.Category, &r.Lat, &r.Lng, &r.MapURL, &r.Notes, &addedName, &addedEmail,
-			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.PhotoCount); err != nil {
+			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.CoverX, &r.CoverY, &r.PhotoCount); err != nil {
 			return nil, err
 		}
 		if cover.Valid {
@@ -289,23 +293,15 @@ func (s *Store) comments(ctx context.Context, me, id int64) ([]Comment, error) {
 	return out, rows.Err()
 }
 
-// errNotBeen is AddComment's answer for a place nobody has been to yet.
-var errNotBeen = errors.New("not been yet")
-
-// AddComment adds the user's comment to one of the space's restaurants that
-// has been visited: db.ErrNotFound for none, errNotBeen for one not yet been to.
+// AddComment adds the user's comment to one of the space's restaurants.
 func (s *Store) AddComment(ctx context.Context, spaceID, by, id int64, body string) error {
-	var exists, been bool
+	var exists bool
 	if err := s.db.QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM restaurants WHERE id = $1 AND space_id = $2),
-			EXISTS (SELECT 1 FROM restaurant_visits WHERE restaurant_id = $1)`, id, spaceID).Scan(&exists, &been); err != nil {
+		SELECT EXISTS (SELECT 1 FROM restaurants WHERE id = $1 AND space_id = $2)`, id, spaceID).Scan(&exists); err != nil {
 		return err
 	}
 	if !exists {
 		return db.ErrNotFound
-	}
-	if !been {
-		return errNotBeen
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO restaurant_comments (restaurant_id, user_id, body) VALUES ($1, $2, $3)`, id, by, body)
 	return err
@@ -951,12 +947,9 @@ func (h *Handler) addComment(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Errorf(http.StatusBadRequest, "a comment must be 1 to %d characters", maxComment)
 	}
 	err := h.store.AddComment(r.Context(), space.SpaceFrom(r), account.UserFrom(r).ID, id, body)
-	switch {
-	case errors.Is(err, db.ErrNotFound):
+	if errors.Is(err, db.ErrNotFound) {
 		return errNoSuch
-	case errors.Is(err, errNotBeen):
-		return httpx.Errorf(http.StatusConflict, "mark it as been before commenting")
-	case err != nil:
+	} else if err != nil {
 		return err
 	}
 	h.log(r, "commented", id, nil)

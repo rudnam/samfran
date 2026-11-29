@@ -101,12 +101,22 @@ func TestPlacePhotos(t *testing.T) {
 
 	// The first photo can be chosen as the cover instead; not another
 	// space's, nor another place's.
-	if code := alice.do("PUT", path+"/cover", map[string]int64{"photo_id": p.ID}, &r); code != 200 || r.Cover == nil || *r.Cover != p.ThumbURL || r.CoverPhotoID == nil || *r.CoverPhotoID != p.ID {
+	if code := alice.do("PUT", path+"/cover", map[string]int64{"photo_id": p.ID}, &r); code != 200 || r.Cover == nil || *r.Cover != p.ThumbURL || r.CoverPhotoID == nil || *r.CoverPhotoID != p.ID || r.CoverX != 50 || r.CoverY != 50 {
 		t.Fatalf("set cover: %d %+v", code, r)
 	}
+	// The cover's focal point can be adjusted within 0–100; out-of-range is 400.
+	if code := alice.do("PUT", path+"/cover", map[string]int{"x": -1, "y": 50}, nil); code != 400 {
+		t.Errorf("negative cover_x: %d, want 400", code)
+	}
+	if code := alice.do("PUT", path+"/cover", map[string]int{"x": 50, "y": 101}, nil); code != 400 {
+		t.Errorf("cover_y > 100: %d, want 400", code)
+	}
+	if code := alice.do("PUT", path+"/cover", map[string]int{"x": 20, "y": 80}, &r); code != 200 || r.CoverX != 20 || r.CoverY != 80 {
+		t.Fatalf("set cover position: %d %+v", code, r)
+	}
 	alice.do("GET", "/api/restaurants", nil, &list)
-	if *list[0].Cover != p.ThumbURL {
-		t.Errorf("list ignores the chosen cover: %v", *list[0].Cover)
+	if *list[0].Cover != p.ThumbURL || list[0].CoverX != 20 || list[0].CoverY != 80 {
+		t.Errorf("list ignores the chosen cover or position: %+v", list[0])
 	}
 	if code := bob.do("PUT", path+"/cover", map[string]int64{"photo_id": p.ID}, nil); code != 404 {
 		t.Errorf("bob sets alice's cover: %d", code)
@@ -140,8 +150,8 @@ func TestPlacePhotos(t *testing.T) {
 	}
 
 	// A photo is deleted on its own, and the rest go with their visit.
-	// Deleting the chosen cover goes back to the newest.
-	if code := alice.do("DELETE", path+"/photos/"+itoa(p.ID), nil, &r); code != 200 || r.PhotoCount != 1 || r.Cover == nil || *r.Cover != r.Visits[0].Photos[0].ThumbURL {
+	// Deleting the chosen cover goes back to the newest, centered at 50/50.
+	if code := alice.do("DELETE", path+"/photos/"+itoa(p.ID), nil, &r); code != 200 || r.PhotoCount != 1 || r.Cover == nil || *r.Cover != r.Visits[0].Photos[0].ThumbURL || r.CoverX != 50 || r.CoverY != 50 {
 		t.Fatalf("delete photo: %d %+v", code, r)
 	}
 	if code, _, _ := alice.getBytes(p.URL); code != 404 {

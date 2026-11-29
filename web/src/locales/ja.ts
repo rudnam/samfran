@@ -509,9 +509,12 @@ export const ja = {
   'Been {n} times · last {date}': '{n}回行った · 最後は{date}',
   '{n}×': '{n}回',
   'added photos of {name}': '{name}の写真を追加',
-  // A place's cover photo (Visits.tsx).
+  // A place's cover photo (Visits.tsx, RestaurantDetail.tsx).
   'Cover photo': 'カバー写真',
   'Make cover': 'カバーにする',
+  'Adjust cover': 'カバーを調整',
+  'Drag to adjust': 'ドラッグして調整',
+  'Center': '中央に戻す',
   // Meal reminders
   'Meal reminders': '食事リマインダー',
   'Breakfast, lunch and dinner times for each shift.': 'シフトごとの朝食・昼食・夕食の通知時刻。',

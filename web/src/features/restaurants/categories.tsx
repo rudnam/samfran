@@ -101,11 +101,23 @@ export function categoryOf(c: string | undefined): Category {
  * its place: bigger, so you can see what's in it, with the category's icon in
  * the corner so the kind of place still shows.
  */
-export function CategoryTile({ category, size = 'md', cover }: { category: Category; size?: 'sm' | 'md' | 'lg'; cover?: string | null }) {
+export function CategoryTile({
+  category,
+  size = 'md',
+  cover,
+  coverX = 50,
+  coverY = 50,
+}: {
+  category: Category;
+  size?: 'sm' | 'md' | 'lg';
+  cover?: string | null;
+  coverX?: number;
+  coverY?: number;
+}) {
   if (cover)
     return (
       <span className={`tile photo${size === 'md' ? '' : ` ${size}`}`} aria-hidden="true">
-        <img src={cover} alt="" loading="lazy" decoding="async" />
+        <img src={cover} alt="" loading="lazy" decoding="async" style={{ objectPosition: `${coverX}% ${coverY}%` }} />
         <span className={`tile-badge cat-${category}`}>
           <Icon name={category} size={size === 'sm' ? 10 : 14} />
         </span>
