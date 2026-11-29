@@ -4,13 +4,15 @@ import java.text.Normalizer
 
 /**
  * Searching the list by kana or romaji, as the form's place search does:
- * "まつや", "マツヤ", "matsuya" and "matuya" all find 松屋 (by its English
- * name, "Matsuya", from Google: internal/restaurant/english.go), and "ramen"
- * finds ラーメン. Text is turned
- * into a loose romaji key: kana become romaji, the ways of spelling romaji
- * (shi/si, tsu/tu, chi/ti, fu/hu, ō/ou/oo) become one, and long vowels,
- * doubled letters, spaces and punctuation are dropped. Kanji stay as they
- * are. The web page does the same (web/src/features/restaurants/kana.ts);
+ * "まつや", "マツヤ", "matsuya" and "matuya" all find 松屋, "hamamatsu" finds
+ * 浜松市, and "ramen" finds ラーメン. Text is turned into a loose romaji key:
+ * kana become romaji, the ways of spelling romaji (shi/si, tsu/tu, chi/ti,
+ * fu/hu, ō/ou/oo) become one, and long vowels, doubled letters, spaces and
+ * punctuation are dropped. Kanji are read by each one's readings
+ * (kanji-readings.txt, from KANJIDIC2, kept in web/src/features/restaurants/kanji/
+ * and packed into this module), so 松屋 is まつ or しょう, then や or おく; any
+ * way of reading it matches. It's all on the phone: nothing is asked of
+ * anyone. The web page does the same (web/src/features/restaurants/kana.ts);
  * keep them alike.
  */
 object Kana {
@@ -70,6 +72,7 @@ object Kana {
         Regex("ts") to "t",
         Regex("dz") to "z",
         Regex("j") to "zy",
+        Regex("oh(?![aeiouy])") to "o", // ohsho: おうしょう
         Regex("([stz])y(i)") to "$1$2",
         Regex("m(?=[bpm])") to "n",
         Regex("f") to "h",
@@ -95,6 +98,104 @@ object Kana {
         return s
     }
 
+    private class Readings(val kanji: Map<String, List<String>>, val words: List<Pair<String, List<String>>>)
+
+    /** Each kanji's readings, as keys, and the words read as a whole (餃子 ぎょうざ); read on first use. */
+    private val readings: Readings? by lazy {
+        Kana::class.java.getResourceAsStream("/kanji-readings.txt")?.bufferedReader(Charsets.UTF_8)?.use { parse(it.readText()) }
+    }
+
+    private fun parse(text: String): Readings {
+        val kanji = HashMap<String, List<String>>()
+        val words = mutableListOf<Pair<String, List<String>>>()
+        for (line in text.lineSequence()) {
+            if (line.isEmpty() || line.startsWith("#")) continue
+            val all = line.split(' ')
+            val k = all[0]
+            val rs = all.drop(1)
+            if (k.codePointCount(0, k.length) > 1) {
+                words += k to rs
+            } else {
+                kanji[k] = rs.map(::key).filter { it.isNotEmpty() }.distinct()
+            }
+        }
+        return Readings(kanji, words)
+    }
+
+    /** The text, and the text with each word in it read as a whole: 石松餃子, 石松ぎょうざ. */
+    private fun asWritten(text: String, r: Readings): List<String> {
+        val out = mutableListOf(text)
+        for ((w, rs) in r.words) {
+            if (!text.contains(w)) continue
+            for (t in out.toList()) for (reading in rs) out += t.replace(w, reading)
+        }
+        return out
+    }
+
+    private fun isHan(cp: Int) = Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN
+
+    private val cache = object : LinkedHashMap<String, List<List<String>>>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<List<String>>>) = size > 5000
+    }
+
+    /** The text as a row of parts, each a list of ways to read it: a kanji's readings, or the text between kanji. */
+    private fun parts(text: String, r: Readings): List<List<String>> = synchronized(cache) { cache.getOrPut(text) { split(text, r) } }
+
+    private fun split(text: String, r: Readings): List<List<String>> {
+        val out = mutableListOf<List<String>>()
+        val plain = StringBuilder()
+        fun flush() {
+            val k = key(plain.toString())
+            if (k.isNotEmpty()) out += listOf(k)
+            plain.clear()
+        }
+        var last: List<String>? = null
+        val s = Normalizer.normalize(text, Normalizer.Form.NFKC)
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            val ch = String(Character.toChars(cp))
+            val found = if (ch == "々") last else if (isHan(cp)) r.kanji[ch] else null
+            if (!found.isNullOrEmpty()) {
+                flush()
+                out += found
+                last = found
+            } else {
+                plain.append(ch)
+                last = null
+            }
+            i += Character.charCount(cp)
+        }
+        flush()
+        return out
+    }
+
+    /** Whether q is in some way of reading the parts, one after another. */
+    private fun readAs(q: String, ps: List<List<String>>): Boolean {
+        var at = setOf<Int>() // how much of q the parts so far end with
+        for (ways in ps) {
+            val next = HashSet<Int>()
+            for (w in ways) {
+                for (p in at) {
+                    // A letter both sides of the join is one letter in q (doubles are dropped).
+                    val tries = if (p > 0 && w.isNotEmpty() && q[p - 1] == w[0]) listOf(w, w.substring(1)) else listOf(w)
+                    for (b in tries) {
+                        val rest = q.substring(p)
+                        if (b.startsWith(rest)) return true
+                        if (rest.startsWith(b)) next += p + b.length
+                    }
+                }
+                for (j in w.indices) {
+                    val b = w.substring(j)
+                    if (b.startsWith(q)) return true
+                    if (q.startsWith(b)) next += b.length
+                }
+            }
+            at = next
+        }
+        return false
+    }
+
     private val halfTyped = Regex("([stz])y$")
 
     /** Whether what was typed is in any of the texts, as written or as read. A half-typed "sush" still finds すし. */
@@ -103,6 +204,11 @@ object Kana {
         if (q.isEmpty()) return true
         if (texts.any { it.contains(q, ignoreCase = true) }) return true
         val k = key(q).replace(halfTyped, "$1")
-        return k.isNotEmpty() && texts.any { it.isNotEmpty() && key(it).contains(k) }
+        if (k.isEmpty()) return false
+        if (texts.any { it.isNotEmpty() && key(it).contains(k) }) return true
+        // From three letters: "ka" could be read in nearly any kanji.
+        val r = readings ?: return false
+        return k.length >= 3 &&
+            texts.any { t -> t.codePoints().anyMatch(::isHan) && asWritten(t, r).any { readAs(k, parts(it, r)) } }
     }
 }

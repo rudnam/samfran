@@ -1,11 +1,15 @@
 // Searching the list by kana or romaji, as the form's place search does:
-// "まつや", "マツヤ", "matsuya" and "matuya" all find 松屋 (by its English
-// name, "Matsuya", from Google: internal/restaurant/english.go), and "ramen"
-// finds ラーメン. Text is turned
-// into a loose romaji key: kana become romaji, the ways of spelling romaji
-// (shi/si, tsu/tu, chi/ti, fu/hu, ō/ou/oo) become one, and long vowels,
-// doubled letters, spaces and punctuation are dropped. Kanji stay as they
-// are. The Android app does the same (core/model/…/Kana.kt); keep them alike.
+// "まつや", "マツヤ", "matsuya" and "matuya" all find 松屋, "hamamatsu" finds
+// 浜松市, and "ramen" finds ラーメン. Text is turned into a loose romaji key:
+// kana become romaji, the ways of spelling romaji (shi/si, tsu/tu, chi/ti,
+// fu/hu, ō/ou/oo) become one, and long vowels, doubled letters, spaces and
+// punctuation are dropped. Kanji are read by each one's readings
+// (kanji/kanji-readings.txt, from KANJIDIC2: on, kun and name readings), so
+// 松屋 is まつ or しょう, then や or おく; any way of reading it matches. It's
+// all on the device: nothing is asked of anyone. The Android app does the
+// same (core/model/…/Kana.kt); keep them alike.
+
+import readingsUrl from './kanji/kanji-readings.txt?url';
 
 const rows: Record<string, string> = {
   あ: 'a', い: 'i', う: 'u', え: 'e', お: 'o',
@@ -67,6 +71,7 @@ export function searchKey(text: string): string {
     .replace(/ts/g, 't')
     .replace(/dz/g, 'z')
     .replace(/j/g, 'zy')
+    .replace(/oh(?![aeiouy])/g, 'o') // ohsho: おうしょう
     .replace(/(sy|ty|zy)i/g, (m) => m[0] + 'i')
     .replace(/m(?=[bpm])/g, 'n')
     .replace(/f/g, 'h')
@@ -86,11 +91,123 @@ function queryKey(query: string): string {
   return searchKey(query).replace(/(sy|ty|zy)$/, (m) => m[0]);
 }
 
+/** Each kanji's readings, as keys; null until loaded (loadKanji). */
+let kanji: Map<string, string[]> | null = null;
+/** Words read as a whole (餃子 ぎょうざ), with their readings in kana. */
+let words: [string, string[]][] = [];
+let loading: Promise<void> | null = null;
+
+/** Loads the kanji's readings, once; the search reads kanji from then on. */
+export function loadKanji(): Promise<void> {
+  loading ??= fetch(readingsUrl)
+    .then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText))))
+    .then((text) => {
+      setKanji(text);
+    })
+    .catch(() => {
+      loading = null; // try again next time
+    });
+  return loading;
+}
+
+/** Reads kanji-readings.txt: a kanji and its readings on each line, or a word and its. */
+export function setKanji(text: string) {
+  const m = new Map<string, string[]>();
+  const w: [string, string[]][] = [];
+  for (const line of text.split('\n')) {
+    if (line === '' || line.startsWith('#')) continue;
+    const [k, ...rs] = line.split(' ');
+    if ([...k].length > 1) w.push([k, rs]);
+    else m.set(k, [...new Set(rs.map(searchKey).filter((r) => r !== ''))]);
+  }
+  kanji = m;
+  words = w;
+  cache.clear();
+}
+
+/** The text, and the text with each word in it read as a whole: 石松餃子, 石松ぎょうざ. */
+function asWritten(text: string): string[] {
+  const out = [text];
+  for (const [w, rs] of words) {
+    if (!text.includes(w)) continue;
+    for (const t of [...out]) for (const r of rs) out.push(t.split(w).join(r));
+  }
+  return out;
+}
+
+const han = /\p{Script=Han}/u;
+
+const cache = new Map<string, string[][]>();
+
+/** The text as a row of parts, each a list of ways to read it: a kanji's readings, or the text between kanji. */
+function parts(text: string, readings: Map<string, string[]>): string[][] {
+  let got = cache.get(text);
+  if (!got) {
+    if (cache.size > 5000) cache.clear();
+    got = split(text, readings);
+    cache.set(text, got);
+  }
+  return got;
+}
+
+function split(text: string, readings: Map<string, string[]>): string[][] {
+  const out: string[][] = [];
+  let plain = '';
+  const flush = () => {
+    const k = searchKey(plain);
+    if (k !== '') out.push([k]);
+    plain = '';
+  };
+  let last: string[] | undefined;
+  for (const ch of text.normalize('NFKC')) {
+    const r = ch === '々' ? last : han.test(ch) ? readings.get(ch) : undefined;
+    if (r && r.length) {
+      flush();
+      out.push(r);
+      last = r;
+    } else {
+      plain += ch;
+      last = undefined;
+    }
+  }
+  flush();
+  return out;
+}
+
+/** Whether q is in some way of reading the parts, one after another. */
+function readAs(q: string, ps: string[][]): boolean {
+  let at = new Set<number>(); // how much of q the parts so far end with
+  for (const ways of ps) {
+    const next = new Set<number>();
+    for (const w of ways) {
+      for (const p of at) {
+        // A letter both sides of the join is one letter in q (doubles are dropped).
+        for (const b of q[p - 1] === w[0] ? [w, w.slice(1)] : [w]) {
+          const rest = q.slice(p);
+          if (b.startsWith(rest)) return true;
+          if (rest.startsWith(b)) next.add(p + b.length);
+        }
+      }
+      for (let j = 0; j < w.length; j++) {
+        const b = w.slice(j);
+        if (b.startsWith(q)) return true;
+        if (q.startsWith(b)) next.add(b.length);
+      }
+    }
+    at = next;
+  }
+  return false;
+}
+
 /** Whether what was typed is in any of the texts, as written or as read. */
 export function kanaMatch(query: string, texts: string[]): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   if (texts.some((t) => t.toLowerCase().includes(q))) return true;
   const k = queryKey(q);
-  return k !== '' && texts.some((t) => t !== '' && searchKey(t).includes(k));
+  if (k === '') return false;
+  if (texts.some((t) => t !== '' && searchKey(t).includes(k))) return true;
+  const readings = kanji;
+  // From three letters: "ka" could be read in nearly any kanji.
+  return readings !== null && k.length >= 3 && texts.some((t) => han.test(t) && asWritten(t).some((v) => readAs(k, parts(v, readings))));
 }

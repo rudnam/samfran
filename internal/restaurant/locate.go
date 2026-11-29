@@ -41,8 +41,8 @@ type locating struct {
 }
 
 // locateSoon looks up the space's places that have no position yet, in the
-// background, and with Google, their names in English (english.go). now
-// skips the wait between rounds: something was just added or edited.
+// background. now skips the wait between rounds: something was just added
+// or edited.
 func (h *Handler) locateSoon(spaceID int64, now bool) {
 	if !h.Locate {
 		return
@@ -64,12 +64,6 @@ func (h *Handler) locateSoon(spaceID int64, now bool) {
 		defer cancel()
 		if err := h.locateSpace(ctx, spaceID); err != nil {
 			slog.WarnContext(ctx, "looking up places' positions failed", "space", spaceID, "err", err)
-		}
-		// After locating, so a place's position helps find it.
-		if h.google != nil {
-			if err := h.englishSpace(ctx, spaceID); err != nil {
-				slog.WarnContext(ctx, "looking up places' English names failed", "space", spaceID, "err", err)
-			}
 		}
 	}
 	if wait {

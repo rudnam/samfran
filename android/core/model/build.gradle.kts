@@ -2,3 +2,6 @@
 plugins {
     alias(libs.plugins.samfran.jvm.library)
 }
+
+// The kanji's readings the Places search reads names by (Kana.kt), shared with the web page.
+sourceSets["main"].resources.srcDir("../../../web/src/features/restaurants/kanji")

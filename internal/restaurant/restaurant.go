@@ -94,11 +94,6 @@ type Restaurant struct {
 	CoverX       int     `json:"cover_x"`
 	CoverY       int     `json:"cover_y"`
 	PhotoCount   int     `json:"photo_count"`
-	// NameEn and AreaEn are the name and area in English, from Google, so
-	// the list's search finds 松屋 by "matsuya" or "まつや" (english.go).
-	// Empty until looked up, and when Google has no English for them.
-	NameEn string `json:"name_en"`
-	AreaEn string `json:"area_en"`
 	// What was written about visits (those with a note), newest first, so a
 	// search can find "where did we have that?".
 	VisitNotes []VisitNote `json:"visit_notes,omitempty"`
@@ -139,9 +134,7 @@ const selectRestaurants = `
 		coalesce(r.cover_photo_id, (SELECT max(p.id) FROM restaurant_photos p WHERE p.restaurant_id = r.id)),
 		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_x END,
 		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_y END,
-		(SELECT count(*) FROM restaurant_photos p WHERE p.restaurant_id = r.id),
-		CASE WHEN r.english_of = r.name || E'\n' || r.area THEN r.name_en ELSE '' END,
-		CASE WHEN r.english_of = r.name || E'\n' || r.area THEN r.area_en ELSE '' END
+		(SELECT count(*) FROM restaurant_photos p WHERE p.restaurant_id = r.id)
 	FROM restaurants r
 	LEFT JOIN users u ON u.id = r.added_by
 	LEFT JOIN space_members m ON m.user_id = r.added_by`
@@ -159,7 +152,7 @@ func (s *Store) query(ctx context.Context, me int64, where string, args ...any) 
 		var addedName, addedEmail string
 		var cover sql.NullInt64
 		if err := rows.Scan(&r.ID, &r.Name, &r.Area, &r.Cuisine, &r.Category, &r.Lat, &r.Lng, &r.MapURL, &r.Notes, &addedName, &addedEmail,
-			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.CoverX, &r.CoverY, &r.PhotoCount, &r.NameEn, &r.AreaEn); err != nil {
+			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.CoverX, &r.CoverY, &r.PhotoCount); err != nil {
 			return nil, err
 		}
 		if cover.Valid {
