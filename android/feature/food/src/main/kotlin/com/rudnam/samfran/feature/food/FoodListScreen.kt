@@ -119,11 +119,10 @@ fun FoodListScreen(state: FoodListUiState, actions: FoodListActions, onOpen: (Lo
                 item(key = "head") { PageTitle(stringResource(R.string.our_places)) }
                 item(key = "tabs") {
                     Segmented(
-                        // Want to go on the left, Been there on the right.
-                        options = listOf(stringResource(R.string.want_to_go), stringResource(R.string.been_there)),
-                        selected = if (state.tab == FoodTab.Want) 0 else 1,
-                        onSelect = { actions.setTab(if (it == 0) FoodTab.Want else FoodTab.Been) },
-                        counts = if (state.all == null) null else listOf(state.want.size.toString(), state.been.size.toString()),
+                        options = listOf(stringResource(R.string.been_there), stringResource(R.string.want_to_go)),
+                        selected = state.tab.ordinal,
+                        onSelect = { actions.setTab(FoodTab.entries[it]) },
+                        counts = if (state.all == null) null else listOf(state.been.size.toString(), state.want.size.toString()),
                     )
                 }
                 if (!state.all.isNullOrEmpty()) {
