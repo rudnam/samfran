@@ -115,7 +115,8 @@ class PlaceFormViewModel @Inject constructor(
         PlaceFormUiState(
             id = route.id,
             fields = if (route.id != null) null else route.shared?.let { Shared.parse(it) }?.let { RestaurantFields(name = it.name, mapUrl = it.url) } ?: RestaurantFields(),
-            been = !route.want,
+            // Shared from Maps: usually saved for later, so want to go, not a visit.
+            been = !route.want && route.shared == null,
             visitedOn = today,
             today = today,
             fromShare = route.shared != null,
