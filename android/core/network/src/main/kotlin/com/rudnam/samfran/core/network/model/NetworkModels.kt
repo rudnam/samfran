@@ -166,6 +166,8 @@ data class NetworkRestaurant(
     @SerialName("cover_x") val coverX: Int = 50,
     @SerialName("cover_y") val coverY: Int = 50,
     @SerialName("photo_count") val photoCount: Int = 0,
+    val reading: String = "",
+    @SerialName("area_reading") val areaReading: String = "",
     val visits: List<NetworkVisit>? = null,
     @SerialName("visit_notes") val visitNotes: List<NetworkVisitNote>? = null,
     val comments: List<NetworkComment>? = null,
@@ -212,6 +214,8 @@ fun NetworkRestaurant.asModel() = Restaurant(
     coverX = coverX,
     coverY = coverY,
     photoCount = photoCount,
+    reading = reading,
+    areaReading = areaReading,
     visits = visits?.map { v ->
         Visit(v.id, LocalDate.parse(v.visitedOn), v.note, v.addedBy, v.photos.map { Photo(it.id, onServer(it.url), onServer(it.thumbUrl), it.width, it.height, it.addedBy) })
     },

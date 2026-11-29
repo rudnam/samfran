@@ -110,6 +110,11 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) http.Han
 	restaurantHandler.Log = activities.Log
 	restaurantHandler.UseGoogle(cfg.GooglePlacesAPIKey, cfg.GooglePlacesURL)
 	restaurantHandler.Locate = cfg.LocatePlaces
+	if cfg.PlaceReader != nil {
+		restaurantHandler.UseReader(cfg.PlaceReader)
+	} else if cfg.AnthropicAPIKey != "" {
+		restaurantHandler.UseReader(restaurant.NewClaudeReader(cfg.AnthropicAPIKey, ""))
+	}
 	restaurantHandler.MapKey = cfg.GoogleMapsBrowserKey
 	restaurantHandler.Register(mux, spaceHandler.Require)
 	pushSender := cfg.Push

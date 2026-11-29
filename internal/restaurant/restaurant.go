@@ -94,6 +94,11 @@ type Restaurant struct {
 	CoverX       int     `json:"cover_x"`
 	CoverY       int     `json:"cover_y"`
 	PhotoCount   int     `json:"photo_count"`
+	// Reading and AreaReading are how the name and area are read, in
+	// hiragana, so the list's search finds 松屋 by "まつや" or "matsuya"
+	// (reading.go). Empty until read, and for text with no kanji.
+	Reading     string `json:"reading"`
+	AreaReading string `json:"area_reading"`
 	// What was written about visits (those with a note), newest first, so a
 	// search can find "where did we have that?".
 	VisitNotes []VisitNote `json:"visit_notes,omitempty"`
@@ -134,7 +139,9 @@ const selectRestaurants = `
 		coalesce(r.cover_photo_id, (SELECT max(p.id) FROM restaurant_photos p WHERE p.restaurant_id = r.id)),
 		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_x END,
 		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_y END,
-		(SELECT count(*) FROM restaurant_photos p WHERE p.restaurant_id = r.id)
+		(SELECT count(*) FROM restaurant_photos p WHERE p.restaurant_id = r.id),
+		CASE WHEN r.reading_of = r.name THEN r.reading ELSE '' END,
+		CASE WHEN r.area_reading_of = r.area THEN r.area_reading ELSE '' END
 	FROM restaurants r
 	LEFT JOIN users u ON u.id = r.added_by
 	LEFT JOIN space_members m ON m.user_id = r.added_by`
@@ -152,7 +159,7 @@ func (s *Store) query(ctx context.Context, me int64, where string, args ...any) 
 		var addedName, addedEmail string
 		var cover sql.NullInt64
 		if err := rows.Scan(&r.ID, &r.Name, &r.Area, &r.Cuisine, &r.Category, &r.Lat, &r.Lng, &r.MapURL, &r.Notes, &addedName, &addedEmail,
-			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.CoverX, &r.CoverY, &r.PhotoCount); err != nil {
+			&r.CreatedAt, &r.VisitCount, &r.LastVisit, &cover, &r.CoverX, &r.CoverY, &r.PhotoCount, &r.Reading, &r.AreaReading); err != nil {
 			return nil, err
 		}
 		if cover.Valid {
@@ -486,6 +493,9 @@ type Handler struct {
 	// (locate.go); locating is its state.
 	Locate   bool
 	locating locating
+	// reader reads places' names, for searching by kana or romaji
+	// (reading.go); nil without one (UseReader).
+	reader Reader
 	// MapKey is the Google Maps JavaScript API key the web page's map uses
 	// (GOOGLE_MAPS_BROWSER_KEY); empty for no map.
 	MapKey string
@@ -503,6 +513,10 @@ func (h *Handler) UseGoogle(key, base string) {
 	}
 	h.google = &googlePlaces{base: base, key: key, client: &http.Client{Timeout: 5 * time.Second}}
 }
+
+// UseReader has places' names read by r (nil for none), in the background
+// rounds that locate them.
+func (h *Handler) UseReader(r Reader) { h.reader = r }
 
 func NewHandler(st *Store) *Handler {
 	return &Handler{store: st, now: time.Now, maps: &http.Client{CheckRedirect: noRedirects, Timeout: 6 * time.Second},

@@ -97,6 +97,9 @@ data class Restaurant(
     val coverX: Int = 50,
     val coverY: Int = 50,
     val photoCount: Int = 0,
+    /** How the name and area are read, in hiragana, for searching by kana or romaji; empty until read and for text without kanji. */
+    val reading: String = "",
+    val areaReading: String = "",
     /** Newest first; only on one place's page. */
     val visits: List<Visit>? = null,
     /** The visits with a note, newest first. */
@@ -118,12 +121,11 @@ data class Restaurant(
     /** Kind and area, as the place's page writes them under its name, after the category. */
     val subtitle: String get() = listOf(cuisine, area).filter { it.isNotBlank() }.joinToString(" · ")
 
-    /** The search matches its name, area, kind, notes or a visit's note ("where did we have that?"). */
-    fun matches(query: String): Boolean {
-        val q = query.trim()
-        if (q.isEmpty()) return true
-        return (listOf(name, area, cuisine, notes) + visitNotes.map { it.note }).any { it.contains(q, ignoreCase = true) }
-    }
+    /**
+     * The search matches its name, area, kind, notes or a visit's note ("where did we have that?"),
+     * by kana or romaji too: "matsuya" finds 松屋 and "hamamatsu" 浜松市 by their readings ([Kana]).
+     */
+    fun matches(query: String): Boolean = Kana.matches(query, listOf(name, reading, area, areaReading, cuisine, notes) + visitNotes.map { it.note })
 
     /** Meters from [here], or null when where it is isn't known. */
     fun metersFrom(here: Pair<Double, Double>): Double? {

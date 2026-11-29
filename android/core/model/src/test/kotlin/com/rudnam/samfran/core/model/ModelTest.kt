@@ -153,3 +153,29 @@ class BusTest {
         assertFalse(space.hasRoom)
     }
 }
+
+class KanaTest {
+    @Test
+    fun `kana, katakana and the ways of writing romaji all match`() {
+        val cases = listOf(
+            "matsuya" to "まつや", "matuya" to "まつや", "マツヤ" to "まつや", "まつ" to "まつや",
+            "ramen" to "ラーメンたろう", "raamen" to "ラーメン", "らーめん" to "ラーメン",
+            "tokyo" to "とうきょう", "toukyou" to "とうきょう", "tōkyō" to "とうきょう",
+            "sushi" to "すし", "sush" to "すし", "shimbashi" to "しんばし", "matcha" to "まっちゃ",
+            "ippudo" to "いっぷうどう", "cafe" to "カフェ", "jinja" to "じんじゃ", "tsukiji" to "つきじ",
+            "gyoza" to "ぎょうざ", "coco ichi" to "ここいちばんや", "hamamatsu" to "はままつし",
+        )
+        for ((q, text) in cases) assertTrue("$q in $text", Kana.matches(q, listOf(text)))
+        assertFalse(Kana.matches("kyoto", listOf("おおさか")))
+        assertTrue(Kana.matches("松", listOf("松屋")))
+    }
+
+    @Test
+    fun `a place is found by its name's and area's readings`() {
+        val p = Restaurant(1, "松屋", area = "浜松市", reading = "まつや", areaReading = "はままつし")
+        assertTrue(p.matches("Matsuya"))
+        assertTrue(p.matches("はままつ"))
+        assertTrue(p.matches("松屋"))
+        assertFalse(p.matches("yoshinoya"))
+    }
+}

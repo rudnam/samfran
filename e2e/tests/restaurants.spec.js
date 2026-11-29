@@ -123,6 +123,39 @@ test('went again: visits newest first, each with its note; deleting the last one
   await expect(page.getByRole('list', { name: 'Visits' })).toHaveCount(0);
 });
 
+test('search by kana or romaji: hiragana, katakana and the ways of spelling it all find a place', async ({ page }) => {
+  await signUp(page);
+  // Names and areas with no kanji are matched as they are; those with kanji by
+  // their readings, which Claude makes on the server (none in the tests).
+  for (const [name, area] of [['ラーメンたろう', 'はままつ'], ['すしざんまい', 'つきじ'], ['カフェ まっちゃ', ''], ['Taco Loco', ''], ['焼肉 王', '東京']]) {
+    expect((await page.request.post('/api/restaurants', { data: { name, area } })).status()).toBe(201);
+  }
+  await page.reload();
+  await page.getByRole('link', { name: /Want to go/ }).click();
+  const cards = page.getByRole('list', { name: 'Want to go' }).getByRole('listitem');
+  await expect(cards).toHaveCount(5);
+  await page.getByRole('button', { name: 'Search' }).click();
+  const search = page.getByRole('searchbox', { name: 'Search' });
+  for (const [typed, found] of [
+    ['ramen', 'ラーメンたろう'],
+    ['らーめん', 'ラーメンたろう'],
+    ['ハママツ', 'ラーメンたろう'], // the area too
+    ['sushi', 'すしざんまい'],
+    ['tsukiji', 'すしざんまい'],
+    ['tukizi', 'すしざんまい'],
+    ['matcha', 'カフェ まっちゃ'],
+    ['cafe', 'カフェ まっちゃ'],
+    ['焼肉', '焼肉 王'],
+    ['taco', 'Taco Loco'],
+  ]) {
+    await search.fill(typed);
+    await expect(cards, typed).toHaveCount(1);
+    await expect(cards).toContainText(found);
+  }
+  await search.fill('pizza');
+  await expect(cards).toHaveCount(0);
+});
+
 test('photos: added to a visit as they were taken, shown in a strip, opened full size, and the newest is the place’s picture', async ({ page }) => {
   await signUp(page);
   const res = await page.request.post('/api/restaurants', { data: { name: 'Hanabi Grill', cuisine: 'Hamburg steak', visit: { visited_on: '2026-11-14' } } });
