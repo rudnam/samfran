@@ -104,10 +104,9 @@ fun PlaceFormScreen(state: PlaceFormUiState, actions: PlaceFormActions, onBack: 
         SamFranCard(spacing = 14) {
             if (!state.editing) {
                 Segmented(
-                    // Want to go first, as on the list's tabs.
-                    options = listOf(stringResource(R.string.want_to_go), stringResource(R.string.been_there)),
-                    selected = if (state.been) 1 else 0,
-                    onSelect = { actions.setBeen(it == 1) },
+                    options = listOf(stringResource(R.string.been_there), stringResource(R.string.want_to_go)),
+                    selected = if (state.been) 0 else 1,
+                    onSelect = { actions.setBeen(it == 0) },
                 )
             }
             OutlinedTextField(
