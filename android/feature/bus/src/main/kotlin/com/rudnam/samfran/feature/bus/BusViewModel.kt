@@ -18,6 +18,7 @@ import com.rudnam.samfran.core.model.Distances
 import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.ShiftDay
 import com.rudnam.samfran.core.model.ShiftKinds
+import com.rudnam.samfran.core.model.Sound
 import com.rudnam.samfran.core.model.SoundAfter
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.TripStatus
@@ -48,8 +49,12 @@ data class StopDraft(
     val ask: Boolean = false,
     /** Seconds of buzzing before the sound joins in, if it isn't stopped (0: never). */
     val soundAfter: Int = SoundAfter.DEFAULT,
+    /** Whether the sound also plays out loud, not only in earphones. */
+    val soundAloud: Boolean = false,
 ) {
-    fun input() = StopInput(name, lat, lng, meters, shifts, ask, kind, buzz, soundAfter)
+    val sound: Sound get() = Sound.of(soundAfter, soundAloud)
+
+    fun input() = StopInput(name, lat, lng, meters, shifts, ask, kind, buzz, soundAfter, soundAloud)
 }
 
 /** A place picked for a stop: from the search, a link, or where the phone is. */
@@ -79,7 +84,7 @@ sealed interface StopProblem {
 }
 
 /** One of a stop's choices, opened from its row. */
-enum class StopSheet { Distance, Buzz, Shifts }
+enum class StopSheet { Distance, Buzz, Sound, Shifts }
 
 /** "Try it now": a pretend ride of a few seconds that ends the way a real one does, with the phone really buzzing. */
 sealed interface Practice {
@@ -133,7 +138,7 @@ data class BusUiState(
     val editingStop: BusStop? get() = editing?.takeIf { it != NEW }?.let { stops?.byId(it) }
     /** The stop whose page is open, as its page shows it. */
     val pageStop: StopDraft?
-        get() = draft?.takeIf { editing == NEW } ?: editingStop?.let { StopDraft(it.name, it.lat, it.lng, it.kind, it.alertMeters, it.buzz, it.shifts, it.ask, it.soundAfter) }
+        get() = draft?.takeIf { editing == NEW } ?: editingStop?.let { StopDraft(it.name, it.lat, it.lng, it.kind, it.alertMeters, it.buzz, it.shifts, it.ask, it.soundAfter, it.soundAloud) }
     /** The stop's page shows (not the search): a saved one, or a new one picked. */
     val stopPage: Boolean get() = !where && (editingStop != null || (editing == NEW && draft != null))
     /** The search shows: moving a stop, adding one, or the first. */
@@ -159,8 +164,8 @@ interface BusActions {
     fun openSettings()
     /** "‹": back a page (a sheet closes first). */
     fun back()
-    /** The sound when the buzz isn't stopped, at the stop whose page is open: on (after a minute) or off. */
-    fun setSound(on: Boolean)
+    /** The sound when the buzz isn't stopped, at the stop whose page is open: off, in earphones only, or out loud too. */
+    fun setSound(sound: Sound)
     /** "Hear the sound": a few seconds of it. */
     fun hearSound()
     /** Where to get off, for this ride. */
@@ -301,7 +306,7 @@ class BusViewModel @Inject constructor(
         }
     }
 
-    override fun setSound(on: Boolean) = changeStop { it.copy(soundAfter = if (on) SoundAfter.DEFAULT else 0) }
+    override fun setSound(sound: Sound) = changeStop { d -> sound.fields(d.soundAfter).let { (after, aloud) -> d.copy(soundAfter = after, soundAloud = aloud) } }
 
     override fun hearSound() = alarm.hearSound()
 

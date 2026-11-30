@@ -474,6 +474,8 @@ data class NetworkBusStop(
     val buzz: String? = null,
     /** Seconds of buzzing before the sound joins in here (0: never); missing from an older server, a minute. */
     @SerialName("sound_after") val soundAfter: Int = SoundAfter.DEFAULT,
+    /** Whether that sound also plays out loud; missing from an older server, earphones only. */
+    @SerialName("sound_aloud") val soundAloud: Boolean = false,
 )
 
 @Serializable
@@ -486,7 +488,7 @@ data class NetworkBusStops(
 fun NetworkBusStops.asModel(): BusStops {
     val b = Buzz.from(buzz)
     return BusStops(
-        stops.map { BusStop(true, it.name, it.lat, it.lng, it.alertMeters, it.buzz?.let(Buzz::from) ?: b, it.id, it.shifts, it.ask, StopKind.from(it.kind), it.soundAfter) },
+        stops.map { BusStop(true, it.name, it.lat, it.lng, it.alertMeters, it.buzz?.let(Buzz::from) ?: b, it.id, it.shifts, it.ask, StopKind.from(it.kind), it.soundAfter, it.soundAloud) },
         lastId,
         b,
     )
@@ -508,6 +510,8 @@ data class NetworkBusStopInput(
     val buzz: String? = null,
     /** Left out (null), a changed stop keeps its own; a new one's is a minute. */
     @SerialName("sound_after") val soundAfter: Int? = null,
+    /** Left out (null), a changed stop keeps its own; a new one's plays in earphones only. */
+    @SerialName("sound_aloud") val soundAloud: Boolean? = null,
 )
 
 @Serializable

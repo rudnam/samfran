@@ -359,7 +359,7 @@ class FakeBusRepository(stops: BusStops? = Samples.stops) : BusRepository {
         val id = (all.stops.maxOfOrNull { it.id } ?: 0) + 1
         val s = BusStop(
             set = true, name = stop.name.trim(), lat = stop.lat, lng = stop.lng, alertMeters = stop.alertMeters, buzz = stop.buzz ?: Buzz.Strong,
-            id = id, shifts = stop.shifts.orEmpty(), ask = stop.ask ?: false, kind = stop.kind ?: StopKind.Bus, soundAfter = stop.soundAfter ?: 60,
+            id = id, shifts = stop.shifts.orEmpty(), ask = stop.ask ?: false, kind = stop.kind ?: StopKind.Bus, soundAfter = stop.soundAfter ?: 60, soundAloud = stop.soundAloud ?: false,
         )
         return set(take(all.copy(stops = all.stops + s, lastId = if (all.stops.isEmpty()) id else all.lastId), id, stop.shifts))
     }
@@ -369,7 +369,7 @@ class FakeBusRepository(stops: BusStops? = Samples.stops) : BusRepository {
         val all = now()
         val changed = all.copy(
             stops = all.stops.map {
-                if (it.id != id) it else it.copy(name = stop.name.trim(), lat = stop.lat, lng = stop.lng, alertMeters = stop.alertMeters, shifts = stop.shifts ?: it.shifts, ask = stop.ask ?: it.ask, kind = stop.kind ?: it.kind, buzz = stop.buzz ?: it.buzz, soundAfter = stop.soundAfter ?: it.soundAfter)
+                if (it.id != id) it else it.copy(name = stop.name.trim(), lat = stop.lat, lng = stop.lng, alertMeters = stop.alertMeters, shifts = stop.shifts ?: it.shifts, ask = stop.ask ?: it.ask, kind = stop.kind ?: it.kind, buzz = stop.buzz ?: it.buzz, soundAfter = stop.soundAfter ?: it.soundAfter, soundAloud = stop.soundAloud ?: it.soundAloud)
             },
         )
         return set(take(changed, id, stop.shifts))

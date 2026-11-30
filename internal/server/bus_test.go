@@ -61,7 +61,8 @@ type savedStop struct {
 	AlertMeters int `json:"alert_meters"`
 	Kind        string
 	Buzz        string
-	SoundAfter  int `json:"sound_after"`
+	SoundAfter  int  `json:"sound_after"`
+	SoundAloud  bool `json:"sound_aloud"`
 	Shifts      []string
 	Ask         bool
 }
@@ -141,6 +142,15 @@ func TestSavedStops(t *testing.T) {
 	}
 	if code := sam.do("PUT", fmt.Sprintf("/api/bus/stops/%d", aoi), map[string]any{"name": "Aoi", "lat": 34.97, "lng": 138.38, "sound_after": 45}, nil); code != 400 {
 		t.Errorf("a stop's sound must be one of them: %d", code)
+	}
+	// It plays in earphones only to start with; out loud at one stop, kept by a change that leaves it out.
+	if all.named("Aoi").SoundAloud || all.named("Shizuoka Station").SoundAloud {
+		t.Errorf("earphones only to start with: %+v", all)
+	}
+	sam.do("PUT", fmt.Sprintf("/api/bus/stops/%d", station.ID), map[string]any{"name": "Shizuoka Station", "lat": 34.97, "lng": 138.39, "alert_meters": 1000, "sound_aloud": true}, &all)
+	sam.do("PUT", fmt.Sprintf("/api/bus/stops/%d", station.ID), map[string]any{"name": "Shizuoka Station", "lat": 34.97, "lng": 138.39, "alert_meters": 1000}, &all)
+	if !all.named("Shizuoka Station").SoundAloud || all.named("Aoi").SoundAloud {
+		t.Errorf("one stop out loud: %+v", all)
 	}
 	sam.do("PUT", fmt.Sprintf("/api/bus/stops/%d", station.ID), map[string]any{"name": "Shizuoka Station", "lat": 34.97, "lng": 138.39, "alert_meters": 1000, "buzz": "strongest"}, &all)
 	if all.named("Shizuoka Station").Buzz != "strongest" || all.named("Aoi").Buzz != "strong" {

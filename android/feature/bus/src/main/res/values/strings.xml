@@ -13,7 +13,7 @@
     <string name="step2_title">Start it when you get on</string>
     <string name="step2_body">Tap “I’m on the bus” or “I’m on the train”. Then lock the phone and rest.</string>
     <string name="step3_title">It buzzes before your stop</string>
-    <string name="step3_body">It keeps buzzing until you tap “Stop”, and adds a sound if you don’t.</string>
+    <string name="step3_body">It keeps buzzing until you tap “Stop”, and adds a sound in your earphones if you don’t.</string>
     <string name="practice_hint">Pretend you’ve dozed off… it buzzes %s before the stop.</string>
     <string name="end_practice">End practice</string>
     <string name="thats_it">✓ That’s it</string>
@@ -91,8 +91,14 @@
     <string name="no_shifts">None</string>
     <string name="add_stop">Add stop</string>
     <string name="just_added">Just added</string>
-    <string name="sound_switch">Add sound if I don’t stop it</string>
-    <string name="sound_switch_hint">After a minute of buzzing, the alarm sound plays too, getting louder. Even on silent.</string>
+    <string name="sound_row">Sound if not stopped</string>
+    <string name="sound_title">Sound at %1$s</string>
+    <string name="sound_off">Off</string>
+    <string name="sound_earphones">Earphones</string>
+    <string name="sound_aloud">Out loud</string>
+    <string name="sound_off_about">It only buzzes.</string>
+    <string name="sound_earphones_about">After a minute of buzzing, the alarm sound plays in your earphones or headphones, getting louder. Without them, it only buzzes.</string>
+    <string name="sound_aloud_about">After a minute of buzzing, the alarm sound plays out loud, getting louder, even on silent.</string>
     <string name="place_name">Name</string>
     <string name="use_this">Use this</string>
     <string name="buzz_before_title">Buzz before %1$s</string>

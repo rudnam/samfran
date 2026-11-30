@@ -10,6 +10,7 @@ import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.Buzz
+import com.rudnam.samfran.core.model.Sound
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.TripStatus
@@ -65,7 +66,7 @@ class BusScreenshotTest {
         override fun endPractice() {}
         override fun openSettings() {}
         override fun back() {}
-        override fun setSound(on: Boolean) {}
+        override fun setSound(sound: Sound) {}
         override fun hearSound() {}
         override fun pickStop(id: Long) {}
         override fun endChoosing() {}
@@ -206,6 +207,13 @@ class BusScreenshotTest {
     // Each row opens its choices from the bottom.
     @Test
     fun distanceSheet() = shot("sheet-distance", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Distance)))
+
+    @Test
+    fun soundSheet() = shot("sheet-sound", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Sound)))
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun soundSheetJapanese() = shot("sheet-sound-ja", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Sound)))
 
     @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
@@ -358,13 +366,18 @@ class BusViewModelTest {
         vm.toggleAsk()
         assertTrue(bus.stopsFlow.value!!.byId(3)!!.ask)
         assertFalse(vm.state.value.askBlocked)
-        // The sound, this stop's: off, then on after a minute; and heard.
-        assertEquals(0, vm.state.value.pageStop?.soundAfter)
-        vm.setSound(true)
-        assertEquals(60, bus.stopsFlow.value!!.byId(3)!!.soundAfter)
+        // The sound, this stop's: off, then in earphones after a minute, then out loud too, then off; and heard.
+        assertEquals(Sound.Off, vm.state.value.pageStop?.sound)
+        vm.openSheet(StopSheet.Sound)
+        vm.setSound(Sound.Earphones)
+        assertEquals(null, vm.state.value.sheet)
+        assertEquals(60 to false, bus.stopsFlow.value!!.byId(3)!!.let { it.soundAfter to it.soundAloud })
         assertEquals(60, bus.stopsFlow.value!!.byId(1)!!.soundAfter) // another's as it was
-        vm.setSound(false)
-        assertEquals(0, bus.stopsFlow.value!!.byId(3)!!.soundAfter)
+        vm.setSound(Sound.Aloud)
+        assertEquals(60 to true, bus.stopsFlow.value!!.byId(3)!!.let { it.soundAfter to it.soundAloud })
+        assertFalse(bus.stopsFlow.value!!.byId(1)!!.soundAloud)
+        vm.setSound(Sound.Off)
+        assertEquals(0 to false, bus.stopsFlow.value!!.byId(3)!!.let { it.soundAfter to it.soundAloud })
         vm.hearSound()
         assertEquals(1, alarm.heard)
         // Where: the search, and the stop moves to what's picked (a station now, with a station's distance).

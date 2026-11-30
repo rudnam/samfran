@@ -66,10 +66,15 @@ test('a saved stop changes as it is changed, with its own buzz and sound', async
   await how.getByRole('radio', { name: 'Strongest' }).click();
   await expect(page.getByRole('button', { name: /^How it buzzes\s*Strongest/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('bus-stop.png'), fullPage: true });
-  // The sound if it isn't stopped: on, until switched off for the stop; and kept.
-  const sound = page.getByRole('switch', { name: /Add sound if I don’t stop it/ });
-  await expect(sound).toBeChecked();
-  await sound.uncheck();
+  // The sound if it isn't stopped: in earphones only to start with; out loud, or off, for the stop; and kept.
+  await expect(page.getByRole('button', { name: /^Sound if not stopped\s*Earphones/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Sound if not stopped/ }).click();
+  const sound = page.getByRole('dialog', { name: 'Sound at Kamijima Station' });
+  await expect(sound.getByRole('radio', { name: 'Earphones' })).toHaveAttribute('aria-checked', 'true');
+  await expect(sound.getByText('Without them, it only buzzes.')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('bus-stop-sound.png'), fullPage: true });
+  await sound.getByRole('radio', { name: 'Out loud' }).click();
+  await expect(page.getByRole('button', { name: /^Sound if not stopped\s*Out loud/ })).toBeVisible();
   // A reload stays on the stop's page: each page of the ride alarm has its own address.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Kamijima Station' })).toBeVisible();
@@ -78,7 +83,10 @@ test('a saved stop changes as it is changed, with its own buzz and sound', async
   await page.getByText('How it works').click();
   await expect(page.getByRole('link', { name: 'OpenStreetMap' })).toBeVisible();
   await page.getByRole('button', { name: 'Change Kamijima Station' }).click();
-  await expect(sound).not.toBeChecked();
+  await expect(page.getByRole('button', { name: /^Sound if not stopped\s*Out loud/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Sound if not stopped/ }).click();
+  await sound.getByRole('radio', { name: 'Off' }).click();
+  await expect(page.getByRole('button', { name: /^Sound if not stopped\s*Off/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^How it buzzes\s*Strongest/ })).toBeVisible();
   // The browser's (and the phone's) Back goes back a page, not out of the tab.
   await page.goBack();

@@ -26,6 +26,8 @@ object SamFranIcons {
     /** How far: a ruler. */
     const val ruler = "M4 12h16M4 8v8M20 8v8M8 12v-2M12 12v-3M16 12v-2"
     const val bell = "M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 0 0 4 0"
+    /** A speaker with sound coming out (web/src/features/bus/BusPage.tsx draws the same). */
+    const val sound = "M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"
     /** A train from the front (web/src/features/bus/BusPage.tsx draws the same). */
     const val train = "M8 2h8a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM5 9h14M12 2v7M8.5 13h.01M15.5 13h.01M9 17l-2 4M15 17l2 4"
     /** The Ride tab: a route from where you get on to where you get off. */

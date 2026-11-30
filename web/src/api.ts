@@ -546,6 +546,8 @@ export interface SavedStop {
   buzz: Buzz;
   /** Seconds of buzzing before the phone's alarm sound joins in here, if it isn't stopped: 0 (never), 30, 60 or 120. */
   sound_after: number;
+  /** Whether that sound also plays out loud (through the speaker, even on silent); false, only in earphones or headphones. */
+  sound_aloud: boolean;
   /** The kinds of shift it's the stop for; each is on one stop at most. */
   shifts: ShiftLabel[];
   /** The Android app asks "Start bus alarm?" when a shift whose stop this is ends. */
@@ -576,6 +578,8 @@ export interface BusStopInput {
   buzz?: Buzz;
   /** Left out, a changed stop keeps its own; a new one's is a minute. */
   sound_after?: number;
+  /** Left out, a changed stop keeps its own; a new one's plays in earphones only. */
+  sound_aloud?: boolean;
 }
 
 /** How the phone buzzes at the stop: gentle (as it always did), strong (full strength, longer buzzes), strongest (hardly a pause). */

@@ -8,12 +8,17 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -27,6 +32,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.core.content.ContextCompat
 import com.rudnam.samfran.core.common.ApplicationScope
 import com.rudnam.samfran.core.data.BusRepository
 import com.rudnam.samfran.core.model.Buzz
@@ -48,8 +54,9 @@ import javax.inject.Inject
  * of the stop, buzzes: the phone vibrates the way the person's buzz says,
  * until "Stop" is tapped, the notification is swiped away or SamFran is
  * opened (or for ten minutes at most). If it isn't stopped within their
- * sound_after, the phone's alarm sound joins in, rising from quiet; it
- * plays as an alarm, so even on silent. The service stays until then, so the buzzing isn't cut short.
+ * sound_after, the phone's alarm sound joins in, rising from quiet: only in
+ * earphones or headphones, unless the stop's sound_aloud says out loud too
+ * (as an alarm, so even on silent). The service stays until then, so the buzzing isn't cut short.
  * It's a foreground service, so it shows a notification for as long as it
  * runs, and Android doesn't stop it while the screen is off. It stops itself
  * after ringing, or after three hours. Positions never leave the phone.
@@ -73,6 +80,7 @@ class BusTripService : Service(), LocationListener {
     private var radius = 800f
     private var buzz = Buzz.Strong
     private var soundAfter = 0
+    private var soundAloud = false
 
     /** The first distance the phone knew this ride, where the progress line starts (-1: none yet). */
     private var from = -1f
@@ -93,6 +101,7 @@ class BusTripService : Service(), LocationListener {
         stopName = intent.getStringExtra(EXTRA_NAME).orEmpty()
         buzz = Buzz.from(intent.getStringExtra(EXTRA_BUZZ))
         soundAfter = intent.getIntExtra(EXTRA_SOUND_AFTER, 0)
+        soundAloud = intent.getBooleanExtra(EXTRA_SOUND_ALOUD, false)
         stopId = intent.getLongExtra(EXTRA_STOP_ID, 0L)
         arrived = false
         from = -1f
@@ -132,7 +141,7 @@ class BusTripService : Service(), LocationListener {
             // Arrived: stop watching, and buzz until she's up (stopBuzz stops this service).
             locations?.removeUpdates(this)
             arrived = true
-            ring(this, stopName, buzz, soundAfter)
+            ring(this, stopName, buzz, soundAfter, soundAloud)
             Widgets.updateBus(this)
             return
         }
@@ -215,6 +224,7 @@ class BusTripService : Service(), LocationListener {
         const val EXTRA_NAME = "name"
         const val EXTRA_BUZZ = "buzz"
         const val EXTRA_SOUND_AFTER = "sound_after"
+        const val EXTRA_SOUND_ALOUD = "sound_aloud"
         const val EXTRA_STOP_ID = "stop_id"
 
         private const val TRIP_CHANNEL = "trip"
@@ -236,6 +246,30 @@ class BusTripService : Service(), LocationListener {
 
         /** The alarm sound, while it plays. */
         private var player: MediaPlayer? = null
+
+        /** Whether the sound is due (the buzz has gone on for its sound_after): it plays whenever earphones are in. */
+        private var soundDue = false
+        /** The audio focus the sound holds (so music pauses for it), to give back when it stops. */
+        private var focus: Pair<AudioManager, AudioFocusRequest>? = null
+        private var devices: AudioDeviceCallback? = null
+        private var noisy: BroadcastReceiver? = null
+
+        /** What counts as earphones or headphones: wired, USB, hearing aids and Bluetooth ones. */
+        private val earphoneTypes = buildSet {
+            add(AudioDeviceInfo.TYPE_WIRED_HEADSET)
+            add(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+            add(AudioDeviceInfo.TYPE_USB_HEADSET)
+            add(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+            add(AudioDeviceInfo.TYPE_BLUETOOTH_SCO)
+            if (Build.VERSION.SDK_INT >= 28) add(AudioDeviceInfo.TYPE_HEARING_AID)
+            if (Build.VERSION.SDK_INT >= 31) add(AudioDeviceInfo.TYPE_BLE_HEADSET)
+        }
+
+        /** Whether earphones or headphones are connected now. */
+        fun earphonesIn(c: Context): Boolean =
+            c.getSystemService(AudioManager::class.java)
+                .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .any { it.type in earphoneTypes }
 
         @Volatile private var stopName = ""
 
@@ -270,9 +304,10 @@ class BusTripService : Service(), LocationListener {
         /**
          * Buzzes: vibrates on repeat, with a notification whose "Stop" button
          * (or swiping it away, or opening SamFran) stops it. Ten minutes at
-         * most. After [soundAfter] seconds (0: never), the alarm sound joins in.
+         * most. After [soundAfter] seconds (0: never), the alarm sound joins in:
+         * in earphones only, or out loud too when [soundAloud].
          */
-        fun ring(c: Context, name: String, buzz: Buzz, soundAfter: Int = 0) {
+        fun ring(c: Context, name: String, buzz: Buzz, soundAfter: Int = 0, soundAloud: Boolean = false) {
             val app = c.applicationContext
             channels(app)
             val v = vibrator(app)
@@ -306,9 +341,39 @@ class BusTripService : Service(), LocationListener {
             main.removeCallbacksAndMessages(autoStop)
             main.postAtTime({ stopBuzz(app) }, autoStop, SystemClock.uptimeMillis() + MAX_BUZZ_MS)
             main.removeCallbacksAndMessages(soundStart)
+            soundDue = false
             if (soundAfter > 0) {
-                main.postAtTime({ if (state.value.buzzing) sound(app) }, soundStart, SystemClock.uptimeMillis() + soundAfter * 1000L)
+                val start = { if (soundAloud) sound(app, aloud = true) else soundWhenEarphonesIn(app) }
+                main.postAtTime({ if (state.value.buzzing) start() }, soundStart, SystemClock.uptimeMillis() + soundAfter * 1000L)
             }
+        }
+
+        /**
+         * From now until the buzz stops, the sound plays while earphones or
+         * headphones are in: it starts when they're put in, and stops when
+         * they come out (Android's "becoming noisy", sent before the sound
+         * would move to the speaker).
+         */
+        private fun soundWhenEarphonesIn(app: Context) {
+            soundDue = true
+            val am = app.getSystemService(AudioManager::class.java)
+            if (devices == null) {
+                devices = object : AudioDeviceCallback() {
+                    override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
+                        if (soundDue && player == null && earphonesIn(app)) sound(app)
+                    }
+
+                    override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
+                        if (!earphonesIn(app)) stopSound()
+                    }
+                }.also { am.registerAudioDeviceCallback(it, main) }
+            }
+            if (noisy == null) {
+                noisy = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) = stopSound()
+                }.also { ContextCompat.registerReceiver(app, it, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED) }
+            }
+            if (earphonesIn(app)) sound(app)
         }
 
         /** The phone's alarm sound; its ringtone or notification sound when it has none set. */
@@ -318,19 +383,25 @@ class BusTripService : Service(), LocationListener {
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
         /**
-         * Plays the alarm sound on repeat, as an alarm (so even on silent, and
-         * at the alarm volume), rising from quiet over [riseMs]; for [forMs],
-         * or until [stopSound] when that's 0.
+         * Plays the alarm sound on repeat, rising from quiet over [riseMs];
+         * for [forMs], or until [stopSound] when that's 0. It pauses music
+         * while it plays. As media (so in earphones when they're in, at the
+         * media volume); or, when [aloud], as an alarm (so through the speaker
+         * too, even on silent, at the alarm volume).
          */
-        fun sound(c: Context, riseMs: Long = RISE_MS, forMs: Long = 0) {
+        fun sound(c: Context, riseMs: Long = RISE_MS, forMs: Long = 0, aloud: Boolean = false) {
             val app = c.applicationContext
             stopSound()
             val uri = alarmSound(app) ?: return
+            val usage = if (aloud) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA
+            val attributes = AudioAttributes.Builder().setUsage(usage).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            val am = app.getSystemService(AudioManager::class.java)
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).build()
+            am.requestAudioFocus(request)
+            focus = am to request
             player = try {
                 MediaPlayer().apply {
-                    setAudioAttributes(
-                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
-                    )
+                    setAudioAttributes(attributes)
                     setDataSource(app, uri)
                     isLooping = true
                     setVolume(QUIET, QUIET)
@@ -338,6 +409,7 @@ class BusTripService : Service(), LocationListener {
                     start()
                 }
             } catch (e: Exception) {
+                stopSound()
                 return // nothing it can play: it still buzzes
             }
             val now = SystemClock.uptimeMillis()
@@ -351,6 +423,8 @@ class BusTripService : Service(), LocationListener {
 
         fun stopSound() {
             main.removeCallbacksAndMessages(soundSteps)
+            focus?.let { (am, request) -> am.abandonAudioFocusRequest(request) }
+            focus = null
             player?.run {
                 try {
                     stop()
@@ -367,7 +441,12 @@ class BusTripService : Service(), LocationListener {
             val app = c.applicationContext
             main.removeCallbacksAndMessages(autoStop)
             main.removeCallbacksAndMessages(soundStart)
+            soundDue = false
             stopSound()
+            devices?.let { app.getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(it) }
+            devices = null
+            noisy?.let { app.unregisterReceiver(it) }
+            noisy = null
             if (!state.value.buzzing) return
             state.update { it.copy(buzzing = false) }
             vibrator(app).cancel()
