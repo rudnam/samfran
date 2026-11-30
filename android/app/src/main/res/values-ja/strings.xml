@@ -90,8 +90,6 @@
     <string name="widget_tomorrow">明日</string>
     <string name="widget_until">%1$sまで</string>
     <string name="widget_with">一緒: %1$s</string>
-    <string name="widget_also">ほか: %1$s</string>
-    <string name="widget_everyone">同じ時間帯の人を表示</string>
     <string name="widget_no_shifts">予定のシフトはありません</string>
     <string name="widget_open_app">SamFranを開くとここに表示されます</string>
     <string name="widget_bus">乗り過ごしアラーム</string>
