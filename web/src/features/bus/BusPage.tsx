@@ -72,6 +72,26 @@ function buzzOf(b: Buzz | undefined) {
   return buzzes.find((x) => x.buzz === b) ?? buzzes[1];
 }
 
+/** Whether a stop adds the alarm sound when the buzz isn't stopped, and where it plays: one setting, from sound_after and sound_aloud. */
+type Sound = 'off' | 'earphones' | 'aloud';
+
+const sounds: { sound: Sound; label: Key; about: Key }[] = [
+  { sound: 'off', label: 'Off', about: 'It only buzzes.' },
+  { sound: 'earphones', label: 'Earphones', about: 'After a minute of buzzing, the alarm sound plays in your earphones or headphones, getting louder. Without them, it only buzzes.' },
+  { sound: 'aloud', label: 'Out loud', about: 'After a minute of buzzing, the alarm sound plays out loud, getting louder, even on silent.' },
+];
+
+function soundOf(s: { sound_after: number; sound_aloud: boolean }) {
+  const sound: Sound = s.sound_after === 0 ? 'off' : s.sound_aloud ? 'aloud' : 'earphones';
+  return sounds.find((x) => x.sound === sound)!;
+}
+
+/** The fields a Sound sets; turning the sound on gives it a minute again. */
+function soundFields(sound: Sound, now: { sound_after: number }): { sound_after: number; sound_aloud: boolean } {
+  if (sound === 'off') return { sound_after: 0, sound_aloud: false };
+  return { sound_after: now.sound_after || 60, sound_aloud: sound === 'aloud' };
+}
+
 /** "Bus stop" or "Station", as each is named beside its green or blue icon. */
 function kindName(kind: StopKind): string {
   return kind === 'train' ? t('Station') : t('Bus stop');
@@ -151,7 +171,7 @@ function viewOf(params: URLSearchParams, draft: Draft | null): View | null {
 
 /** A new stop at a place picked: the usual distance for its kind, a strong buzz, no shifts. */
 function draftAt(p: Picked): Draft {
-  return { ...p, alert_meters: defaultMeters[p.kind], buzz: 'strong', sound_after: 60, shifts: [], ask: false };
+  return { ...p, alert_meters: defaultMeters[p.kind], buzz: 'strong', sound_after: 60, sound_aloud: false, shifts: [], ask: false };
 }
 
 export function BusPage() {
@@ -222,7 +242,7 @@ export function BusPage() {
     // Shown at once (a switch flips as it's tapped); the server's answer then replaces it.
     setAll((a) => a && { ...a, stops: a.stops.map((x) => (x.id === s.id ? next : x)) });
     try {
-      setAll(await api.changeBusStop(s.id, { name: next.name, lat: next.lat, lng: next.lng, alert_meters: next.alert_meters, kind: next.kind, buzz: next.buzz, sound_after: next.sound_after, shifts: next.shifts, ask: next.ask }));
+      setAll(await api.changeBusStop(s.id, { name: next.name, lat: next.lat, lng: next.lng, alert_meters: next.alert_meters, kind: next.kind, buzz: next.buzz, sound_after: next.sound_after, sound_aloud: next.sound_aloud, shifts: next.shifts, ask: next.ask }));
     } catch (err) {
       setError(errorMessage(err));
       undo();
@@ -661,7 +681,7 @@ function SettingsPage(p: { all: BusStops; added: number | null; onOpen: (id: num
 }
 
 /** Which sheet is open on a stop's page. */
-type Open = 'distance' | 'buzz' | 'shifts' | null;
+type Open = 'distance' | 'buzz' | 'sound' | 'shifts' | null;
 
 /**
  * A stop's page: a small map, then one row for each setting, each opening
@@ -696,13 +716,7 @@ function StopPage(p: {
         <Row icon={<VehicleIcon kind={stop.kind} size={20} />} label={t('Where')} value={name} onClick={p.onWhere} />
         <Row icon={<RulerIcon />} label={t('Buzz before')} value={km(stop.alert_meters)} onClick={() => setOpen('distance')} />
         <Row icon={<BellIcon />} label={t('How it buzzes')} value={t(buzzOf(stop.buzz).label)} onClick={() => setOpen('buzz')} />
-        <label className="switch setting-switch">
-          <span className="grow">
-            <span className="block setting-label">{t('Add sound if I don’t stop it')}</span>
-            <span className="muted small">{t('After a minute of buzzing, the phone’s alarm sound plays too, getting louder: only in earphones or headphones, never out loud.')}</span>
-          </span>
-          <input type="checkbox" role="switch" checked={stop.sound_after > 0} onChange={(e) => p.onChange({ sound_after: e.target.checked ? 60 : 0 })} />
-        </label>
+        <Row icon={<SoundIcon />} label={t('Sound if not stopped')} value={t(soundOf(stop).label)} onClick={() => setOpen('sound')} />
       </div>
       <div className="card setting-list">
         <Row icon={<CalendarIcon />} label={t('Use after')} value={stop.shifts.length ? stop.shifts.map(labelOf).join('・') : t('None')} onClick={() => setOpen('shifts')} />
@@ -740,6 +754,12 @@ function StopPage(p: {
         <Sheet title={t('How it buzzes at {stop}', { stop: name })} onClose={() => setOpen(null)}>
           <Choices label={t('How it buzzes')} className="three" choices={buzzes.map((b) => ({ v: b.buzz, text: t(b.label) }))} value={stop.buzz} onPick={(b) => pick({ buzz: b })} />
           <p className="hint">{t(buzzOf(stop.buzz).about)}</p>
+        </Sheet>
+      )}
+      {open === 'sound' && (
+        <Sheet title={t('Sound at {stop}', { stop: name })} onClose={() => setOpen(null)}>
+          <Choices label={t('Sound if not stopped')} className="three" choices={sounds.map((x) => ({ v: x.sound, text: t(x.label) }))} value={soundOf(stop).sound} onPick={(x) => pick(soundFields(x, stop))} />
+          <p className="hint">{t(soundOf(stop).about)}</p>
         </Sheet>
       )}
       {open === 'shifts' && <ShiftSheet stop={stop} id={p.id} all={p.all} onDone={(shifts) => pick({ shifts })} onClose={() => setOpen(null)} />}
@@ -902,6 +922,14 @@ function BellIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 0 0 4 0" />
+    </svg>
+  );
+}
+
+function SoundIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" />
     </svg>
   );
 }

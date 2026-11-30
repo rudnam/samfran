@@ -91,8 +91,14 @@
     <string name="no_shifts">なし</string>
     <string name="add_stop">追加する</string>
     <string name="just_added">追加しました</string>
-    <string name="sound_switch">止めないときは音も鳴らす</string>
-    <string name="sound_switch_hint">1分振動しても止めないと、アラーム音も鳴り、だんだん大きくなります。鳴るのはイヤホン・ヘッドホンだけで、スピーカーからは鳴りません。</string>
+    <string name="sound_row">止めないときの音</string>
+    <string name="sound_title">%1$sでの音</string>
+    <string name="sound_off">オフ</string>
+    <string name="sound_earphones">イヤホン</string>
+    <string name="sound_aloud">スピーカー</string>
+    <string name="sound_off_about">振動だけです。</string>
+    <string name="sound_earphones_about">1分振動しても止めないと、イヤホン・ヘッドホンでアラーム音が鳴り、だんだん大きくなります。つけていないときは振動だけです。</string>
+    <string name="sound_aloud_about">1分振動しても止めないと、スピーカーからアラーム音が鳴り、だんだん大きくなります。マナーモードでも鳴ります。</string>
     <string name="place_name">名前</string>
     <string name="use_this">これにする</string>
     <string name="buzz_before_title">%1$sのどれくらい手前で振動するか</string>

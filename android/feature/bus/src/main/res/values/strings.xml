@@ -91,8 +91,14 @@
     <string name="no_shifts">None</string>
     <string name="add_stop">Add stop</string>
     <string name="just_added">Just added</string>
-    <string name="sound_switch">Add sound if I don’t stop it</string>
-    <string name="sound_switch_hint">After a minute of buzzing, the alarm sound plays too, getting louder: only in earphones or headphones, never out loud.</string>
+    <string name="sound_row">Sound if not stopped</string>
+    <string name="sound_title">Sound at %1$s</string>
+    <string name="sound_off">Off</string>
+    <string name="sound_earphones">Earphones</string>
+    <string name="sound_aloud">Out loud</string>
+    <string name="sound_off_about">It only buzzes.</string>
+    <string name="sound_earphones_about">After a minute of buzzing, the alarm sound plays in your earphones or headphones, getting louder. Without them, it only buzzes.</string>
+    <string name="sound_aloud_about">After a minute of buzzing, the alarm sound plays out loud, getting louder, even on silent.</string>
     <string name="place_name">Name</string>
     <string name="use_this">Use this</string>
     <string name="buzz_before_title">Buzz before %1$s</string>

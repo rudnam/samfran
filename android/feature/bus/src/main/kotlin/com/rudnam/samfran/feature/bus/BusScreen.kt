@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.ShiftCodes
 import com.rudnam.samfran.core.model.ShiftKinds
+import com.rudnam.samfran.core.model.Sound
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -488,6 +489,18 @@ private fun buzzName(b: Buzz) = when (b) {
     Buzz.Strongest -> R.string.buzz_strongest
 }
 
+private fun soundName(s: Sound) = when (s) {
+    Sound.Off -> R.string.sound_off
+    Sound.Earphones -> R.string.sound_earphones
+    Sound.Aloud -> R.string.sound_aloud
+}
+
+private fun soundAbout(s: Sound) = when (s) {
+    Sound.Off -> R.string.sound_off_about
+    Sound.Earphones -> R.string.sound_earphones_about
+    Sound.Aloud -> R.string.sound_aloud_about
+}
+
 private fun buzzAbout(b: Buzz) = when (b) {
     Buzz.Gentle -> R.string.buzz_gentle_about
     Buzz.Strong -> R.string.buzz_strong_about
@@ -630,18 +643,7 @@ private fun StopPage(state: BusUiState, all: BusStops, actions: BusActions, onAs
             HorizontalDivider(color = colors.divider)
             SettingRow(SamFranIcons.bell, stringResource(R.string.buzz_how), stringResource(buzzName(stop.buzz))) { actions.openSheet(StopSheet.Buzz) }
             HorizontalDivider(color = colors.divider)
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Switch) { actions.setSound(stop.soundAfter == 0) }.padding(top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.sound_switch), style = MaterialTheme.typography.titleSmall)
-                    Hint(stringResource(R.string.sound_switch_hint))
-                }
-                Switch(stop.soundAfter > 0, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = colors.accentInk))
-            }
-            LinkButton(stringResource(R.string.hear_sound), actions::hearSound, Modifier.padding(bottom = 4.dp))
+            SettingRow(SamFranIcons.sound, stringResource(R.string.sound_row), stringResource(soundName(stop.sound))) { actions.openSheet(StopSheet.Sound) }
         }
         SamFranCard(spacing = 0, padding = PaddingValues(horizontal = 18.dp, vertical = 2.dp)) {
             SettingRow(
@@ -723,6 +725,11 @@ private fun StopSheets(sheet: StopSheet, stop: StopDraft, all: BusStops, editing
         StopSheet.Buzz -> Sheet(stringResource(R.string.buzz_how_title, name), actions::closeSheet) {
             ChoiceRow(Buzz.entries.map { it to stringResource(buzzName(it)) }, stop.buzz, actions::setBuzz)
             Hint(stringResource(buzzAbout(stop.buzz)))
+        }
+        StopSheet.Sound -> Sheet(stringResource(R.string.sound_title, name), actions::closeSheet) {
+            ChoiceRow(Sound.entries.map { it to stringResource(soundName(it)) }, stop.sound, actions::setSound)
+            Hint(stringResource(soundAbout(stop.sound)))
+            if (stop.sound != Sound.Off) LinkButton(stringResource(R.string.hear_sound), actions::hearSound)
         }
         StopSheet.Shifts -> Sheet(stringResource(R.string.use_after_title, name), actions::closeSheet) {
             val colors = SamFranTheme.colors

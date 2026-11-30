@@ -260,8 +260,13 @@ export const ja = {
 
   // The ride alarm, for the bus or the train
   'Just added': '追加しました',
-  'Add sound if I don’t stop it': '止めないときは音も鳴らす',
-  'After a minute of buzzing, the phone’s alarm sound plays too, getting louder: only in earphones or headphones, never out loud.': '1分振動しても止めないと、スマホのアラーム音も鳴り、だんだん大きくなります。鳴るのはイヤホン・ヘッドホンだけで、スピーカーからは鳴りません。',
+  'Sound if not stopped': '止めないときの音',
+  'Sound at {stop}': '{stop}での音',
+  'Earphones': 'イヤホン',
+  'Out loud': 'スピーカー',
+  'It only buzzes.': '振動だけです。',
+  'After a minute of buzzing, the alarm sound plays in your earphones or headphones, getting louder. Without them, it only buzzes.': '1分振動しても止めないと、イヤホン・ヘッドホンでアラーム音が鳴り、だんだん大きくなります。つけていないときは振動だけです。',
+  'After a minute of buzzing, the alarm sound plays out loud, getting louder, even on silent.': '1分振動しても止めないと、スピーカーからアラーム音が鳴り、だんだん大きくなります。マナーモードでも鳴ります。',
   'Buzz before': '振動する距離',
   'Use after': '使うシフト',
   'Add stop': '追加する',
