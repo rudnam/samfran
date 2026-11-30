@@ -68,7 +68,7 @@ class AndroidBusAlarm @Inject constructor(@ApplicationContext private val contex
 
     override fun test(stopName: String, buzz: Buzz) = BusTripService.ring(context, stopName, buzz)
 
-    /** Six seconds of the alarm sound, rising faster than on a ride so it's heard at full volume. */
+    /** Six seconds of the alarm sound, rising faster than on a ride so it's heard at full volume; in earphones if they're in, else out loud (it's only a test). */
     override fun hearSound() = BusTripService.sound(context, riseMs = 4_000, forMs = 6_000)
 
     @SuppressLint("MissingPermission") // checked first

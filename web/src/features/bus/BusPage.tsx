@@ -1,6 +1,6 @@
 // The ride alarm, for the bus or the train. Choose the stop (a bus stop or a
 // station) here; the alarm itself runs in the Android app, which buzzes
-// before the stop until "Stop", adding a sound if it isn't stopped. This
+// before the stop until "Stop", adding a sound in earphones if it isn't stopped. This
 // page explains it, sets it up, and offers the app.
 //
 // A person can keep several stops, as they get off at different ones after
@@ -415,7 +415,7 @@ function Steps() {
         <span className="how-num" aria-hidden="true">3</span>
         <span>
           <strong className="block">{t('It buzzes before your stop')}</strong>
-          <span className="muted small">{t('It keeps buzzing until you tap “Stop”, and adds a sound if you don’t.')}</span>
+          <span className="muted small">{t('It keeps buzzing until you tap “Stop”, and adds a sound in your earphones if you don’t.')}</span>
         </span>
       </li>
     </ol>
@@ -699,7 +699,7 @@ function StopPage(p: {
         <label className="switch setting-switch">
           <span className="grow">
             <span className="block setting-label">{t('Add sound if I don’t stop it')}</span>
-            <span className="muted small">{t('After a minute of buzzing, the phone’s alarm sound plays too, getting louder. Even on silent.')}</span>
+            <span className="muted small">{t('After a minute of buzzing, the phone’s alarm sound plays too, getting louder: only in earphones or headphones, never out loud.')}</span>
           </span>
           <input type="checkbox" role="switch" checked={stop.sound_after > 0} onChange={(e) => p.onChange({ sound_after: e.target.checked ? 60 : 0 })} />
         </label>

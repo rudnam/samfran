@@ -261,7 +261,7 @@ export const ja = {
   // The ride alarm, for the bus or the train
   'Just added': '追加しました',
   'Add sound if I don’t stop it': '止めないときは音も鳴らす',
-  'After a minute of buzzing, the phone’s alarm sound plays too, getting louder. Even on silent.': '1分振動しても止めないと、スマホのアラーム音も鳴り、だんだん大きくなります。マナーモードでも鳴ります。',
+  'After a minute of buzzing, the phone’s alarm sound plays too, getting louder: only in earphones or headphones, never out loud.': '1分振動しても止めないと、スマホのアラーム音も鳴り、だんだん大きくなります。鳴るのはイヤホン・ヘッドホンだけで、スピーカーからは鳴りません。',
   'Buzz before': '振動する距離',
   'Use after': '使うシフト',
   'Add stop': '追加する',
@@ -278,7 +278,7 @@ export const ja = {
   'About two to three minutes early.': 'およそ2〜3分前です。',
   'Start it when you get on': '乗ったら開始',
   'Tap “I’m on the bus” or “I’m on the train”. Then lock the phone and rest.': '「バスに乗った」か「電車に乗った」をタップ。あとはスマホをロックして休めます。',
-  'It keeps buzzing until you tap “Stop”, and adds a sound if you don’t.': '「止める」をタップするまで振動し続け、止めないと音も鳴ります。',
+  'It keeps buzzing until you tap “Stop”, and adds a sound in your earphones if you don’t.': '「止める」をタップするまで振動し続け、止めないとイヤホンで音も鳴ります。',
   'Stop or station': '駅・バス停の名前',
   'No stops by that name. Try fewer characters, written as on the sign. For a common name, add the town: 新林 知立.': 'その名前の駅・バス停はありません。文字を減らすか、表示どおり（漢字）に入力してください。よくある名前なら町名も: 新林 知立',
   'Bus or train': 'バスか電車か',
