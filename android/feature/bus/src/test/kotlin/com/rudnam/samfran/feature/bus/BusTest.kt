@@ -410,7 +410,7 @@ class BusViewModelTest {
     }
 
     @Test
-    fun `try it now rides for six seconds, then really buzzes the stop's way, and Stop ends it`() = runTest {
+    fun `try it now rides for six seconds, then really buzzes and sounds the stop's way, and Stop ends it`() = runTest {
         bus.stopsFlow.value = Samples.stops.copy(lastId = 2)
         val vm = vm()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
@@ -420,6 +420,7 @@ class BusViewModelTest {
         assertEquals(Practice.Buzzing, vm.state.value.practice)
         assertEquals(listOf("静岡駅"), alarm.tests)
         assertEquals(Buzz.Strongest, alarm.testBuzz) // the stop's
+        assertEquals(Sound.Earphones, alarm.testSound) // the stop's sound, in earphones only
         vm.stopBuzz()
         assertEquals(Practice.Done, vm.state.value.practice)
         vm.endPractice()

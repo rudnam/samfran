@@ -5,6 +5,8 @@ import com.rudnam.samfran.core.common.SamFranDispatchers
 import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.Buzz
+import com.rudnam.samfran.core.model.Sound
+import com.rudnam.samfran.core.model.SoundAfter
 import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.TripStatus
@@ -102,8 +104,12 @@ interface BusAlarm {
     /** "I'm up": stops buzzing, and the trip with it. */
     fun stopBuzz()
 
-    /** Buzzes now, the way [buzz] says, to feel what it's like (with no sound: that's [hearSound]). */
-    fun test(stopName: String, buzz: Buzz)
+    /**
+     * Buzzes now, the way [buzz] says, to feel what it's like. Unless [sound]
+     * is off, the sound joins in as on a ride (in earphones only, or out
+     * loud), but after [SoundAfter.PRACTICE] seconds instead of a minute.
+     */
+    fun test(stopName: String, buzz: Buzz, sound: Sound = Sound.Off)
 
     /** Plays the alarm sound for a few seconds, rising as it does when the buzz isn't stopped. */
     fun hearSound()

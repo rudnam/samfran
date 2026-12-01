@@ -105,6 +105,8 @@ object SoundAfter {
     /** The choices, in seconds; 0 is never. */
     val choices = listOf(0, 30, 60, 120)
     const val DEFAULT = 60
+    /** In a practice run ("Try it now"): soon, so it's heard without a minute's wait. */
+    const val PRACTICE = 5
 }
 
 /**

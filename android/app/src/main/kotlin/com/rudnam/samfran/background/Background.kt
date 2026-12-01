@@ -24,6 +24,8 @@ import com.rudnam.samfran.core.data.ShiftsRepository
 import com.rudnam.samfran.core.data.StopInput
 import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.Buzz
+import com.rudnam.samfran.core.model.Sound
+import com.rudnam.samfran.core.model.SoundAfter
 import com.rudnam.samfran.core.model.computeMealReminders
 import com.rudnam.samfran.core.model.newestId
 import com.rudnam.samfran.widget.Widgets
@@ -67,7 +69,13 @@ class AndroidBusAlarm @Inject constructor(@ApplicationContext private val contex
 
     override fun stopBuzz() = BusTripService.stopBuzz(context)
 
-    override fun test(stopName: String, buzz: Buzz) = BusTripService.ring(context, stopName, buzz)
+    override fun test(stopName: String, buzz: Buzz, sound: Sound) = BusTripService.ring(
+        context,
+        stopName,
+        buzz,
+        soundAfter = if (sound == Sound.Off) 0 else SoundAfter.PRACTICE,
+        soundAloud = sound == Sound.Aloud,
+    )
 
     /** Six seconds of the alarm sound, rising faster than on a ride so it's heard at full volume; in earphones if they're in, else out loud (it's only a test). */
     override fun hearSound() = BusTripService.sound(context, riseMs = 4_000, forMs = 6_000)

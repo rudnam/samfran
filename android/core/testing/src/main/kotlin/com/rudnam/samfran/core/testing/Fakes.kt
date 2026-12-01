@@ -27,6 +27,7 @@ import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.Buzz
+import com.rudnam.samfran.core.model.Sound
 import com.rudnam.samfran.core.model.DayMeals
 import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.McpToken
@@ -413,9 +414,11 @@ class FakeBusAlarm(status: TripStatus = TripStatus()) : BusAlarm {
     override fun stopBuzz() {
         status.value = TripStatus()
     }
-    override fun test(stopName: String, buzz: Buzz) {
+    var testSound: Sound? = null
+    override fun test(stopName: String, buzz: Buzz, sound: Sound) {
         tests += stopName
         testBuzz = buzz
+        testSound = sound
     }
     var heard = 0
     override fun hearSound() {
