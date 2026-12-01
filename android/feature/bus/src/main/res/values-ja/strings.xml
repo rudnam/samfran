@@ -16,6 +16,8 @@
     <string name="step3_body">「止める」をタップするまで振動し続け、止めないとイヤホンで音も鳴ります。</string>
     <string name="practice_hint">うとうとしているつもりで…%s手前で振動します。</string>
     <string name="end_practice">練習をやめる</string>
+    <string name="practice_sound_earphones">止めずに%1$d秒たつと、イヤホン・ヘッドホンでアラーム音が鳴ります（乗車中は1分後）。つけていないときは振動だけです。</string>
+    <string name="practice_sound_aloud">止めずに%1$d秒たつと、スピーカーからアラーム音が鳴ります（乗車中は1分後）。</string>
     <string name="thats_it">✓ これだけです</string>
     <string name="thats_it_hint">本番では、乗ったときに開始するだけです。</string>
     <string name="done">完了</string>

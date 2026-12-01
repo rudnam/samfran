@@ -16,6 +16,8 @@
     <string name="step3_body">It keeps buzzing until you tap “Stop”, and adds a sound in your earphones if you don’t.</string>
     <string name="practice_hint">Pretend you’ve dozed off… it buzzes %s before the stop.</string>
     <string name="end_practice">End practice</string>
+    <string name="practice_sound_earphones">Don’t stop it, and in %1$d seconds the alarm sound joins in, in your earphones or headphones (on a ride, after a minute). Without them, it only buzzes.</string>
+    <string name="practice_sound_aloud">Don’t stop it, and in %1$d seconds the alarm sound joins in, out loud (on a ride, after a minute).</string>
     <string name="thats_it">✓ That’s it</string>
     <string name="thats_it_hint">On a real ride, start it when you get on. That’s all.</string>
     <string name="done">Done</string>
