@@ -21,7 +21,6 @@ import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.ShiftCodes
 import com.rudnam.samfran.core.model.ShiftKinds
 import com.rudnam.samfran.core.model.Sound
-import com.rudnam.samfran.core.model.SoundAfter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -300,14 +299,7 @@ private fun BuzzCard(stop: BusStop, practice: Boolean, onStop: () -> Unit) {
             shape = MaterialTheme.shapes.medium,
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = colors.surface, contentColor = colors.a.text),
         ) { Text(stringResource(R.string.stop), style = MaterialTheme.typography.headlineSmall) }
-        if (practice) {
-            Text(stringResource(R.string.practice_feel), style = MaterialTheme.typography.bodySmall, color = colors.heartText, textAlign = TextAlign.Center)
-            when (Sound.of(stop.soundAfter, stop.soundAloud)) {
-                Sound.Off -> null
-                Sound.Earphones -> R.string.practice_sound_earphones
-                Sound.Aloud -> R.string.practice_sound_aloud
-            }?.let { Text(stringResource(it, SoundAfter.PRACTICE), style = MaterialTheme.typography.bodySmall, color = colors.heartText, textAlign = TextAlign.Center) }
-        }
+        if (practice) Text(stringResource(R.string.practice_feel), style = MaterialTheme.typography.bodySmall, color = colors.heartText, textAlign = TextAlign.Center)
     }
 }
 
