@@ -823,6 +823,8 @@ button.link.inline { padding: 0; }
 .comment-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
 .comment-head button.link { padding: 0; margin-left: auto; }
 .comments .prewrap { margin: 0; }
+.visit-comments { border-top: 1px solid var(--divider); padding-top: 10px; margin-top: 2px; }
+.visit-comments li { padding: 8px 0; }
 button.end { align-self: flex-end; }
 
 /* Us › This device: each choice says what it's set to, with a ›, as Android's rows do; still the browser's own list when tapped. */

@@ -217,7 +217,17 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
         it.copy(comments = it.comments + com.rudnam.samfran.core.model.Comment(System.nanoTime(), body.trim(), "Fran", true, java.time.Instant.now()))
     }
 
-    override suspend fun deleteComment(id: Long, comment: Long) = change(id) { r -> r.copy(comments = r.comments.filter { it.id != comment }) }
+    override suspend fun addVisitComment(id: Long, visit: Long, body: String) = change(id) { r ->
+        val c = com.rudnam.samfran.core.model.Comment(System.nanoTime(), body.trim(), "Fran", true, java.time.Instant.now())
+        r.copy(visits = r.visits?.map { v -> if (v.id == visit) v.copy(comments = v.comments + c) else v })
+    }
+
+    override suspend fun deleteComment(id: Long, comment: Long) = change(id) { r ->
+        r.copy(
+            comments = r.comments.filter { it.id != comment },
+            visits = r.visits?.map { v -> v.copy(comments = v.comments.filter { it.id != comment }) },
+        )
+    }
 
     override suspend fun lookup(url: String, position: Boolean, details: Boolean, name: String): Outcome<MapLookup> =
         next ?: Outcome.Done(

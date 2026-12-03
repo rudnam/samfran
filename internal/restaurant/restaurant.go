@@ -53,6 +53,8 @@ type Visit struct {
 	AddedBy   string `json:"added_by"`
 	// Photos, oldest first (photo.go).
 	Photos []Photo `json:"photos"`
+	// Comments, oldest first.
+	Comments []Comment `json:"comments,omitempty"`
 }
 
 // VisitNote is a visit's date and what was written about it.
@@ -272,32 +274,46 @@ func (s *Store) Get(ctx context.Context, spaceID, me, id int64) (Restaurant, err
 	if err := rows.Err(); err != nil {
 		return r, err
 	}
-	r.Comments, err = s.comments(ctx, me, id)
-	return r, err
+	placeComments, visitComments, err := s.comments(ctx, me, id)
+	if err != nil {
+		return r, err
+	}
+	r.Comments = placeComments
+	for i := range r.Visits {
+		r.Visits[i].Comments = visitComments[r.Visits[i].ID]
+	}
+	return r, nil
 }
 
-// comments are a restaurant's comments, oldest first.
-func (s *Store) comments(ctx context.Context, me, id int64) ([]Comment, error) {
+// comments are a restaurant's comments, oldest first, split into place-level
+// comments and comments on each visit.
+func (s *Store) comments(ctx context.Context, me, id int64) ([]Comment, map[int64][]Comment, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT c.id, c.body, c.user_id, c.created_at, coalesce(m.display_name, ''), u.email
+		SELECT c.id, c.body, c.user_id, c.created_at, coalesce(m.display_name, ''), u.email, c.visit_id
 		FROM restaurant_comments c JOIN users u ON u.id = c.user_id LEFT JOIN space_members m ON m.user_id = c.user_id
 		WHERE c.restaurant_id = $1 ORDER BY c.created_at, c.id`, id)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
-	out := []Comment{}
+	place := []Comment{}
+	byVisit := map[int64][]Comment{}
 	for rows.Next() {
 		var c Comment
 		var uid int64
+		var visitID sql.NullInt64
 		var name, email string
-		if err := rows.Scan(&c.ID, &c.Body, &uid, &c.CreatedAt, &name, &email); err != nil {
-			return nil, err
+		if err := rows.Scan(&c.ID, &c.Body, &uid, &c.CreatedAt, &name, &email, &visitID); err != nil {
+			return nil, nil, err
 		}
 		c.By, c.Me = space.DisplayName(name, email), uid == me
-		out = append(out, c)
+		if visitID.Valid {
+			byVisit[visitID.Int64] = append(byVisit[visitID.Int64], c)
+		} else {
+			place = append(place, c)
+		}
 	}
-	return out, rows.Err()
+	return place, byVisit, rows.Err()
 }
 
 // AddComment adds the user's comment to one of the space's restaurants.
@@ -312,6 +328,17 @@ func (s *Store) AddComment(ctx context.Context, spaceID, by, id int64, body stri
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO restaurant_comments (restaurant_id, user_id, body) VALUES ($1, $2, $3)`, id, by, body)
 	return err
+}
+
+// AddVisitComment adds the user's comment to one of the space's visits.
+func (s *Store) AddVisitComment(ctx context.Context, spaceID, by, id, visitID int64, body string) error {
+	res, err := s.db.ExecContext(ctx, `
+		INSERT INTO restaurant_comments (restaurant_id, visit_id, user_id, body)
+		SELECT r.id, v.id, $4, $5
+		FROM restaurants r
+		JOIN restaurant_visits v ON v.restaurant_id = r.id
+		WHERE r.id = $1 AND r.space_id = $2 AND v.id = $3`, id, spaceID, visitID, by, body)
+	return oneRow(res, err)
 }
 
 // DeleteComment removes the user's own comment on one of the space's
@@ -542,6 +569,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireSpace func(http.Handler) h
 	route("DELETE /api/restaurants/{id}/been", h.clearBeen)
 	route("PUT /api/restaurants/{id}/rating", h.rate)
 	route("POST /api/restaurants/{id}/comments", h.addComment)
+	route("POST /api/restaurants/{id}/visits/{visit}/comments", h.addVisitComment)
 	route("DELETE /api/restaurants/{id}/comments/{comment}", h.deleteComment)
 }
 
@@ -956,6 +984,32 @@ func (h *Handler) addComment(w http.ResponseWriter, r *http.Request) error {
 	err := h.store.AddComment(r.Context(), space.SpaceFrom(r), account.UserFrom(r).ID, id, body)
 	if errors.Is(err, db.ErrNotFound) {
 		return errNoSuch
+	} else if err != nil {
+		return err
+	}
+	h.log(r, "commented", id, nil)
+	return h.respond(w, r, http.StatusCreated, id)
+}
+
+func (h *Handler) addVisitComment(w http.ResponseWriter, r *http.Request) error {
+	id, ok := pathID(r, "id")
+	visit, ok2 := pathID(r, "visit")
+	if !ok || !ok2 {
+		return errNoVisit
+	}
+	var in struct {
+		Body string `json:"body"`
+	}
+	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {
+		return err
+	}
+	body := strings.TrimSpace(in.Body)
+	if body == "" || utf8.RuneCountInString(body) > maxComment {
+		return httpx.Errorf(http.StatusBadRequest, "a comment must be 1 to %d characters", maxComment)
+	}
+	err := h.store.AddVisitComment(r.Context(), space.SpaceFrom(r), account.UserFrom(r).ID, id, visit, body)
+	if errors.Is(err, db.ErrNotFound) {
+		return errNoVisit
 	} else if err != nil {
 		return err
 	}

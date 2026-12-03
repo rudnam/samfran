@@ -57,6 +57,9 @@ data class PlaceUiState(
     val saveProblem: Outcome<Any>? = null,
     /** The comment being written. */
     val draft: String = "",
+    /** The visit being commented on, and its draft. */
+    val commentingVisit: Long? = null,
+    val visitDraft: String = "",
     /** The place is gone (deleted here): the page closes. */
     val deleted: Boolean = false,
     val today: LocalDate = LocalDate.now(),
@@ -95,6 +98,10 @@ interface PlaceActions {
     fun setDraft(text: String)
     /** Posts [PlaceUiState.draft], which empties once it's saved. */
     fun postComment()
+    fun startVisitComment(visit: Long)
+    fun setVisitDraft(text: String)
+    fun cancelVisitComment()
+    fun postVisitComment()
     fun deleteComment(id: Long)
 }
 
@@ -238,6 +245,19 @@ class PlaceViewModel @Inject constructor(
         val text = local.value.draft.trim()
         if (text.isEmpty()) return
         change({ food.addComment(id, text) }) { it.copy(draft = "") }
+    }
+
+    override fun startVisitComment(visit: Long) = local.update { it.copy(commentingVisit = visit, visitDraft = "") }
+
+    override fun setVisitDraft(text: String) = local.update { it.copy(visitDraft = text.take(MAX_COMMENT)) }
+
+    override fun cancelVisitComment() = local.update { it.copy(commentingVisit = null, visitDraft = "") }
+
+    override fun postVisitComment() {
+        val visit = local.value.commentingVisit ?: return
+        val text = local.value.visitDraft.trim()
+        if (text.isEmpty()) return
+        change({ food.addVisitComment(id, visit, text) }) { it.copy(commentingVisit = null, visitDraft = "") }
     }
 
     override fun deleteComment(id: Long) = change({ food.deleteComment(this.id, id) })

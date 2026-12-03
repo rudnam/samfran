@@ -1,17 +1,55 @@
-// What the two of you said about a place you've been to, oldest first, and a
-// box to add to it. Each comment is its writer's: only they can delete it.
+// What the two of you said about a place (visited or want-to-go), oldest first,
+// and a box to add to it. Each comment is its writer's: only they can delete it.
 import { useState, type FormEvent } from 'react';
-import { api, errorMessage, type Restaurant } from '../../api';
+import { api, errorMessage, type Comment, type Restaurant } from '../../api';
 import { confirmDialog } from '../../components/Overlay';
 import { t } from '../../i18n';
 import { locale } from '../../language';
 import { Avatar, personTone, useSpace } from '../../space';
 import { ErrorText } from '../../components/ErrorText';
 
-const maxComment = 1000; // as the server's
+export const maxComment = 1000; // as the server's
+
+export function CommentList({
+  comments,
+  busy,
+  label,
+  className = 'comments',
+  onDelete,
+}: {
+  comments: Comment[];
+  busy: boolean;
+  label: string;
+  className?: string;
+  onDelete: (id: number) => void;
+}) {
+  const { space } = useSpace();
+  return (
+    <ul className={className} aria-label={label}>
+      {comments.map((c) => (
+        <li key={c.id}>
+          <Avatar name={c.by} tone={personTone(space, c.by)} />
+          <div className="grow stack tight">
+            <p className="comment-head">
+              <strong>{c.me ? t('You') : c.by}</strong>
+              <time className="muted small" dateTime={c.created_at}>
+                {new Date(c.created_at).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+              </time>
+              {c.me && (
+                <button type="button" className="link quiet small" disabled={busy} onClick={() => onDelete(c.id)} aria-label={t('Delete your comment')}>
+                  {t('Delete')}
+                </button>
+              )}
+            </p>
+            <p className="prewrap">{c.body}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Comments({ place, onChange }: { place: Restaurant; onChange: (r: Restaurant) => void }) {
-  const { space } = useSpace();
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -47,27 +85,7 @@ export function Comments({ place, onChange }: { place: Restaurant; onChange: (r:
       {comments.length === 0 ? (
         <p className="muted">{t('No comments yet. How was it?')}</p>
       ) : (
-        <ul className="comments" aria-label={t('Comments')}>
-          {comments.map((c) => (
-            <li key={c.id}>
-              <Avatar name={c.by} tone={personTone(space, c.by)} />
-              <div className="grow stack tight">
-                <p className="comment-head">
-                  <strong>{c.me ? t('You') : c.by}</strong>
-                  <time className="muted small" dateTime={c.created_at}>
-                    {new Date(c.created_at).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                  </time>
-                  {c.me && (
-                    <button type="button" className="link quiet small" disabled={busy} onClick={() => remove(c.id)} aria-label={t('Delete your comment')}>
-                      {t('Delete')}
-                    </button>
-                  )}
-                </p>
-                <p className="prewrap">{c.body}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <CommentList comments={comments} busy={busy} label={t('Comments')} onDelete={remove} />
       )}
       <form className="stack tight" onSubmit={post}>
         <textarea

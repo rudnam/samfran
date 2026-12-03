@@ -159,6 +159,10 @@
         <item quantity="one">Its photo goes with it.</item>
         <item quantity="other">Its %d photos go with it.</item>
     </plurals>
+    <plurals name="delete_visit_comments">
+        <item quantity="one">Its comment goes with it.</item>
+        <item quantity="other">Its %d comments go with it.</item>
+    </plurals>
     <string name="delete_visit_last">%s goes back to Want to go.</string>
     <string name="cant_undo">This can’t be undone.</string>
     <string name="photos_from">Photos from %s</string>

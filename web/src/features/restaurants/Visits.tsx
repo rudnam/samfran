@@ -7,6 +7,7 @@ import { confirmDialog } from '../../components/Overlay';
 import { t, tn } from '../../i18n';
 import { ErrorText } from '../../components/ErrorText';
 import { Icon } from './categories';
+import { CommentList, maxComment } from './Comments';
 import { shortDate, today } from './format';
 
 const maxNote = 1000; // as the server's
@@ -156,9 +157,12 @@ function VisitItem({
   onOpen: (index: number) => void;
 }) {
   const photos = visit.photos ?? [];
+  const comments = visit.comments ?? [];
   const [editing, setEditing] = useState(false);
   const [date, setDate] = useState(visit.visited_on);
   const [note, setNote] = useState(visit.note);
+  const [commenting, setCommenting] = useState(false);
+  const [commentDraft, setCommentDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sending, setSending] = useState<Sending[]>([]);
@@ -188,6 +192,7 @@ function VisitItem({
       title: t('Delete the visit on {date}?', { date: shortDate(visit.visited_on) }),
       body: [
         photos.length > 0 ? tn(photos.length, 'Its photo goes with it.', 'Its {n} photos go with it.') : '',
+        comments.length > 0 ? tn(comments.length, 'Its comment goes with it.', 'Its {n} comments go with it.') : '',
         last ? t('{name} goes back to Want to go.', { name: place.name }) : '',
         t('This can’t be undone.'),
       ]
@@ -197,6 +202,19 @@ function VisitItem({
       danger: true,
     });
     if (yes && (await run(() => api.deleteVisit(place.id, visit.id)))) setEditing(false);
+  }
+
+  async function postComment(e: FormEvent) {
+    e.preventDefault();
+    if (commentDraft.trim() && (await run(() => api.addVisitComment(place.id, visit.id, commentDraft)))) {
+      setCommentDraft('');
+      setCommenting(false);
+    }
+  }
+
+  async function removeComment(commentId: number) {
+    const yes = await confirmDialog({ title: t('Delete your comment?'), confirm: t('Delete'), danger: true });
+    if (yes) await run(() => api.deleteComment(place.id, commentId));
   }
 
   /** Sends the photos picked, one after another, as they are. */
@@ -299,6 +317,53 @@ function VisitItem({
           <input ref={picker} type="file" accept="image/*" multiple className="visually-hidden" onChange={(e) => send(e.target.files)} />
         </label>
       </div>
+      {comments.length > 0 && (
+        <CommentList
+          comments={comments}
+          busy={busy}
+          label={t('Comments on {date}', { date: shortDate(visit.visited_on) })}
+          className="comments visit-comments"
+          onDelete={removeComment}
+        />
+      )}
+      {commenting ? (
+        <form className="visit-form stack tight" onSubmit={postComment}>
+          <textarea
+            aria-label={t('Comment on {date}', { date: shortDate(visit.visited_on) })}
+            placeholder={t('Add a comment')}
+            rows={2}
+            maxLength={maxComment}
+            value={commentDraft}
+            onChange={(e) => setCommentDraft(e.target.value)}
+          />
+          <div className="row wrap">
+            <button type="submit" disabled={busy || !commentDraft.trim()}>
+              {t('Post')}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => {
+                setCommenting(false);
+                setCommentDraft('');
+              }}
+            >
+              {t('Cancel')}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="link quiet small start"
+          disabled={busy}
+          onClick={() => setCommenting(true)}
+          aria-label={t('Add a comment to {date}', { date: shortDate(visit.visited_on) })}
+        >
+          {t('Add a comment')}
+        </button>
+      )}
       <ErrorText message={error} />
     </li>
   );

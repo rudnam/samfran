@@ -39,6 +39,12 @@ type restaurantJSON struct {
 			Width    int    `json:"width"`
 			AddedBy  string `json:"added_by"`
 		} `json:"photos"`
+		Comments []struct {
+			ID   int64  `json:"id"`
+			Body string `json:"body"`
+			By   string `json:"by"`
+			Me   bool   `json:"me"`
+		} `json:"comments"`
 	} `json:"visits"`
 	VisitNotes []struct {
 		VisitedOn string `json:"visited_on"`
@@ -315,9 +321,50 @@ func TestRestaurantComments(t *testing.T) {
 		t.Fatalf("sam deletes own: %d %+v", code, c)
 	}
 
-	// The list doesn't carry them; going back to want to go keeps them.
+	// Visit-level comments: stay on their visit, separate from place comments.
+	var updated restaurantJSON
+	if code := fran.do("GET", path, nil, &updated); code != 200 || len(updated.Visits) != 1 {
+		t.Fatalf("get visits: %d %+v", code, updated)
+	}
+	visitPath := path + "/visits/" + itoa(updated.Visits[0].ID)
+	for _, body := range []string{"", "   ", strings.Repeat("あ", 1001)} {
+		if code := fran.do("POST", visitPath+"/comments", map[string]string{"body": body}, nil); code != 400 {
+			t.Errorf("visit comment %q: %d, want 400", body, code)
+		}
+	}
+	if code := fran.do("POST", path+"/visits/999999/comments", map[string]string{"body": "hi"}, nil); code != 404 {
+		t.Errorf("non-existent visit comment: %d, want 404", code)
+	}
+	var otherPlace restaurantJSON
+	fran.do("POST", "/api/restaurants", map[string]any{"name": "Other Place", "visit": map[string]string{"visited_on": "2026-11-02"}}, &otherPlace)
+	if code := fran.do("POST", "/api/restaurants/"+itoa(otherPlace.ID)+"/visits/"+itoa(updated.Visits[0].ID)+"/comments", map[string]string{"body": "wrong place"}, nil); code != 404 {
+		t.Errorf("visit on wrong restaurant: %d, want 404", code)
+	}
+	if code := other.do("POST", visitPath+"/comments", map[string]string{"body": "intruder"}, nil); code != 404 {
+		t.Errorf("other space visit comment: %d, want 404", code)
+	}
+
+	if code := fran.do("POST", visitPath+"/comments", map[string]string{"body": " Best chashu today "}, &updated); code != 201 ||
+		len(updated.Visits[0].Comments) != 1 || updated.Visits[0].Comments[0].Body != "Best chashu today" || !updated.Visits[0].Comments[0].Me ||
+		len(c.Comments) != 1 {
+		t.Fatalf("fran visit comment: %d %+v", code, updated.Visits[0].Comments)
+	}
+	if code := sam.do("POST", visitPath+"/comments", map[string]string{"body": "Agreed!"}, &updated); code != 201 ||
+		len(updated.Visits[0].Comments) != 2 || updated.Visits[0].Comments[0].Me || updated.Visits[0].Comments[0].By != "fran" ||
+		!updated.Visits[0].Comments[1].Me || updated.Visits[0].Comments[1].By != "sam" {
+		t.Fatalf("sam visit comment: %d %+v", code, updated.Visits[0].Comments)
+	}
+	vFranID, vSamID := updated.Visits[0].Comments[0].ID, updated.Visits[0].Comments[1].ID
+	if code := sam.do("DELETE", path+"/comments/"+itoa(vFranID), nil, nil); code != 404 {
+		t.Errorf("sam deletes fran's visit comment: %d, want 404", code)
+	}
+	if code := sam.do("DELETE", path+"/comments/"+itoa(vSamID), nil, &updated); code != 200 || len(updated.Visits[0].Comments) != 1 || updated.Visits[0].Comments[0].ID != vFranID {
+		t.Fatalf("sam deletes own visit comment: %d %+v", code, updated.Visits[0].Comments)
+	}
+
+	// The list doesn't carry them; going back to want to go removes visit comments while keeping place comments.
 	var list []commentsJSON
-	if fran.do("GET", "/api/restaurants", nil, &list); len(list) != 1 || len(list[0].Comments) != 0 {
+	if fran.do("GET", "/api/restaurants", nil, &list); len(list) != 2 || len(list[0].Comments) != 0 {
 		t.Errorf("list carries comments: %+v", list)
 	}
 	fran.do("DELETE", path+"/been", nil, nil)

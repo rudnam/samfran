@@ -185,6 +185,7 @@ private fun VisitItem(state: PlaceUiState, actions: PlaceActions, visit: Visit, 
     val locale = currentLocale
     val date = Dates.short(visit.visitedOn, locale, state.today)
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var deletingComment by rememberSaveable { mutableStateOf<Long?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICK)) { uris ->
         actions.addPhotos(visit.id, uris.map { it.toString() })
     }
@@ -254,11 +255,51 @@ private fun VisitItem(state: PlaceUiState, actions: PlaceActions, visit: Visit, 
         state.photoProblem[visit.id]?.let { p ->
             ErrorText(if (p is Outcome.Refused && p.message == PlaceViewModel.UNREADABLE) stringResource(R.string.photo_unreadable) else p.problem().orEmpty())
         }
+        if (visit.comments.isNotEmpty()) {
+            HorizontalDivider(color = colors.divider)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                visit.comments.forEach { c ->
+                    CommentRow(c, state.space, state.busy) { deletingComment = c.id }
+                }
+            }
+        }
+        if (state.commentingVisit == visit.id) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.sunken).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = state.visitDraft,
+                    onValueChange = actions::setVisitDraft,
+                    placeholder = { Text(stringResource(R.string.add_comment)) },
+                    minLines = 2,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PrimaryButton(stringResource(R.string.post), actions::postVisitComment, enabled = !state.busy && state.visitDraft.isNotBlank())
+                    SecondaryButton(stringResource(R.string.cancel), actions::cancelVisitComment, enabled = !state.busy)
+                }
+            }
+        } else {
+            LinkButton(stringResource(R.string.add_comment), { actions.startVisitComment(visit.id) }, enabled = !state.busy, quiet = true)
+        }
+    }
+
+    deletingComment?.let { commentId ->
+        DeleteCommentDialog(
+            onConfirm = {
+                deletingComment = null
+                actions.deleteComment(commentId)
+            },
+            onDismiss = { deletingComment = null },
+        )
     }
 
     if (confirmDelete) {
         val body = listOfNotNull(
             visit.photos.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.delete_visit_photos, it, it) },
+            visit.comments.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.delete_visit_comments, it, it) },
             if (last) stringResource(R.string.delete_visit_last, state.place?.name.orEmpty()) else null,
             stringResource(R.string.cant_undo),
         ).joinToString(" ")

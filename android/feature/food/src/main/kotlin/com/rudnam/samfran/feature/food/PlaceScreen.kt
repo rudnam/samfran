@@ -341,27 +341,7 @@ private fun Comments(state: PlaceUiState, actions: PlaceActions) {
             Hint(stringResource(R.string.no_comments))
         } else {
             comments.forEach { c: Comment ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Avatar(c.by, state.space?.toneOf(c.by) ?: Tone.B)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (c.me) stringResource(R.string.you) else c.by, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                            Text(Dates.moment(c.createdAt, locale), style = MaterialTheme.typography.bodySmall, color = colors.muted, modifier = Modifier.weight(1f))
-                            if (c.me) {
-                                Text(
-                                    stringResource(R.string.delete),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.muted,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable(enabled = !state.busy, role = Role.Button) { deleting = c.id }
-                                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        Text(c.body, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
+                CommentRow(c, state.space, state.busy) { deleting = c.id }
             }
         }
         OutlinedTextField(
@@ -378,17 +358,53 @@ private fun Comments(state: PlaceUiState, actions: PlaceActions) {
     }
 
     deleting?.let { id ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.delete_comment_title)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = null
-                    actions.deleteComment(id)
-                }) { Text(stringResource(R.string.delete), color = colors.danger) }
+        DeleteCommentDialog(
+            onConfirm = {
+                deleting = null
+                actions.deleteComment(id)
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
-            containerColor = colors.surface,
+            onDismiss = { deleting = null },
         )
     }
+}
+
+@Composable
+internal fun CommentRow(c: Comment, space: com.rudnam.samfran.core.model.Space?, busy: Boolean, onDelete: () -> Unit) {
+    val colors = SamFranTheme.colors
+    val locale = currentLocale
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Avatar(c.by, space?.toneOf(c.by) ?: Tone.B)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (c.me) stringResource(R.string.you) else c.by, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                Text(Dates.moment(c.createdAt, locale), style = MaterialTheme.typography.bodySmall, color = colors.muted, modifier = Modifier.weight(1f))
+                if (c.me) {
+                    Text(
+                        stringResource(R.string.delete),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.muted,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(enabled = !busy, role = Role.Button, onClick = onDelete)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            Text(c.body, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+@Composable
+internal fun DeleteCommentDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val colors = SamFranTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_comment_title)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.delete), color = colors.danger) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        containerColor = colors.surface,
+    )
 }

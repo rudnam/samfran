@@ -122,6 +122,7 @@ data class NetworkVisit(
     val note: String = "",
     @SerialName("added_by") val addedBy: String = "",
     val photos: List<NetworkPhoto> = emptyList(),
+    val comments: List<NetworkComment> = emptyList(),
 )
 
 /** A visit's photo; the server gives its addresses as paths. */
@@ -217,7 +218,16 @@ fun NetworkRestaurant.asModel() = Restaurant(
     nameEn = nameEn,
     areaEn = areaEn,
     visits = visits?.map { v ->
-        Visit(v.id, LocalDate.parse(v.visitedOn), v.note, v.addedBy, v.photos.map { Photo(it.id, onServer(it.url), onServer(it.thumbUrl), it.width, it.height, it.addedBy) })
+        Visit(
+            v.id,
+            LocalDate.parse(v.visitedOn),
+            v.note,
+            v.addedBy,
+            v.photos.map { Photo(it.id, onServer(it.url), onServer(it.thumbUrl), it.width, it.height, it.addedBy) },
+            v.comments.map { c ->
+                Comment(c.id, c.body, c.by, c.me, c.createdAt?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.EPOCH)
+            },
+        )
     },
     visitNotes = visitNotes.orEmpty().map { VisitNote(LocalDate.parse(it.visitedOn), it.note) },
     comments = comments.orEmpty().map { c ->

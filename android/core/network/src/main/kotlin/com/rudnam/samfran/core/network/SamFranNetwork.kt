@@ -150,6 +150,7 @@ internal interface SamFranApi {
     @Streaming @GET suspend fun photo(@Url url: String): ResponseBody
     @PUT("api/restaurants/{id}/cover") suspend fun setCover(@Path("id") id: Long, @Body body: NetworkCoverInput): NetworkRestaurant
     @POST("api/restaurants/{id}/comments") suspend fun addComment(@Path("id") id: Long, @Body body: NetworkCommentInput): NetworkRestaurant
+    @POST("api/restaurants/{id}/visits/{visit}/comments") suspend fun addVisitComment(@Path("id") id: Long, @Path("visit") visit: Long, @Body body: NetworkCommentInput): NetworkRestaurant
     @DELETE("api/restaurants/{id}/comments/{comment}") suspend fun deleteComment(@Path("id") id: Long, @Path("comment") comment: Long): NetworkRestaurant
     @PUT("api/restaurants/{id}/rating") suspend fun rate(@Path("id") id: Long, @Body body: NetworkStars): NetworkRestaurant
     @POST("api/restaurants/lookup") suspend fun lookup(@Body body: NetworkLookup): NetworkLookupResult
@@ -256,6 +257,7 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     }
     suspend fun rate(id: Long, stars: Int) = call { api.rate(id, NetworkStars(stars)) }
     suspend fun addComment(id: Long, body: String) = call { api.addComment(id, NetworkCommentInput(body)) }
+    suspend fun addVisitComment(id: Long, visit: Long, body: String) = call { api.addVisitComment(id, visit, NetworkCommentInput(body)) }
     suspend fun deleteComment(id: Long, comment: Long) = call { api.deleteComment(id, comment) }
     suspend fun lookup(url: String, position: Boolean, details: Boolean = false, name: String = "") =
         call { api.lookup(NetworkLookup(url, position, details, name)) }

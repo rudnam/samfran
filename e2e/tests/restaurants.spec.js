@@ -673,6 +673,34 @@ test('comments: say what you think on any place; only your own can be deleted', 
   await list.getByRole('button', { name: 'Delete your comment' }).click();
   await page.getByRole('dialog', { name: 'Delete your comment?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No comments yet. How was it?')).toBeVisible();
+
+  // Once visited, each visit can also have its own comments, separate from place comments.
+  await page.getByRole('button', { name: 'Mark as been' }).click();
+  await page.getByLabel('When did you go?').fill('2026-11-14');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const visit = page.getByRole('list', { name: 'Visits' }).getByRole('listitem').first();
+  await visit.getByRole('button', { name: 'Add a comment to Nov 14' }).click();
+  await visit.getByLabel('Comment on Nov 14').fill('Best chashu today');
+  await visit.getByRole('button', { name: 'Post' }).click();
+  const visitComments = visit.getByRole('list', { name: 'Comments on Nov 14' });
+  await expect(visitComments.getByRole('listitem')).toHaveCount(1);
+  await expect(visitComments).toContainText('Best chashu today');
+  await expect(page.getByText('No comments yet. How was it?')).toBeVisible();
+
+  // Still there after a reload.
+  await page.reload();
+  await expect(visit.getByRole('list', { name: 'Comments on Nov 14' }).getByRole('listitem')).toHaveCount(1);
+
+  // Deleting a visit with comments says they go with it; deleting the comment removes it.
+  await visit.getByRole('button', { name: 'Edit the visit on Nov 14' }).click();
+  await visit.getByRole('button', { name: 'Delete this visit' }).click();
+  await expect(page.getByRole('dialog', { name: 'Delete the visit on Nov 14?' })).toContainText('Its comment goes with it.');
+  await page.getByRole('dialog', { name: 'Delete the visit on Nov 14?' }).getByRole('button', { name: 'Cancel' }).click();
+  await visit.getByRole('button', { name: 'Cancel' }).click();
+
+  await visit.getByRole('list', { name: 'Comments on Nov 14' }).getByRole('button', { name: 'Delete your comment' }).click();
+  await page.getByRole('dialog', { name: 'Delete your comment?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(visit.getByRole('list', { name: 'Comments on Nov 14' })).toHaveCount(0);
 });
 
 test('leaving a place form with changes asks first; saving or leaving it untouched doesn’t', async ({ page }) => {

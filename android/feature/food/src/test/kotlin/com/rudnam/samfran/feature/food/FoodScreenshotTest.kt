@@ -65,6 +65,10 @@ class FoodScreenshotTest {
         override fun delete() {}
         override fun setDraft(text: String) {}
         override fun postComment() {}
+        override fun startVisitComment(visit: Long) {}
+        override fun setVisitDraft(text: String) {}
+        override fun cancelVisitComment() {}
+        override fun postVisitComment() {}
         override fun deleteComment(id: Long) {}
     }
     private val form = object : PlaceFormActions {

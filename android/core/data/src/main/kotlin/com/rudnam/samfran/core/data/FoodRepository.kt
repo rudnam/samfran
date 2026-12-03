@@ -80,8 +80,11 @@ interface FoodRepository {
     /** The signed-in person's rating; 0 clears it. */
     suspend fun rate(id: Long, stars: Int): Outcome<Restaurant>
 
-    /** Says something about a place you've been to. */
+    /** Says something about a place (visited or want to go). */
     suspend fun addComment(id: Long, body: String): Outcome<Restaurant>
+
+    /** Says something about a visit. */
+    suspend fun addVisitComment(id: Long, visit: Long, body: String): Outcome<Restaurant>
 
     /** Takes back one of your own comments. */
     suspend fun deleteComment(id: Long, comment: Long): Outcome<Restaurant>
@@ -163,6 +166,8 @@ internal class OfflineFirstFoodRepository @Inject constructor(
     override suspend fun rate(id: Long, stars: Int) = changed { network.rate(id, stars) }
 
     override suspend fun addComment(id: Long, body: String) = changed { network.addComment(id, body.trim()) }
+
+    override suspend fun addVisitComment(id: Long, visit: Long, body: String) = changed { network.addVisitComment(id, visit, body.trim()) }
 
     override suspend fun deleteComment(id: Long, comment: Long) = changed { network.deleteComment(id, comment) }
 

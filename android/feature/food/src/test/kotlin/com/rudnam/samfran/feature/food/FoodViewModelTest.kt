@@ -295,6 +295,32 @@ class FoodViewModelTest {
     }
 
     @Test
+    fun `a visit comment is posted and deleted, and a want-to-go place can also be commented on`() = runTest {
+        val vm = PlaceViewModel(SavedStateHandle(PlaceRoute(12)), food, photos, space, clock, backgroundScope)
+        watch(vm.state)
+        val visitId = vm.state.value.place!!.visits!!.first().id
+        vm.startVisitComment(visitId)
+        assertEquals(visitId, vm.state.value.commentingVisit)
+        vm.setVisitDraft("  Great yakiniku  ")
+        vm.postVisitComment()
+        assertNull(vm.state.value.commentingVisit)
+        assertEquals("", vm.state.value.visitDraft)
+        val visitComments = vm.state.value.place!!.visits!!.first().comments
+        assertEquals(listOf("Great yakiniku"), visitComments.map { it.body })
+        assertTrue(vm.state.value.place!!.comments.isEmpty())
+        vm.deleteComment(visitComments.single().id)
+        assertTrue(vm.state.value.place!!.visits!!.first().comments.isEmpty())
+
+        // Want-to-go place (id 15, no visits) can still be commented on.
+        val wantVm = PlaceViewModel(SavedStateHandle(PlaceRoute(15)), food, photos, space, clock, backgroundScope)
+        watch(wantVm.state)
+        assertNull(wantVm.state.value.beenOn)
+        wantVm.setDraft("Want to try the matcha")
+        wantVm.postComment()
+        assertEquals(listOf("Want to try the matcha"), wantVm.state.value.place!!.comments.map { it.body })
+    }
+
+    @Test
     fun `deleting a place closes its page`() = runTest {
         val vm = PlaceViewModel(SavedStateHandle(PlaceRoute(15)), food, photos, space, clock, backgroundScope)
         watch(vm.state)

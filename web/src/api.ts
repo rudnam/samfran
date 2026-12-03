@@ -54,6 +54,8 @@ export interface Visit {
   added_by: string;
   /** Oldest first; missing from servers before photos. */
   photos?: Photo[];
+  /** Oldest first; missing when there are none. */
+  comments?: Comment[];
 }
 
 /** A photo from a visit: url is the original, exactly as it was taken; thumb_url a small copy. */
@@ -363,6 +365,7 @@ export const api = {
   /** 0 clears the rating. */
   rate: (id: number, stars: number) => request<Restaurant>('PUT', `/api/restaurants/${id}/rating`, { stars }),
   addComment: (id: number, body: string) => request<Restaurant>('POST', `/api/restaurants/${id}/comments`, { body }),
+  addVisitComment: (id: number, visit: number, body: string) => request<Restaurant>('POST', `/api/restaurants/${id}/visits/${visit}/comments`, { body }),
   deleteComment: (id: number, comment: number) => request<Restaurant>('DELETE', `/api/restaurants/${id}/comments/${comment}`),
 };
 

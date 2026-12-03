@@ -154,6 +154,9 @@
     <plurals name="delete_visit_photos">
         <item quantity="other">写真%d枚も一緒に削除されます。</item>
     </plurals>
+    <plurals name="delete_visit_comments">
+        <item quantity="other">コメント%d件も一緒に削除されます。</item>
+    </plurals>
     <string name="delete_visit_last">%sは行きたいリストに戻ります。</string>
     <string name="cant_undo">元に戻せません。</string>
     <string name="photos_from">%sの写真</string>

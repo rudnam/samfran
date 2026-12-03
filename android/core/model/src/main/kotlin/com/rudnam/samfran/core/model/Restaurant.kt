@@ -18,6 +18,8 @@ data class Visit(
     val addedBy: String,
     /** Oldest first. */
     val photos: List<Photo> = emptyList(),
+    /** Oldest first. */
+    val comments: List<Comment> = emptyList(),
 )
 
 /**
