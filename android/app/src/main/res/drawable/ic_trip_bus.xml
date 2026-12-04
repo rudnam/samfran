@@ -4,7 +4,8 @@
   screen draws it (RouteLine in feature/bus's BusScreen.kt): the app's own bus
   (SamFranIcons.bus) on a disc in the notification's background colour, so the
   bar stops at the bus instead of showing through it. The system doesn't tint
-  it, so the colours have a values-night pair.
+  it: from Android 14 its colours are the wallpaper's (values-v34), each with a
+  values-night pair.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="28dp" android:height="28dp" android:viewportWidth="28" android:viewportHeight="28">
