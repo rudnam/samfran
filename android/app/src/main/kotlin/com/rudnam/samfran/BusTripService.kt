@@ -204,7 +204,7 @@ class BusTripService : Service(), LocationListener {
             if (left != null) b.setShortCriticalText(left)
             val style = Notification.ProgressStyle()
                 .setStyledByProgress(false)
-                .setProgressTrackerIcon(Icon.createWithResource(this, R.drawable.ic_stat_bus))
+                .setProgressTrackerIcon(Icon.createWithResource(this, R.drawable.ic_trip_bus))
                 .setProgressSegments(listOf(Notification.ProgressStyle.Segment(PROGRESS_MAX)))
             if (left == null) {
                 style.setProgressIndeterminate(true)
