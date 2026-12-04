@@ -10,5 +10,5 @@
     <color name="widget_on_accent">#1C1714</color>
     <color name="widget_accent_ink">#FFB27A</color>
     <color name="trip_line">#FFFFFF</color>
-    <color name="trip_glass">#2A2220</color>
+    <color name="trip_disc">#231918</color>
 </resources>
