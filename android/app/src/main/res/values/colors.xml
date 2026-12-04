@@ -10,7 +10,7 @@
     <color name="widget_accent">#B9520C</color>
     <color name="widget_on_accent">#FFFFFF</color>
     <color name="widget_accent_ink">#A3480B</color>
-    <!-- The bus on the trip notification's progress bar (ic_trip_bus): its line, and the disc behind it, in the notification's background colour (values-v34 takes them from the wallpaper). -->
+    <!-- The bus on the trip notification's progress bar (ic_trip_bus): its line, and what's behind it, the notification's background colour (values-v34 takes them from the wallpaper). -->
     <color name="trip_line">#241F1C</color>
-    <color name="trip_disc">#FFF8F6</color>
+    <color name="trip_back">#FFF8F6</color>
 </resources>
