@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The bus that rides the bus trip notification's progress bar: the app's own bus
+  (SamFranIcons.bus) in trip_line, its body and a thick outline under it in
+  trip_back, the notification's background, so the bar stops just short of the
+  bus instead of showing through its windscreen. The system doesn't tint it: from
+  Android 14 its colours are the wallpaper's (values-v34), each with a
+  values-night pair.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="@color/trip_back" android:strokeWidth="5"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M7,3h10a2,2 0,0 1,2 2v13H5V5a2,2 0,0 1,2 -2zM5,7h14M5,13h14M3,8v3M21,8v3M7,18v3M17,18v3" />
+    <path android:fillColor="@color/trip_back"
+        android:pathData="M7,3h10a2,2 0,0 1,2 2v13H5V5a2,2 0,0 1,2 -2z" />
+    <path android:strokeColor="@color/trip_line" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M7,3h10a2,2 0,0 1,2 2v13H5V5a2,2 0,0 1,2 -2zM5,7h14M5,13h14M3,8v3M21,8v3M8,16h0.01M16,16h0.01M7,18v3M17,18v3" />
+</vector>

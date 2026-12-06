@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The trip notification's bus (ic_trip_bus) in the wallpaper's colours, as the notification itself is: what's behind it in the notification's background. -->
+    <color name="trip_line">@android:color/system_on_surface_light</color>
+    <color name="trip_back">@android:color/system_surface_container_low_light</color>
+</resources>
