@@ -359,7 +359,7 @@ function VisitItem({
           className="link quiet small start"
           disabled={busy}
           onClick={() => setCommenting(true)}
-          aria-label={t('Add a comment to {date}', { date: shortDate(visit.visited_on) })}
+          aria-label={t('Comment on {date}', { date: shortDate(visit.visited_on) })}
         >
           {t('Add a comment')}
         </button>
