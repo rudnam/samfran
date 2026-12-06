@@ -679,7 +679,7 @@ test('comments: say what you think on any place; only your own can be deleted', 
   await page.getByLabel('When did you go?').fill('2026-11-14');
   await page.getByRole('button', { name: 'Save' }).click();
   const visit = page.getByRole('list', { name: 'Visits' }).getByRole('listitem').first();
-  await visit.getByRole('button', { name: 'Add a comment to Nov 14' }).click();
+  await visit.getByRole('button', { name: 'Comment on Nov 14' }).click();
   await visit.getByLabel('Comment on Nov 14').fill('Best chashu today');
   await visit.getByRole('button', { name: 'Post' }).click();
   const visitComments = visit.getByRole('list', { name: 'Comments on Nov 14' });

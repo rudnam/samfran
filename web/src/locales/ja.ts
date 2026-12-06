@@ -542,7 +542,6 @@ export const ja = {
   // Visit comments
   'Comments on {date}': '{date}のコメント',
   'Comment on {date}': '{date}にコメント',
-  'Add a comment to {date}': '{date}にコメントを書く',
   'Its comment goes with it.': 'コメントも一緒に削除されます。',
   'Its {n} comments go with it.': 'コメント{n}件も一緒に削除されます。',
 } as const;
