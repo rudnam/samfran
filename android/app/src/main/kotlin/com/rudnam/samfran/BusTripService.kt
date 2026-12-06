@@ -203,7 +203,8 @@ class BusTripService : Service(), LocationListener {
             b.addExtras(Bundle().apply { putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true) })
             if (left != null) b.setShortCriticalText(left)
             val style = Notification.ProgressStyle()
-                .setStyledByProgress(false)
+                // The stretch already ridden in full colour, the rest faded.
+                .setStyledByProgress(true)
                 .setProgressTrackerIcon(Icon.createWithResource(this, R.drawable.ic_trip_bus))
                 .setProgressSegments(listOf(Notification.ProgressStyle.Segment(PROGRESS_MAX)))
             if (left == null) {
