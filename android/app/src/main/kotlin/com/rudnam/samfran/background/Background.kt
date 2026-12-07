@@ -2,18 +2,22 @@ package com.rudnam.samfran.background
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
+import android.net.Uri
 import android.os.CancellationSignal
+import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.rudnam.samfran.ActivityJob
 import com.rudnam.samfran.BusTripService
 import com.rudnam.samfran.MealPrompt
+import com.rudnam.samfran.RideDevices
 import com.rudnam.samfran.ShiftPrompt
 import com.rudnam.samfran.core.data.ActivityRepository
 import com.rudnam.samfran.core.data.BusAlarm
@@ -22,7 +26,9 @@ import com.rudnam.samfran.core.data.Outcome
 import com.rudnam.samfran.core.data.Reminders
 import com.rudnam.samfran.core.data.ShiftsRepository
 import com.rudnam.samfran.core.data.StopInput
+import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.BusStop
+import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.Buzz
 import com.rudnam.samfran.core.model.Sound
 import com.rudnam.samfran.core.model.SoundAfter
@@ -79,6 +85,34 @@ class AndroidBusAlarm @Inject constructor(@ApplicationContext private val contex
 
     /** Six seconds of the alarm sound, rising faster than on a ride so it's heard at full volume; in earphones if they're in, else out loud (it's only a test). */
     override fun hearSound() = BusTripService.sound(context, riseMs = 4_000, forMs = 6_000)
+
+    override fun issues(): List<RideIssue> = buildList {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val lm = context.getSystemService(LocationManager::class.java)
+        val locationOn = if (Build.VERSION.SDK_INT >= 28) lm.isLocationEnabled else lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        if (!locationOn) add(RideIssue.LocationOff)
+        // No location permission at all is asked for when a ride starts; only approximate is a problem now.
+        if (coarse && !fine) add(RideIssue.Approximate)
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) add(RideIssue.NoNotifications)
+        if (Build.VERSION.SDK_INT >= 28 && context.getSystemService(ActivityManager::class.java).isBackgroundRestricted) add(RideIssue.Restricted)
+    }
+
+    override fun openSettings(issue: RideIssue) {
+        val i = when (issue) {
+            RideIssue.LocationOff -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            RideIssue.NoNotifications -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            RideIssue.Approximate, RideIssue.Restricted ->
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        }
+        context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    override val devices: StateFlow<List<AudioDevice>?> = RideDevices.devices
+
+    override fun refreshDevices() = RideDevices.refresh(context)
+
+    override fun setEarphones(address: String, earphones: Boolean) = RideDevices.setEarphones(context, address, earphones)
 
     @SuppressLint("MissingPermission") // checked first
     override suspend fun here(): Pair<Double, Double>? {

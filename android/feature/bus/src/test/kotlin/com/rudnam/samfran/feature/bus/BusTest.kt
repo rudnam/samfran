@@ -7,7 +7,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.testing.invoke
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
+import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.BusStop
+import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.Buzz
 import com.rudnam.samfran.core.model.Sound
@@ -210,6 +212,21 @@ class BusScreenshotTest {
 
     @Test
     fun soundSheet() = shot("sheet-sound", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Sound)))
+
+    private val devices = listOf(
+        AudioDevice("AA", "Pixel Buds Pro 2", announced = true),
+        AudioDevice("BB", "TOYOTA Audio", announced = false),
+        AudioDevice("CC", "QCY T13", announced = null),
+    )
+
+    @Test
+    fun soundSheetDevices() = shot("sheet-sound-devices", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Sound, devices = devices)))
+
+    @Test
+    fun soundSheetAllowBluetooth() = shot("sheet-sound-allow", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Sound, devices = null)))
+
+    @Test
+    fun readyIssue() = shot("ready-issue", content = screen(ready.copy(issues = listOf(RideIssue.NoNotifications, RideIssue.Restricted))))
 
     @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")

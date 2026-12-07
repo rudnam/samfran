@@ -27,6 +27,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
@@ -37,6 +38,7 @@ import com.rudnam.samfran.core.common.ApplicationScope
 import com.rudnam.samfran.core.data.BusRepository
 import com.rudnam.samfran.core.model.Buzz
 import com.rudnam.samfran.core.model.Distances
+import com.rudnam.samfran.core.model.Pace
 import com.rudnam.samfran.core.model.TripStatus
 import com.rudnam.samfran.widget.Widgets
 import dagger.hilt.android.AndroidEntryPoint
@@ -55,7 +57,7 @@ import javax.inject.Inject
  * until "Stop" is tapped, the notification is swiped away or SamFran is
  * opened (or for ten minutes at most). If it isn't stopped within their
  * sound_after, the phone's alarm sound joins in, rising from quiet: only in
- * earphones or headphones, unless the stop's sound_aloud says out loud too
+ * earphones or headphones (not a car stereo or speaker: [RideDevices]), unless the stop's sound_aloud says out loud too
  * (as an alarm, so even on silent). The service stays until then, so the buzzing isn't cut short.
  * It's a foreground service, so it shows a notification for as long as it
  * runs, and Android doesn't stop it while the screen is off. It stops itself
@@ -85,6 +87,8 @@ class BusTripService : Service(), LocationListener {
     /** The first distance the phone knew this ride, where the progress line starts (-1: none yet). */
     private var from = -1f
     private var locations: LocationManager? = null
+    /** How often GPS is asked now: slower far from the stop, to spare the battery on long rides. */
+    private var pace: Pace? = null
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable { stopSelf() }
 
@@ -114,16 +118,9 @@ class BusTripService : Service(), LocationListener {
         }
         state.value = TripStatus(running = true, distance = -1f, buzzing = state.value.buzzing)
         Widgets.updateBus(this)
-        val lm = getSystemService(LocationManager::class.java).also { locations = it }
-        try {
-            lm.removeUpdates(this)
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000, 0f, this, Looper.getMainLooper())
-            }
-            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10000, 0f, this, Looper.getMainLooper())
-            }
-        } catch (e: SecurityException) {
+        locations = getSystemService(LocationManager::class.java)
+        pace = null
+        if (!listen(Pace.Close)) {
             stopSelf() // no location permission: the Bus tab asks before starting
             return START_NOT_STICKY
         }
@@ -132,7 +129,28 @@ class BusTripService : Service(), LocationListener {
         return START_NOT_STICKY
     }
 
+    /** Asks for positions at [p]'s pace (GPS, and the network as a fallback); false without permission. */
+    private fun listen(p: Pace): Boolean {
+        if (p == pace) return true
+        val lm = locations ?: return false
+        pace = p
+        return try {
+            lm.removeUpdates(this)
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, p.gpsMs, 0f, this, Looper.getMainLooper())
+            }
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, maxOf(p.gpsMs, 10_000), 0f, this, Looper.getMainLooper())
+            }
+            true
+        } catch (e: SecurityException) {
+            false
+        }
+    }
+
     override fun onLocationChanged(here: Location) {
+        // A cell-tower guess can be kilometres out: too rough to say she's there.
+        if (!Pace.usable(if (here.hasAccuracy()) here.accuracy else null, radius)) return
         val d = FloatArray(1)
         Location.distanceBetween(here.latitude, here.longitude, lat, lng, d)
         state.update { it.copy(distance = d[0]) }
@@ -147,6 +165,7 @@ class BusTripService : Service(), LocationListener {
         }
         getSystemService(NotificationManager::class.java)
             .notify(TRIP_NOTIFICATION, tripNotification(d[0]))
+        listen(Pace.of(d[0], radius))
     }
 
     @Deprecated("Deprecated in Java")
@@ -254,23 +273,26 @@ class BusTripService : Service(), LocationListener {
         private var focus: Pair<AudioManager, AudioFocusRequest>? = null
         private var devices: AudioDeviceCallback? = null
         private var noisy: BroadcastReceiver? = null
+        /** Keeps the CPU awake while buzzing, so the sound's delay and the ten-minute cap stay on time with the screen off. */
+        private var wake: PowerManager.WakeLock? = null
 
-        /** What counts as earphones or headphones: wired, USB, hearing aids and Bluetooth ones. */
-        private val earphoneTypes = buildSet {
-            add(AudioDeviceInfo.TYPE_WIRED_HEADSET)
-            add(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
-            add(AudioDeviceInfo.TYPE_USB_HEADSET)
-            add(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
-            add(AudioDeviceInfo.TYPE_BLUETOOTH_SCO)
-            if (Build.VERSION.SDK_INT >= 28) add(AudioDeviceInfo.TYPE_HEARING_AID)
-            if (Build.VERSION.SDK_INT >= 31) add(AudioDeviceInfo.TYPE_BLE_HEADSET)
+        private val media: AudioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+        /**
+         * Whether media would play in earphones, and only there, right now
+         * ([RideDevices] decides what counts: not a car stereo or speaker,
+         * not the phone-call route).
+         */
+        private fun mediaGoesToEarphones(c: Context): Boolean {
+            if (Build.VERSION.SDK_INT >= 33) {
+                val route = c.getSystemService(AudioManager::class.java).getAudioDevicesForAttributes(media)
+                return route.isNotEmpty() && route.all { RideDevices.ok(c, it) }
+            }
+            return RideDevices.connected(c)
         }
-
-        /** Whether earphones or headphones are connected now. */
-        fun earphonesIn(c: Context): Boolean =
-            c.getSystemService(AudioManager::class.java)
-                .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                .any { it.type in earphoneTypes }
 
         @Volatile private var stopName = ""
 
@@ -311,6 +333,10 @@ class BusTripService : Service(), LocationListener {
         fun ring(c: Context, name: String, buzz: Buzz, soundAfter: Int = 0, soundAloud: Boolean = false) {
             val app = c.applicationContext
             channels(app)
+            wake?.takeIf { it.isHeld }?.release()
+            wake = app.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "samfran:arrival")
+                .apply { acquire(MAX_BUZZ_MS + 5_000) }
             val v = vibrator(app)
             val timings = longArrayOf(0, buzz.onMs, buzz.offMs)
             // Without a strength, Android uses the phone's usual one, which on many is well below its most.
@@ -361,11 +387,12 @@ class BusTripService : Service(), LocationListener {
             if (devices == null) {
                 devices = object : AudioDeviceCallback() {
                     override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
-                        if (soundDue && player == null && earphonesIn(app)) sound(app)
+                        // Bluetooth takes a moment to become the media route after connecting.
+                        main.postDelayed({ if (soundDue && player == null) sound(app, earphonesOnly = true) }, 1_000)
                     }
 
                     override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
-                        if (!earphonesIn(app)) stopSound()
+                        if (!mediaGoesToEarphones(app)) stopSound()
                     }
                 }.also { am.registerAudioDeviceCallback(it, main) }
             }
@@ -374,7 +401,7 @@ class BusTripService : Service(), LocationListener {
                     override fun onReceive(context: Context, intent: Intent) = stopSound()
                 }.also { ContextCompat.registerReceiver(app, it, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED) }
             }
-            if (earphonesIn(app)) sound(app)
+            sound(app, earphonesOnly = true)
         }
 
         /** The phone's alarm sound; its ringtone or notification sound when it has none set. */
@@ -388,14 +415,17 @@ class BusTripService : Service(), LocationListener {
          * for [forMs], or until [stopSound] when that's 0. It pauses music
          * while it plays. As media (so in earphones when they're in, at the
          * media volume); or, when [aloud], as an alarm (so through the speaker
-         * too, even on silent, at the alarm volume).
+         * too, even on silent, at the alarm volume). When [earphonesOnly],
+         * it only starts if media goes to earphones now, and stops if its
+         * route moves off them.
          */
-        fun sound(c: Context, riseMs: Long = RISE_MS, forMs: Long = 0, aloud: Boolean = false) {
+        fun sound(c: Context, riseMs: Long = RISE_MS, forMs: Long = 0, aloud: Boolean = false, earphonesOnly: Boolean = false) {
             val app = c.applicationContext
             stopSound()
+            if (earphonesOnly && !mediaGoesToEarphones(app)) return
             val uri = alarmSound(app) ?: return
             val usage = if (aloud) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA
-            val attributes = AudioAttributes.Builder().setUsage(usage).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            val attributes = if (aloud) AudioAttributes.Builder().setUsage(usage).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build() else media
             val am = app.getSystemService(AudioManager::class.java)
             val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).build()
             am.requestAudioFocus(request)
@@ -406,6 +436,14 @@ class BusTripService : Service(), LocationListener {
                     setDataSource(app, uri)
                     isLooping = true
                     setVolume(QUIET, QUIET)
+                    // If the route ever moves off earphones while playing, stop (Android 9+;
+                    // below, "becoming noisy" and the device callback cover it).
+                    if (earphonesOnly && Build.VERSION.SDK_INT >= 28) {
+                        addOnRoutingChangedListener({ p ->
+                            val to = p.routedDevice
+                            if (to != null && !RideDevices.ok(app, to)) stopSound()
+                        }, main)
+                    }
                     prepare()
                     start()
                 }
@@ -448,6 +486,8 @@ class BusTripService : Service(), LocationListener {
             devices = null
             noisy?.let { app.unregisterReceiver(it) }
             noisy = null
+            wake?.takeIf { it.isHeld }?.release()
+            wake = null
             if (!state.value.buzzing) return
             state.update { it.copy(buzzing = false) }
             vibrator(app).cancel()

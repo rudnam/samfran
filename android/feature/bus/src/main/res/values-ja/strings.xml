@@ -104,4 +104,19 @@
     <string name="buzz_before_title">%1$sのどれくらい手前で振動するか</string>
     <string name="buzz_how_title">%1$sでの振動の強さ</string>
     <string name="use_after_title">%1$sを使うシフト</string>
+    <string name="issue_location_off">位置情報がオフです</string>
+    <string name="issue_location_off_body">現在地が分からないため、アラームが鳴りません。スマホの位置情報をオンにしてください。</string>
+    <string name="issue_approximate">おおよその位置情報しか使えません</string>
+    <string name="issue_approximate_body">1km以上ずれることがあり、降りる前に知らせられません。正確な位置情報を許可してください。</string>
+    <string name="issue_notifications">SamFranの通知がオフです</string>
+    <string name="issue_notifications_body">アラームが表示されず、ロック画面から止められません。</string>
+    <string name="issue_restricted">SamFranのバッテリー使用が「制限」です</string>
+    <string name="issue_restricted_body">画面が消えている間にAndroidがアラームを止めることがあります。「最適化」か「制限なし」にしてください。</string>
+    <string name="issue_open_settings">設定を開く</string>
+    <string name="bt_allow_title">Bluetoothイヤホンを使う</string>
+    <string name="bt_allow_body">Bluetoothイヤホンでは鳴らし、カーオーディオやスピーカーでは鳴らさないために使います。有線イヤホンはこの許可なしで使えます。</string>
+    <string name="device_earphones">イヤホン</string>
+    <string name="device_speaker">スピーカー</string>
+    <string name="device_unsure">未設定</string>
+    <string name="devices_hint">音は「イヤホン」の機器でだけ鳴ります。タップで切り替えられます。</string>
 </resources>
