@@ -71,6 +71,10 @@
     <string name="notify_quoted">“%s”</string>
     <string name="lock_allow">Allow</string>
     <string name="lock_deny">Deny</string>
+    <string name="lock_reply">Reply</string>
+    <string name="lock_reply_change">Change reply</string>
+    <string name="lock_reply_hint">Reply, then Allow or Deny</string>
+    <string name="lock_your_reply">Your reply: “%s”</string>
     <string name="lock_answered_allow">You allowed it</string>
     <string name="lock_answered_deny">You said no</string>
     <string name="lock_answer_failed">Couldn’t answer. Open SamFran to try again.</string>
