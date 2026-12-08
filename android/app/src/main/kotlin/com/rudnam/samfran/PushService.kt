@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -28,7 +27,8 @@ import javax.inject.Inject
  * data only, and this shows them. Each brings the phone's copy of the locks
  * up to date first, so the watcher and the cover see an answer at once.
  * - lock_request: the other person asks to open (or unlock) one of their
- *   apps, with Allow, Deny and Reply on the notification ([LockAnswerReceiver]).
+ *   apps, with Allow and Deny on the notification ([LockAnswerReceiver]), and
+ *   Reply, which opens [LockReplyActivity] to answer with a few words.
  * - lock_answer: the answer to this person's asking.
  * - lock_override: the other person opened an app without asking.
  * - lock_cancelled: a request was taken back; its notification goes.
@@ -88,11 +88,6 @@ object LockNotifications {
     /** The other phone's check-ins share one notification (request ids are never this). */
     private const val CHECK_NOTIFICATION = -1
 
-    /** In a request's data, only on this phone: the reply typed on its notification. */
-    const val MY_REPLY = "my_reply"
-
-    /** In a request's data, only on this phone: when its notification goes (epoch millis). */
-    private const val UNTIL = "notification_until"
 
     fun show(c: Context, data: Map<String, String>) {
         val nm = c.getSystemService(NotificationManager::class.java)
@@ -109,25 +104,20 @@ object LockNotifications {
         when (data["type"]) {
             "lock_request" -> {
                 val remove = data["kind"] == "remove"
-                // A reply typed on this notification ([LockAnswerReceiver.reply]) goes with Allow or Deny.
-                val reply = data[MY_REPLY].orEmpty()
-                // When the request expires on the server (PendingFor), kept the same when the notification is shown again.
-                val until = data[UNTIL]?.toLongOrNull() ?: (System.currentTimeMillis() + 15 * 60 * 1000L)
-                val shown = data + (UNTIL to until.toString())
-                val text = listOfNotNull(quoted(data["message"]), reply.takeIf { it.isNotBlank() }?.let { c.getString(R.string.lock_your_reply, it) }).joinToString("\n")
+                val title = if (remove) c.getString(R.string.notify_lock_remove, who, label) else c.getString(R.string.notify_lock_request, who, label, minutes)
+                val message = data["message"].orEmpty()
                 builder
-                    .setContentTitle(if (remove) c.getString(R.string.notify_lock_remove, who, label) else c.getString(R.string.notify_lock_request, who, label, minutes))
+                    .setContentTitle(title)
                     .setCategory(Notification.CATEGORY_MESSAGE)
-                    .setTimeoutAfter((until - System.currentTimeMillis()).coerceAtLeast(1_000L))
+                    // Until the request expires on the server (PendingFor).
+                    .setTimeoutAfter(15 * 60 * 1000L)
                     .setOnlyAlertOnce(true)
-                    .addAction(Notification.Action.Builder(null, c.getString(R.string.lock_allow), LockAnswerReceiver.intent(c, id, true, reply)).build())
-                    .addAction(Notification.Action.Builder(null, c.getString(R.string.lock_deny), LockAnswerReceiver.intent(c, id, false, reply)).build())
-                    .addAction(
-                        Notification.Action.Builder(null, c.getString(if (reply.isBlank()) R.string.lock_reply else R.string.lock_reply_change), LockAnswerReceiver.replyIntent(c, id, shown))
-                            .addRemoteInput(RemoteInput.Builder(LockAnswerReceiver.KEY_REPLY).setLabel(c.getString(R.string.lock_reply_hint)).build())
-                            .build(),
-                    )
-                if (text.isNotEmpty()) builder.setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+                    // A tap, like Reply, opens the popup: Allow or Deny with an optional reply.
+                    .setContentIntent(LockReplyActivity.intent(c, id, title, message, typing = false))
+                    .addAction(Notification.Action.Builder(null, c.getString(R.string.lock_allow), LockAnswerReceiver.intent(c, id, true)).build())
+                    .addAction(Notification.Action.Builder(null, c.getString(R.string.lock_deny), LockAnswerReceiver.intent(c, id, false)).build())
+                    .addAction(Notification.Action.Builder(null, c.getString(R.string.lock_reply), LockReplyActivity.intent(c, id, title, message, typing = true)).build())
+                quoted(message)?.let { builder.setContentText(it).setStyle(Notification.BigTextStyle().bigText(it)) }
                 nm.notify(TAG, id.toInt(), builder.build())
             }
             "lock_answer" -> {
@@ -198,11 +188,7 @@ object LockNotifications {
     }
 }
 
-/**
- * Allow, Deny or Reply, tapped on the notification of the other person's
- * asking. Reply only keeps the typed text on the notification: the server
- * takes a reply with an answer, so it's sent with Allow or Deny.
- */
+/** Allow or Deny, tapped on the notification of the other person's asking (a reply goes through [LockReplyActivity]). */
 @AndroidEntryPoint
 class LockAnswerReceiver : BroadcastReceiver() {
     @Inject lateinit var locks: LocksRepository
@@ -210,16 +196,11 @@ class LockAnswerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(EXTRA_ID, 0)
         if (id == 0L) return
-        if (intent.action == ACTION_REPLY) {
-            reply(context, intent)
-            return
-        }
         val allow = intent.getBooleanExtra(EXTRA_ALLOW, false)
-        val reply = intent.getStringExtra(EXTRA_REPLY).orEmpty()
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val r = locks.answer(id, allow, reply = reply)
+                val r = locks.answer(id, allow)
                 val text = when {
                     r !is Outcome.Done -> context.getString(R.string.lock_answer_failed)
                     allow -> context.getString(R.string.lock_answered_allow)
@@ -233,34 +214,14 @@ class LockAnswerReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        /** The [RemoteInput] key of the Reply action's text. */
-        const val KEY_REPLY = "reply"
-        private const val ACTION_REPLY = "com.rudnam.samfran.LOCK_REPLY"
         private const val EXTRA_ID = "id"
         private const val EXTRA_ALLOW = "allow"
-        private const val EXTRA_REPLY = "reply_text"
-        private const val EXTRA_DATA = "data"
 
-        /** Shows the request's notification again, with the typed reply on it and in its Allow and Deny. */
-        fun reply(c: Context, intent: Intent) {
-            val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString()?.trim().orEmpty()
-            val extras = intent.getBundleExtra(EXTRA_DATA) ?: return
-            val data = extras.keySet().associateWith { extras.getString(it).orEmpty() }
-            LockNotifications.show(c, data + (LockNotifications.MY_REPLY to text))
-        }
-
-        fun intent(c: Context, id: Long, allow: Boolean, reply: String = ""): PendingIntent {
-            val i = Intent(c, LockAnswerReceiver::class.java).putExtra(EXTRA_ID, id).putExtra(EXTRA_ALLOW, allow).putExtra(EXTRA_REPLY, reply)
+        fun intent(c: Context, id: Long, allow: Boolean): PendingIntent {
+            val i = Intent(c, LockAnswerReceiver::class.java).putExtra(EXTRA_ID, id).putExtra(EXTRA_ALLOW, allow)
             // One for each request and answer.
             val code = ((id % 100_000).toInt() * 2) + if (allow) 1 else 0
             return PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        }
-
-        /** Reply: mutable, as the typed text is added to it. Its own action keeps it apart from Allow and Deny. */
-        fun replyIntent(c: Context, id: Long, data: Map<String, String>): PendingIntent {
-            val bundle = android.os.Bundle().apply { data.forEach { (k, v) -> putString(k, v) } }
-            val i = Intent(c, LockAnswerReceiver::class.java).setAction(ACTION_REPLY).putExtra(EXTRA_ID, id).putExtra(EXTRA_DATA, bundle)
-            return PendingIntent.getBroadcast(c, (id % 100_000).toInt(), i, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
     }
 }

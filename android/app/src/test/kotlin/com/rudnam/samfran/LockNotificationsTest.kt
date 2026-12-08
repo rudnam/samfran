@@ -1,14 +1,10 @@
 package com.rudnam.samfran
 
 import android.app.NotificationManager
-import android.app.RemoteInput
 import android.content.Context
-import android.content.Intent
-import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -32,27 +28,29 @@ class LockNotificationsTest {
     private fun shown() = shadowOf(nm).allNotifications.single()
 
     @Test
-    fun `a request can be answered with a reply typed on its notification`() {
+    fun `Allow and Deny answer at once, and Reply opens the popup to answer with a reply`() {
         LockNotifications.show(context, request)
-        val first = shown()
-        assertEquals(3, first.actions.size)
-        val replyAction = first.actions[2]
-        assertNotNull(replyAction.remoteInputs?.single())
+        val n = shown()
+        assertEquals(listOf("Allow", "Deny", "Reply"), n.actions.map { it.title.toString() })
+        // No box on the notification itself: the reply is typed in the popup.
+        n.actions.forEach { assertNull(it.remoteInputs) }
 
-        // Typing a reply: the system fills in the Reply action's intent.
-        val typed = Intent(shadowOf(replyAction.actionIntent).savedIntent)
-        RemoteInput.addResultsToIntent(replyAction.remoteInputs, typed, Bundle().apply { putCharSequence(LockAnswerReceiver.KEY_REPLY, " Only 10 min ") })
-        LockAnswerReceiver.reply(context, typed)
-
-        val again = shown()
-        val text = again.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
-        assertTrue(text, text.contains("one video") && text.contains("Only 10 min"))
-        // Allow and Deny now send the reply with the answer.
-        val allow = shadowOf(again.actions[0].actionIntent).savedIntent
-        val deny = shadowOf(again.actions[1].actionIntent).savedIntent
-        assertEquals("Only 10 min", allow.getStringExtra("reply_text"))
+        val allow = shadowOf(n.actions[0].actionIntent).savedIntent
+        val deny = shadowOf(n.actions[1].actionIntent).savedIntent
+        assertEquals(7L, allow.getLongExtra("id", 0))
         assertEquals(true, allow.getBooleanExtra("allow", false))
-        assertEquals("Only 10 min", deny.getStringExtra("reply_text"))
         assertEquals(false, deny.getBooleanExtra("allow", true))
+
+        val reply = shadowOf(n.actions[2].actionIntent)
+        assertEquals(true, reply.isActivityIntent)
+        assertEquals(LockReplyActivity::class.java.name, reply.savedIntent.component?.className)
+        assertEquals("Sam asks to open YouTube for 15 min", reply.savedIntent.getStringExtra("title"))
+        assertEquals("one video", reply.savedIntent.getStringExtra("message"))
+        assertEquals(true, reply.savedIntent.getBooleanExtra("typing", false))
+
+        // A tap on the notification opens the same popup, without the keyboard.
+        val tap = shadowOf(n.contentIntent).savedIntent
+        assertEquals(LockReplyActivity::class.java.name, tap.component?.className)
+        assertEquals(false, tap.getBooleanExtra("typing", true))
     }
 }

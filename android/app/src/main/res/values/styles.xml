@@ -15,6 +15,13 @@
         <item name="android:background">@null</item>
     </style>
 
+    <!-- The popup over another app (LockReplyActivity): only its dialog shows. -->
+    <style name="AppTheme.Popup" parent="AppTheme.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item>
+    </style>
+
     <!-- While the app starts: the launcher icon on the paper colour (Android 12's splash screen, back-ported). -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/paper</item>
