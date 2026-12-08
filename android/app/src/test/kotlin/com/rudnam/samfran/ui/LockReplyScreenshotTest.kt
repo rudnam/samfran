@@ -5,9 +5,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.captureScreenRoboImage
-import com.rudnam.samfran.LockReplyPopup
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.rudnam.samfran.LockReplyCard
 import com.rudnam.samfran.LockReplyRequest
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import org.junit.Assert.assertEquals
@@ -18,8 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The popup from a lock request's Reply, into build/outputs/roborazzi (CI's native-screenshots). */
-@OptIn(ExperimentalRoborazziApi::class)
+/** The popup (its card, on the dimmed screen behind it) from a lock request's Reply, into build/outputs/roborazzi (CI's native-screenshots). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -27,27 +34,31 @@ class LockReplyScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
+    @androidx.compose.runtime.Composable
+    private fun Dimmed(content: @androidx.compose.runtime.Composable () -> Unit) =
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).padding(24.dp), contentAlignment = Alignment.Center) { content() }
+
     private val request = LockReplyRequest(7, "Sam asks to open YouTube for 15 min", "one video", typing = false)
 
     @Test
     fun `the reply typed in the popup goes with Allow or Deny`() {
         val answers = mutableListOf<Pair<Boolean, String>>()
         compose.setContent {
-            SamFranTheme { LockReplyPopup(request, busy = false, failed = false, onAnswer = { a, r -> answers += a to r }, onClose = {}) }
+            SamFranTheme { Dimmed { LockReplyCard(request, busy = false, failed = false, onAnswer = { a, r -> answers += a to r }) } }
         }
         compose.onNodeWithText("Allow").performClick()
         compose.onNodeWithTag("lock-reply").performTextInput("Only 10 min")
         compose.onNodeWithText("Deny").performClick()
         assertEquals(listOf(true to "", false to "Only 10 min"), answers)
-        captureScreenRoboImage("build/outputs/roborazzi/lock-reply-typed.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/lock-reply-typed.png")
     }
 
     private fun shot(name: String, dark: Boolean = false, failed: Boolean = false, r: LockReplyRequest = request) {
         compose.setContent {
-            SamFranTheme(darkTheme = dark) { LockReplyPopup(r, busy = false, failed = failed, onAnswer = { _, _ -> }, onClose = {}) }
+            SamFranTheme(darkTheme = dark) { Dimmed { LockReplyCard(r, busy = false, failed = failed, onAnswer = { _, _ -> }) } }
         }
         compose.waitForIdle()
-        captureScreenRoboImage("build/outputs/roborazzi/lock-reply-$name.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/lock-reply-$name.png")
     }
 
     @Test

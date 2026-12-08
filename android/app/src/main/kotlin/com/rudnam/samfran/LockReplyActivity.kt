@@ -137,29 +137,35 @@ data class LockReplyRequest(val id: Long, val title: String, val message: String
 
 @Composable
 fun LockReplyPopup(r: LockReplyRequest, busy: Boolean, failed: Boolean, onAnswer: (allow: Boolean, reply: String) -> Unit, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(dismissOnClickOutside = !busy, dismissOnBackPress = !busy)) {
+        LockReplyCard(r, busy, failed, onAnswer)
+    }
+}
+
+/** The popup's card: the request, an optional reply, and Allow or Deny. */
+@Composable
+fun LockReplyCard(r: LockReplyRequest, busy: Boolean, failed: Boolean, onAnswer: (allow: Boolean, reply: String) -> Unit) {
     var reply by rememberSaveable(r.id) { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(dismissOnClickOutside = !busy, dismissOnBackPress = !busy)) {
-        Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(r.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (r.message.isNotBlank()) Text(stringResource(R.string.notify_quoted, r.message), style = MaterialTheme.typography.bodyLarge)
-                OutlinedTextField(
-                    value = reply,
-                    onValueChange = { reply = it.take(200) },
-                    label = { Text(stringResource(R.string.lock_reply_label)) },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("lock-reply"),
-                )
-                if (failed) Text(stringResource(R.string.lock_reply_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(stringResource(R.string.lock_allow), { onAnswer(true, reply) }, enabled = !busy)
-                    SecondaryButton(stringResource(R.string.lock_deny), { onAnswer(false, reply) }, enabled = !busy)
-                }
-                // From Reply: the keyboard comes up in the box.
-                if (r.typing) LaunchedEffect(r.id) { runCatching { focus.requestFocus() } }
+    Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(r.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (r.message.isNotBlank()) Text(stringResource(R.string.notify_quoted, r.message), style = MaterialTheme.typography.bodyLarge)
+            OutlinedTextField(
+                value = reply,
+                onValueChange = { reply = it.take(200) },
+                label = { Text(stringResource(R.string.lock_reply_label)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("lock-reply"),
+            )
+            if (failed) Text(stringResource(R.string.lock_reply_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(stringResource(R.string.lock_allow), { onAnswer(true, reply) }, enabled = !busy)
+                SecondaryButton(stringResource(R.string.lock_deny), { onAnswer(false, reply) }, enabled = !busy)
             }
+            // From Reply: the keyboard comes up in the box.
+            if (r.typing) LaunchedEffect(r.id) { runCatching { focus.requestFocus() } }
         }
     }
 }
