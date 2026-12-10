@@ -104,4 +104,20 @@
     <string name="buzz_before_title">Buzz before %1$s</string>
     <string name="buzz_how_title">How it buzzes at %1$s</string>
     <string name="use_after_title">Use %1$s after</string>
+    <!-- Ride alarm status card and Bluetooth devices -->
+    <string name="issue_location_off">Location is off</string>
+    <string name="issue_location_off_body">The ride alarm can\'t tell where you are. Turn location on for the phone.</string>
+    <string name="issue_approximate">SamFran only has approximate location</string>
+    <string name="issue_approximate_body">It can be off by a kilometre or more, too rough to wake you before your stop. Allow precise location.</string>
+    <string name="issue_notifications">Notifications are off for SamFran</string>
+    <string name="issue_notifications_body">The alarm can\'t show, and you can\'t stop it from the lock screen.</string>
+    <string name="issue_restricted">SamFran\'s battery use is Restricted</string>
+    <string name="issue_restricted_body">Android may stop the ride alarm when the screen is off. Set battery use to Optimized or Unrestricted.</string>
+    <string name="issue_open_settings">Open settings</string>
+    <string name="bt_allow_title">Allow Bluetooth earphones</string>
+    <string name="bt_allow_body">So the sound plays on your Bluetooth earphones but never a car stereo or speaker. Wired earphones work without this.</string>
+    <string name="device_earphones">Earphones</string>
+    <string name="device_speaker">Speaker</string>
+    <string name="device_unsure">Not sure yet</string>
+    <string name="devices_hint">The sound only plays on devices set to Earphones. Tap one to change it.</string>
 </resources>

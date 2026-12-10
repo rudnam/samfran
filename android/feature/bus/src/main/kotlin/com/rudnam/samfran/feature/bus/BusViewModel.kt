@@ -11,7 +11,9 @@ import com.rudnam.samfran.core.data.Outcome
 import com.rudnam.samfran.core.data.Reminders
 import com.rudnam.samfran.core.data.ShiftsRepository
 import com.rudnam.samfran.core.data.StopInput
+import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.BusStop
+import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.Buzz
 import com.rudnam.samfran.core.model.Distances
@@ -127,6 +129,10 @@ data class BusUiState(
     val autoStart: Boolean = false,
     /** Opened from "Other stop": choosing where to get off, then starting. */
     val choosing: Boolean = false,
+    /** Phone settings that could stop the alarm from coming, worst first (the tab shows the first). */
+    val issues: List<RideIssue> = emptyList(),
+    /** The paired Bluetooth audio devices for the "Earphones" sound; null without the Nearby devices permission. */
+    val devices: List<AudioDevice>? = null,
 ) {
     /** Where to get off: the one picked, or the shift's, or the one used last. */
     val stop: BusStop? get() = stops?.let { all -> picked?.let(all::byId) ?: all.pick(shift) }
@@ -197,6 +203,12 @@ interface BusActions {
     fun setPlaceKind(kind: StopKind)
     /** "Use this": the place from a link or where the phone is. */
     fun usePlace()
+    /** Back in the app: looks at the phone's settings and paired devices again. */
+    fun recheck() {}
+    /** "Open settings" on the status card. */
+    fun openIssue(issue: RideIssue) {}
+    /** A device's row in the Sound sheet: earphones (the sound plays on it) or a speaker. */
+    fun setEarphones(address: String, earphones: Boolean) {}
 }
 
 @HiltViewModel
@@ -213,8 +225,8 @@ class BusViewModel @Inject constructor(
         MutableStateFlow(BusUiState(autoStart = route.start, picked = route.stop.takeIf { it > 0 }, choosing = route.pick))
     }
 
-    val state: StateFlow<BusUiState> = combine(local, bus.stops, alarm.status) { s, stops, trip ->
-        s.copy(stops = stops ?: s.stops, trip = trip)
+    val state: StateFlow<BusUiState> = combine(local, bus.stops, alarm.status, alarm.devices) { s, stops, trip, devices ->
+        s.copy(stops = stops ?: s.stops, trip = trip, devices = devices)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
     init {
@@ -309,6 +321,15 @@ class BusViewModel @Inject constructor(
     override fun setSound(sound: Sound) = changeStop { d -> sound.fields(d.soundAfter).let { (after, aloud) -> d.copy(soundAfter = after, soundAloud = aloud) } }
 
     override fun hearSound() = alarm.hearSound()
+
+    override fun recheck() {
+        local.update { it.copy(issues = alarm.issues()) }
+        alarm.refreshDevices()
+    }
+
+    override fun openIssue(issue: RideIssue) = alarm.openSettings(issue)
+
+    override fun setEarphones(address: String, earphones: Boolean) = alarm.setEarphones(address, earphones)
 
     override fun pickStop(id: Long) {
         if (state.value.trip.running) return

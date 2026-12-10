@@ -2,7 +2,9 @@ package com.rudnam.samfran.core.data
 
 import com.rudnam.samfran.core.common.Dispatcher
 import com.rudnam.samfran.core.common.SamFranDispatchers
+import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.BusStop
+import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.Buzz
 import com.rudnam.samfran.core.model.Sound
@@ -116,4 +118,23 @@ interface BusAlarm {
 
     /** Where the phone is now (to choose the stop while standing at it); null if it can't tell. */
     suspend fun here(): Pair<Double, Double>?
+
+    /** Phone settings that could stop the alarm from coming, worst first; empty when all is well. */
+    fun issues(): List<RideIssue>
+
+    /** Opens the phone's settings page that fixes [issue]. */
+    fun openSettings(issue: RideIssue)
+
+    /**
+     * The paired Bluetooth audio devices, with whether the sound may play on
+     * each; null when SamFran may not read them (the Nearby devices
+     * permission, Android 12+), when Bluetooth counts as a speaker.
+     */
+    val devices: StateFlow<List<AudioDevice>?>
+
+    /** Reads the paired devices again (after the permission is granted, or on coming back to the app). */
+    fun refreshDevices()
+
+    /** Your choice for a device in the Sound sheet. */
+    fun setEarphones(address: String, earphones: Boolean)
 }

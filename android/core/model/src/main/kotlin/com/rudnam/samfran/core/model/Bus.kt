@@ -209,3 +209,55 @@ fun mapLink(lat: Double, lng: Double): String = "https://www.google.com/maps/sea
 
 /** Google Maps calls a stop "Name（バス）": the name alone. */
 fun stopNameFromMaps(name: String): String = name.replace(Regex("\\s*[（(](バス|Bus)[）)]$"), "")
+
+/** Phone settings that could stop the ride alarm from coming, worst first (the Ride alarm tab shows the first). */
+enum class RideIssue {
+    /** Location is off for the whole phone. */
+    LocationOff,
+    /** Only approximate location: off by up to ~2 km, too rough to wake you a stop early. */
+    Approximate,
+    /** Notifications are off: the alarm can't show, nor be stopped from the lock screen. */
+    NoNotifications,
+    /** Battery set to Restricted: Android may stop the ride with the screen off. */
+    Restricted,
+}
+
+/**
+ * A Bluetooth audio device the phone has paired, and whether the alarm sound
+ * may play on it ("Earphones" only). Android routes a car stereo or speaker
+ * like earbuds, so it goes by what the device announces itself as
+ * ([announced]: true headphones, false car audio or a speaker, null didn't
+ * say), unless [earphones] says otherwise (your choice in the Sound sheet).
+ */
+data class AudioDevice(
+    val address: String,
+    val name: String,
+    val announced: Boolean?,
+    val earphones: Boolean? = null,
+) {
+    /** Whether the sound may play on it; a device that didn't say counts as a speaker until you choose. */
+    val playsSound: Boolean get() = earphones ?: announced ?: false
+
+    /** Nobody knows yet whether it's earphones. */
+    val unsure: Boolean get() = earphones == null && announced == null
+}
+
+/** GPS pace for a ride: how often to ask for a fix at [distance] metres from a stop that buzzes at [alert]. */
+enum class Pace(val gpsMs: Long) {
+    Far(30_000),
+    Near(10_000),
+    Close(3_000),
+    ;
+
+    companion object {
+        fun of(distance: Float, alert: Float): Pace = when {
+            distance < 0 -> Close // not known yet: look quickly
+            distance > alert + 10_000 -> Far
+            distance > alert + 3_000 -> Near
+            else -> Close
+        }
+
+        /** A fix rougher than this can't set off the alarm (a cell-tower guess can be kilometres out). */
+        fun usable(accuracy: Float?, alert: Float): Boolean = accuracy == null || accuracy <= maxOf(alert, 1_500f)
+    }
+}

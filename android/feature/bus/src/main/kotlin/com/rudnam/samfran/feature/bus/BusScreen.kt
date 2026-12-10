@@ -20,6 +20,8 @@ import androidx.compose.material3.TextButton
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.ShiftCodes
 import com.rudnam.samfran.core.model.ShiftKinds
+import com.rudnam.samfran.core.model.AudioDevice
+import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.Sound
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +73,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.samfran.core.designsystem.component.CardTitle
 import com.rudnam.samfran.core.designsystem.component.ErrorText
@@ -100,6 +103,7 @@ private fun granted(c: Context, permission: String) = ContextCompat.checkSelfPer
 internal fun BusDestination(viewModel: BusViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var bluetoothAsked by rememberSaveable { mutableStateOf(false) }
     val tripPermissions = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -122,6 +126,12 @@ internal fun BusDestination(viewModel: BusViewModel = hiltViewModel()) {
     val askForAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.toggleAsk() }
     // The practice run's buzz shows a notification too: ask for that first (Android 13+), then practise either way.
     val askForPractice = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.practice() }
+    // Settings and paired devices can change while away: look again on every return.
+    LifecycleResumeEffect(Unit) {
+        viewModel.recheck()
+        onPauseOrDispose { }
+    }
+    val askForBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.recheck() }
     // Opened from "Start the ride alarm?": start once the stop is known.
     LaunchedEffect(state.autoStart, state.stops) {
         if (state.stops == null || !state.autoStart) return@LaunchedEffect
@@ -151,6 +161,21 @@ internal fun BusDestination(viewModel: BusViewModel = hiltViewModel()) {
             }
         },
         onMap = { context.openWeb(it) },
+        onAllowBluetooth = {
+            val activity = context as? android.app.Activity
+            if (Build.VERSION.SDK_INT >= 31 && activity != null) {
+                val p = Manifest.permission.BLUETOOTH_CONNECT
+                if (bluetoothAsked && !activity.shouldShowRequestPermissionRationale(p)) {
+                    // Denied twice: Android won't ask again, so open SamFran's permission settings.
+                    context.startActivity(
+                        android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)),
+                    )
+                } else {
+                    bluetoothAsked = true
+                    askForBluetooth.launch(p)
+                }
+            }
+        },
     )
 }
 
@@ -176,6 +201,7 @@ fun BusScreen(
     onAsk: () -> Unit,
     onMap: (String) -> Unit,
     map: @Composable (lat: Double, lng: Double, name: String, height: Dp) -> Unit = { lat, lng, name, height -> StopMap(lat, lng, name, height = height) },
+    onAllowBluetooth: () -> Unit = {},
 ) {
     val all = state.stops
     // Back closes a sheet, then goes back a page: a stop's search to its page, its page to Settings, Settings to the ride.
@@ -228,6 +254,9 @@ fun BusScreen(
                 }
             }
             problems(state)
+            state.issues.firstOrNull()?.takeIf { !state.buzzing }?.let { issue ->
+                item(key = "issue") { IssueCard(issue) { actions.openIssue(issue) } }
+            }
             val stop = state.stop ?: return@TabPage
             when {
                 state.buzzing -> item(key = "buzz") { BuzzCard(stop, practice = state.practice != null, onStop = actions::stopBuzz) }
@@ -236,8 +265,82 @@ fun BusScreen(
             }
         }
         val shown = state.pageStop
-        if (state.sheet != null && shown != null && all != null) StopSheets(state.sheet, shown, all, state.editing, actions)
+        if (state.sheet != null && shown != null && all != null) StopSheets(state.sheet, shown, all, state.editing, actions, state.devices, onAllowBluetooth)
     }
+}
+
+/** The first phone setting that could stop the alarm from coming, and a way to fix it. */
+@Composable
+private fun IssueCard(issue: RideIssue, onOpen: () -> Unit) {
+    val (title, body) = when (issue) {
+        RideIssue.LocationOff -> R.string.issue_location_off to R.string.issue_location_off_body
+        RideIssue.Approximate -> R.string.issue_approximate to R.string.issue_approximate_body
+        RideIssue.NoNotifications -> R.string.issue_notifications to R.string.issue_notifications_body
+        RideIssue.Restricted -> R.string.issue_restricted to R.string.issue_restricted_body
+    }
+    SamFranCard(spacing = 4) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = SamFranTheme.colors.danger)
+        Text(stringResource(body), style = MaterialTheme.typography.bodyMedium)
+        LinkButton(stringResource(R.string.issue_open_settings), onOpen, Modifier.padding(top = 2.dp))
+    }
+}
+
+/**
+ * Under "Earphones" in the Sound sheet: the paired Bluetooth audio devices,
+ * each set to Earphones or Speaker (a tap swaps it); without the Nearby
+ * devices permission, one row to allow it.
+ */
+@Composable
+private fun EarphoneDevices(devices: List<AudioDevice>?, actions: BusActions, onAllow: () -> Unit) {
+    val colors = SamFranTheme.colors
+    if (devices == null) {
+        Row(
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(colors.sunken).clickable(role = Role.Button, onClick = onAllow).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LineIcon(SamFranIcons.headphones, null, size = 20.dp, tint = colors.muted)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.bt_allow_title), style = MaterialTheme.typography.titleSmall)
+                Hint(stringResource(R.string.bt_allow_body))
+            }
+            LineIcon(SamFranIcons.chevronRight, null, size = 18.dp, tint = colors.muted)
+        }
+        return
+    }
+    if (devices.isEmpty()) return
+    Column {
+        devices.forEachIndexed { i, d ->
+            if (i > 0) HorizontalDivider(color = colors.divider)
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { actions.setEarphones(d.address, !d.playsSound || d.unsure) }.padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val icon = when {
+                    d.unsure -> SamFranIcons.unknown
+                    d.playsSound -> SamFranIcons.headphones
+                    d.announced == false -> SamFranIcons.car
+                    else -> SamFranIcons.sound
+                }
+                LineIcon(icon, null, size = 20.dp, tint = colors.muted)
+                Text(d.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    stringResource(
+                        when {
+                            d.unsure -> R.string.device_unsure
+                            d.playsSound -> R.string.device_earphones
+                            else -> R.string.device_speaker
+                        },
+                    ),
+                    color = if (d.playsSound) colors.accentInk else colors.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (d.playsSound) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+        }
+    }
+    Hint(stringResource(R.string.devices_hint))
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.problems(state: BusUiState) {
@@ -713,7 +816,15 @@ private fun Sheet(title: String, onClose: () -> Unit, content: @Composable Colum
 
 /** The sheet open on a stop's page. */
 @Composable
-private fun StopSheets(sheet: StopSheet, stop: StopDraft, all: BusStops, editing: Long?, actions: BusActions) {
+private fun StopSheets(
+    sheet: StopSheet,
+    stop: StopDraft,
+    all: BusStops,
+    editing: Long?,
+    actions: BusActions,
+    devices: List<AudioDevice>? = null,
+    onAllowBluetooth: () -> Unit = {},
+) {
     val name = stop.name.ifBlank { stringResource(R.string.unnamed_stop) }
     when (sheet) {
         StopSheet.Distance -> Sheet(stringResource(R.string.buzz_before_title, name), actions::closeSheet) {
@@ -729,6 +840,7 @@ private fun StopSheets(sheet: StopSheet, stop: StopDraft, all: BusStops, editing
         StopSheet.Sound -> Sheet(stringResource(R.string.sound_title, name), actions::closeSheet) {
             ChoiceRow(Sound.entries.map { it to stringResource(soundName(it)) }, stop.sound, actions::setSound)
             Hint(stringResource(soundAbout(stop.sound)))
+            if (stop.sound == Sound.Earphones) EarphoneDevices(devices, actions, onAllowBluetooth)
             if (stop.sound != Sound.Off) LinkButton(stringResource(R.string.hear_sound), actions::hearSound)
         }
         StopSheet.Shifts -> Sheet(stringResource(R.string.use_after_title, name), actions::closeSheet) {

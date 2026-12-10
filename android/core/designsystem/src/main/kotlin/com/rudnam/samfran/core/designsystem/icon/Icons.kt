@@ -28,6 +28,12 @@ object SamFranIcons {
     const val bell = "M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 0 0 4 0"
     /** A speaker with sound coming out (web/src/features/bus/BusPage.tsx draws the same). */
     const val sound = "M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"
+    /** Over-ear headphones: a Bluetooth device the alarm sound plays on. */
+    const val headphones = "M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z"
+    /** A car from the side: car audio, which never gets the alarm sound. */
+    const val car = "M3 16v-3l2-5h14l2 5v3zM3 13h18M7 16v2M17 16v2"
+    /** A circled question mark: a device that didn't say what it is. */
+    const val unknown = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.8M12 17h.01"
     /** A train from the front (web/src/features/bus/BusPage.tsx draws the same). */
     const val train = "M8 2h8a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM5 9h14M12 2v7M8.5 13h.01M15.5 13h.01M9 17l-2 4M15 17l2 4"
     /** The Ride tab: a route from where you get on to where you get off. */

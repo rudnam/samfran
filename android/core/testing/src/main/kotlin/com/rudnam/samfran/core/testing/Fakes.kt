@@ -8,6 +8,8 @@ import com.rudnam.samfran.core.data.FoodRepository
 import com.rudnam.samfran.core.data.PickedPhoto
 import com.rudnam.samfran.core.data.Photos
 import com.rudnam.samfran.core.data.UnreadablePhotoException
+import com.rudnam.samfran.core.model.AudioDevice
+import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.Photo
 import com.rudnam.samfran.core.data.GoogleResult
 import com.rudnam.samfran.core.data.GoogleReturn
@@ -435,6 +437,18 @@ class FakeBusAlarm(status: TripStatus = TripStatus()) : BusAlarm {
         heard++
     }
     override suspend fun here() = here
+
+    var issues: List<RideIssue> = emptyList()
+    val opened = mutableListOf<RideIssue>()
+    override fun issues() = issues
+    override fun openSettings(issue: RideIssue) {
+        opened += issue
+    }
+    override val devices = MutableStateFlow<List<AudioDevice>?>(null)
+    override fun refreshDevices() {}
+    override fun setEarphones(address: String, earphones: Boolean) {
+        devices.value = devices.value?.map { if (it.address == address) it.copy(earphones = earphones) else it }
+    }
 }
 
 class FakeSpaceRepository(space: Space? = Samples.space) : SpaceRepository {

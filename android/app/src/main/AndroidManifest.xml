@@ -183,6 +183,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Keeps the CPU awake while the ride alarm buzzes (ten minutes at most). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- "Nearby devices": reads what kind of device a connected Bluetooth output is (headphones,
+         car audio, speaker), so the "Earphones" sound never plays on a car stereo or speaker.
+         SamFran never scans, so there's no BLUETOOTH_SCAN. Below Android 12, BLUETOOTH gives the same. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- Android 16's Live Updates: the ride's notification as a chip in the status bar. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Setting the shift-end alarm and the changes check again after the phone restarts. -->
