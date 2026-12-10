@@ -27,7 +27,8 @@ import javax.inject.Inject
  * data only, and this shows them. Each brings the phone's copy of the locks
  * up to date first, so the watcher and the cover see an answer at once.
  * - lock_request: the other person asks to open (or unlock) one of their
- *   apps, with Allow and Deny on the notification ([LockAnswerReceiver]).
+ *   apps, with Allow and Deny on the notification ([LockAnswerReceiver]), and
+ *   Reply, which opens [LockReplyActivity] to answer with a few words.
  * - lock_answer: the answer to this person's asking.
  * - lock_override: the other person opened an app without asking.
  * - lock_cancelled: a request was taken back; its notification goes.
@@ -87,6 +88,7 @@ object LockNotifications {
     /** The other phone's check-ins share one notification (request ids are never this). */
     private const val CHECK_NOTIFICATION = -1
 
+
     fun show(c: Context, data: Map<String, String>) {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel_locks), NotificationManager.IMPORTANCE_HIGH))
@@ -102,13 +104,20 @@ object LockNotifications {
         when (data["type"]) {
             "lock_request" -> {
                 val remove = data["kind"] == "remove"
+                val title = if (remove) c.getString(R.string.notify_lock_remove, who, label) else c.getString(R.string.notify_lock_request, who, label, minutes)
+                val message = data["message"].orEmpty()
                 builder
-                    .setContentTitle(if (remove) c.getString(R.string.notify_lock_remove, who, label) else c.getString(R.string.notify_lock_request, who, label, minutes))
+                    .setContentTitle(title)
                     .setCategory(Notification.CATEGORY_MESSAGE)
+                    // Until the request expires on the server (PendingFor).
                     .setTimeoutAfter(15 * 60 * 1000L)
+                    .setOnlyAlertOnce(true)
+                    // A tap, like Reply, opens the popup: Allow or Deny with an optional reply.
+                    .setContentIntent(LockReplyActivity.intent(c, id, title, message, typing = false))
                     .addAction(Notification.Action.Builder(null, c.getString(R.string.lock_allow), LockAnswerReceiver.intent(c, id, true)).build())
                     .addAction(Notification.Action.Builder(null, c.getString(R.string.lock_deny), LockAnswerReceiver.intent(c, id, false)).build())
-                quoted(data["message"])?.let { builder.setContentText(it) }
+                    .addAction(Notification.Action.Builder(null, c.getString(R.string.lock_reply), LockReplyActivity.intent(c, id, title, message, typing = true)).build())
+                quoted(message)?.let { builder.setContentText(it).setStyle(Notification.BigTextStyle().bigText(it)) }
                 nm.notify(TAG, id.toInt(), builder.build())
             }
             "lock_answer" -> {
@@ -179,15 +188,15 @@ object LockNotifications {
     }
 }
 
-/** Allow or Deny, tapped on the notification of the other person's asking. */
+/** Allow or Deny, tapped on the notification of the other person's asking (a reply goes through [LockReplyActivity]). */
 @AndroidEntryPoint
 class LockAnswerReceiver : BroadcastReceiver() {
     @Inject lateinit var locks: LocksRepository
 
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(EXTRA_ID, 0)
-        val allow = intent.getBooleanExtra(EXTRA_ALLOW, false)
         if (id == 0L) return
+        val allow = intent.getBooleanExtra(EXTRA_ALLOW, false)
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {

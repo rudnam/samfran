@@ -67,6 +67,9 @@
     <string name="notify_quoted">「%s」</string>
     <string name="lock_allow">許可</string>
     <string name="lock_deny">拒否</string>
+    <string name="lock_reply">返信</string>
+    <string name="lock_reply_label">返信（任意）</string>
+    <string name="lock_reply_failed">回答できませんでした。もう一度お試しください。</string>
     <string name="lock_answered_allow">許可しました</string>
     <string name="lock_answered_deny">断りました</string>
     <string name="lock_answer_failed">返事できませんでした。SamFranを開いてもう一度お試しください。</string>
