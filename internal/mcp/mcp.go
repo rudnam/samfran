@@ -229,6 +229,15 @@ Shifts: when the user shares a photo of a monthly shift sheet (勤務表), call 
 
 Places (the tools still say "restaurant", from when they were only restaurants): ratings are the signed-in user's own. Check list_restaurants before adding a place, so it isn't added twice. Give each place the category for why you'd go there: a café in a mall is eat, a shrine in a park is culture.`
 
+// serverIcons are the icons an MCP client may show for this connector
+// (serverInfo.icons, MCP 2025-11-25); clients that predate it ignore the field.
+func serverIcons(origin string) []map[string]any {
+	return []map[string]any{
+		{"src": origin + "/icon.svg", "mimeType": "image/svg+xml", "sizes": []string{"any"}},
+		{"src": origin + "/icon-192.png", "mimeType": "image/png", "sizes": []string{"192x192"}},
+	}
+}
+
 func (h *Handler) dispatch(r *http.Request, userID int64, req rpcRequest) (any, *rpcError) {
 	switch req.Method {
 	case "initialize":
@@ -243,7 +252,7 @@ func (h *Handler) dispatch(r *http.Request, userID int64, req rpcRequest) (any, 
 		return map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "samfran", "title": "SamFran", "version": h.cfg.Version},
+			"serverInfo":      map[string]any{"name": "samfran", "title": "SamFran", "version": h.cfg.Version, "icons": serverIcons(h.origin(r))},
 			"instructions":    instructions,
 		}, nil
 	case "ping":
