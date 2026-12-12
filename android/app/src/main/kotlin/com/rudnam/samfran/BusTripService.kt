@@ -37,6 +37,7 @@ import androidx.core.content.ContextCompat
 import com.rudnam.samfran.core.common.ApplicationScope
 import com.rudnam.samfran.core.data.BusRepository
 import com.rudnam.samfran.core.model.Buzz
+import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.Distances
 import com.rudnam.samfran.core.model.Pace
 import com.rudnam.samfran.core.model.TripStatus
@@ -83,6 +84,7 @@ class BusTripService : Service(), LocationListener {
     private var buzz = Buzz.Strong
     private var soundAfter = 0
     private var soundAloud = false
+    private var kind = StopKind.Bus
 
     /** The first distance the phone knew this ride, where the progress line starts (-1: none yet). */
     private var from = -1f
@@ -106,6 +108,7 @@ class BusTripService : Service(), LocationListener {
         buzz = Buzz.from(intent.getStringExtra(EXTRA_BUZZ))
         soundAfter = intent.getIntExtra(EXTRA_SOUND_AFTER, 0)
         soundAloud = intent.getBooleanExtra(EXTRA_SOUND_ALOUD, false)
+        kind = StopKind.from(intent.getStringExtra(EXTRA_KIND))
         stopId = intent.getLongExtra(EXTRA_STOP_ID, 0L)
         arrived = false
         from = -1f
@@ -205,6 +208,8 @@ class BusTripService : Service(), LocationListener {
         val stop = Intent(this, BusTripService::class.java).setAction(ACTION_STOP)
         val title = if (stopName.isEmpty()) getString(R.string.trip_title) else getString(R.string.trip_title_named, stopName)
         val left = if (distance < 0) null else Distances.format(distance)
+        // On the progress line: a bus, or a train on the way to a station.
+        val vehicle = if (kind == StopKind.Train) R.drawable.ic_trip_train else R.drawable.ic_trip_bus
         val b = Notification.Builder(this, TRIP_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_bear)
             .setContentTitle(title)
@@ -224,7 +229,7 @@ class BusTripService : Service(), LocationListener {
             val style = Notification.ProgressStyle()
                 // The stretch already ridden in full colour, the rest faded.
                 .setStyledByProgress(true)
-                .setProgressTrackerIcon(Icon.createWithResource(this, R.drawable.ic_trip_bus))
+                .setProgressTrackerIcon(Icon.createWithResource(this, vehicle))
                 .setProgressSegments(listOf(Notification.ProgressStyle.Segment(PROGRESS_MAX)))
             if (left == null) {
                 style.setProgressIndeterminate(true)
@@ -246,6 +251,7 @@ class BusTripService : Service(), LocationListener {
         const val EXTRA_SOUND_AFTER = "sound_after"
         const val EXTRA_SOUND_ALOUD = "sound_aloud"
         const val EXTRA_STOP_ID = "stop_id"
+        const val EXTRA_KIND = "kind"
 
         private const val TRIP_CHANNEL = "trip"
         private const val ALARM_CHANNEL = "nearly"

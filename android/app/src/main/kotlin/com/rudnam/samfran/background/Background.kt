@@ -66,6 +66,7 @@ class AndroidBusAlarm @Inject constructor(@ApplicationContext private val contex
             .putExtra(BusTripService.EXTRA_SOUND_AFTER, stop.soundAfter)
             .putExtra(BusTripService.EXTRA_SOUND_ALOUD, stop.soundAloud)
             .putExtra(BusTripService.EXTRA_STOP_ID, stop.id)
+            .putExtra(BusTripService.EXTRA_KIND, stop.kind.api)
         ContextCompat.startForegroundService(context, i)
     }
 
