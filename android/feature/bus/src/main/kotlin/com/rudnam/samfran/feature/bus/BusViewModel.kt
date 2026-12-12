@@ -294,7 +294,7 @@ class BusViewModel @Inject constructor(
             }
             local.update { it.copy(practice = Practice.Buzzing) }
             val stop = state.value.stop
-            alarm.test(stop?.name.orEmpty(), stop?.buzz ?: Buzz.Strong, stop?.let { Sound.of(it.soundAfter, it.soundAloud) } ?: Sound.Off)
+            alarm.test(stop?.name.orEmpty(), stop?.buzz ?: Buzz.Strong, stop?.let { Sound.of(it.soundAfter, it.soundAloud) } ?: Sound.Off, stop?.kind ?: StopKind.Bus)
         }
     }
 

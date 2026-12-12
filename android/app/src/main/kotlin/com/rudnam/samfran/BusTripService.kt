@@ -37,6 +37,7 @@ import androidx.core.content.ContextCompat
 import com.rudnam.samfran.core.common.ApplicationScope
 import com.rudnam.samfran.core.data.BusRepository
 import com.rudnam.samfran.core.model.Buzz
+import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.Distances
 import com.rudnam.samfran.core.model.Pace
 import com.rudnam.samfran.core.model.TripStatus
@@ -83,6 +84,7 @@ class BusTripService : Service(), LocationListener {
     private var buzz = Buzz.Strong
     private var soundAfter = 0
     private var soundAloud = false
+    private var kind = StopKind.Bus
 
     /** The first distance the phone knew this ride, where the progress line starts (-1: none yet). */
     private var from = -1f
@@ -106,6 +108,7 @@ class BusTripService : Service(), LocationListener {
         buzz = Buzz.from(intent.getStringExtra(EXTRA_BUZZ))
         soundAfter = intent.getIntExtra(EXTRA_SOUND_AFTER, 0)
         soundAloud = intent.getBooleanExtra(EXTRA_SOUND_ALOUD, false)
+        kind = StopKind.from(intent.getStringExtra(EXTRA_KIND))
         stopId = intent.getLongExtra(EXTRA_STOP_ID, 0L)
         arrived = false
         from = -1f
@@ -159,7 +162,7 @@ class BusTripService : Service(), LocationListener {
             // Arrived: stop watching, and buzz until she's up (stopBuzz stops this service).
             locations?.removeUpdates(this)
             arrived = true
-            ring(this, stopName, buzz, soundAfter, soundAloud)
+            ring(this, stopName, buzz, soundAfter, soundAloud, kind)
             Widgets.updateBus(this)
             return
         }
@@ -206,7 +209,7 @@ class BusTripService : Service(), LocationListener {
         val title = if (stopName.isEmpty()) getString(R.string.trip_title) else getString(R.string.trip_title_named, stopName)
         val left = if (distance < 0) null else Distances.format(distance)
         val b = Notification.Builder(this, TRIP_CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_bear)
+            .setSmallIcon(statusIcon(kind))
             .setContentTitle(title)
             .setContentText(if (left == null) getString(R.string.trip_starting) else getString(R.string.trip_distance, left))
             .setCategory(Notification.CATEGORY_NAVIGATION)
@@ -224,7 +227,7 @@ class BusTripService : Service(), LocationListener {
             val style = Notification.ProgressStyle()
                 // The stretch already ridden in full colour, the rest faded.
                 .setStyledByProgress(true)
-                .setProgressTrackerIcon(Icon.createWithResource(this, R.drawable.ic_trip_bus))
+                .setProgressTrackerIcon(Icon.createWithResource(this, if (kind == StopKind.Train) R.drawable.ic_trip_train else R.drawable.ic_trip_bus))
                 .setProgressSegments(listOf(Notification.ProgressStyle.Segment(PROGRESS_MAX)))
             if (left == null) {
                 style.setProgressIndeterminate(true)
@@ -246,6 +249,7 @@ class BusTripService : Service(), LocationListener {
         const val EXTRA_SOUND_AFTER = "sound_after"
         const val EXTRA_SOUND_ALOUD = "sound_aloud"
         const val EXTRA_STOP_ID = "stop_id"
+        const val EXTRA_KIND = "kind"
 
         private const val TRIP_CHANNEL = "trip"
         private const val ALARM_CHANNEL = "nearly"
@@ -303,6 +307,9 @@ class BusTripService : Service(), LocationListener {
         internal val state = MutableStateFlow(TripStatus())
         val status: StateFlow<TripStatus> = state.asStateFlow()
 
+        /** A ride's status bar icon: a bus, or a train on the way to a station. */
+        private fun statusIcon(kind: StopKind): Int = if (kind == StopKind.Train) R.drawable.ic_stat_train else R.drawable.ic_stat_bus
+
         /** The two notification channels: a quiet one for the trip, a heads-up one for arriving. */
         fun channels(c: Context) {
             val nm = c.getSystemService(NotificationManager::class.java)
@@ -328,9 +335,10 @@ class BusTripService : Service(), LocationListener {
          * Buzzes: vibrates on repeat, with a notification whose "Stop" button
          * (or swiping it away, or opening SamFran) stops it. Ten minutes at
          * most. After [soundAfter] seconds (0: never), the alarm sound joins in:
-         * in earphones only, or out loud too when [soundAloud].
+         * in earphones only, or out loud too when [soundAloud]. The status bar
+         * shows a bus or a train, as [kind] says.
          */
-        fun ring(c: Context, name: String, buzz: Buzz, soundAfter: Int = 0, soundAloud: Boolean = false) {
+        fun ring(c: Context, name: String, buzz: Buzz, soundAfter: Int = 0, soundAloud: Boolean = false, kind: StopKind = StopKind.Bus) {
             val app = c.applicationContext
             channels(app)
             wake?.takeIf { it.isHeld }?.release()
@@ -355,7 +363,7 @@ class BusTripService : Service(), LocationListener {
             val stop = PendingIntent.getBroadcast(app, 3, Intent(app, StopBuzzReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
             val open = Intent(app, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
             val n = Notification.Builder(app, ALARM_CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_bear)
+                .setSmallIcon(statusIcon(kind))
                 .setContentTitle(app.getString(R.string.alarm_title))
                 .setContentText(if (name.isEmpty()) app.getString(R.string.alarm_text) else app.getString(R.string.alarm_text_named, name))
                 .setCategory(Notification.CATEGORY_ALARM)
