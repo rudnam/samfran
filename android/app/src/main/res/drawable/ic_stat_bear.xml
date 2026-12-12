@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The bear from the launcher icon (ic_launcher_monochrome), upright and alone: the status bar icon of every
-     notification but a ride's (white on transparent, as status bar icons must be). Its face is one even-odd path,
+<!-- The bear from the launcher icon (ic_launcher_monochrome), upright and alone: every notification's
+     status bar icon (white on transparent, as status bar icons must be). Its face is one even-odd path,
      so the eyes, muzzle and both stitched seams (forehead and cheek) are holes in the head. A stitch is
      split where it crosses its seam, as overlapping holes would fill back in. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"

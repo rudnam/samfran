@@ -427,12 +427,10 @@ class FakeBusAlarm(status: TripStatus = TripStatus()) : BusAlarm {
         status.value = TripStatus()
     }
     var testSound: Sound? = null
-    var testKind: StopKind? = null
-    override fun test(stopName: String, buzz: Buzz, sound: Sound, kind: StopKind) {
+    override fun test(stopName: String, buzz: Buzz, sound: Sound) {
         tests += stopName
         testBuzz = buzz
         testSound = sound
-        testKind = kind
     }
     var heard = 0
     override fun hearSound() {

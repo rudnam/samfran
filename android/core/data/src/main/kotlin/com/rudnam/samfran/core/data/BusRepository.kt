@@ -110,9 +110,8 @@ interface BusAlarm {
      * Buzzes now, the way [buzz] says, to feel what it's like. Unless [sound]
      * is off, the sound joins in as on a ride (in earphones only, or out
      * loud), but after [SoundAfter.PRACTICE] seconds instead of a minute.
-     * Its notification shows a bus or a train, as [kind] says.
      */
-    fun test(stopName: String, buzz: Buzz, sound: Sound = Sound.Off, kind: StopKind = StopKind.Bus)
+    fun test(stopName: String, buzz: Buzz, sound: Sound = Sound.Off)
 
     /** Plays the alarm sound for a few seconds, rising as it does when the buzz isn't stopped. */
     fun hearSound()
