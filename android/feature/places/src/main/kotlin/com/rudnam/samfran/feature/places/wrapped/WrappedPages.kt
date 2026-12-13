@@ -313,21 +313,24 @@ private fun Months(c: LeafContext, time: Time) = Ground(Wr.Orange) {
         if (where.isNotEmpty()) {
             Text(where.joinToString(" "), style = body(16.sp, Color(0xFFFFE2CC)), modifier = Modifier.padding(top = 14.dp).rise(time, 500))
         }
-        Spacer(Modifier.weight(1f))
-        Row(Modifier.fillMaxWidth().height(260.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().weight(1f).padding(top = 32.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
             w.months.forEachIndexed { k, n ->
                 val top = n == most && n > 0
                 val at = 1000 + k * 120 + if (top) 500 else 0
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
-                    Text(if (n > 0) n.toString() else "", style = body(12.sp, if (top) Color.White else Color.White.copy(alpha = 0.75f), FontWeight.Bold), modifier = Modifier.rise(time, at + 350))
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(max(3f, 200f * n / max(most, 1)).dp)
-                            .growUp(time, at)
-                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
-                            .background(if (top) Color.White else Color.White.copy(alpha = 0.38f)),
-                    )
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (n > 0) n.toString() else "", style = body(12.sp, if (top) Color.White else Color.White.copy(alpha = 0.75f), FontWeight.Bold), modifier = Modifier.rise(time, at + 350))
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight((0.82f * n / max(most, 1)).coerceAtLeast(0.012f))
+                                    .growUp(time, at)
+                                    .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                                    .background(if (top) Color.White else Color.White.copy(alpha = 0.38f)),
+                            )
+                        }
+                    }
                     Text(
                         Month.of(k + 1).getDisplayName(DateStyle.SHORT, c.locale).removeSuffix("."),
                         style = body(11.sp, Color.White.copy(alpha = 0.8f), FontWeight.SemiBold),
@@ -448,9 +451,17 @@ private fun Loved(c: LeafContext, time: Time) = Ground(Wr.Honey) {
                 Text(pluralStringResource(R.plurals.wr_loved, w.loved.size), style = body(16.sp, Wr.Ink, FontWeight.Bold).copy(lineHeight = 20.sp), modifier = Modifier.rise(time, 1100))
             }
         }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) { LovedRows(c, time) }
+    }
+}
+
+@Composable
+private fun LovedRows(c: LeafContext, time: Time) {
+    val w = c.w
+    run {
         w.loved.take(LOVED_SHOWN).forEachIndexed { i, stop ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).rise(time, 1400 + i * 130), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Shot(stop.photo?.thumbUrl, Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)), stop.category.recapColor.copy(alpha = 0.35f))
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).rise(time, 1400 + i * 130), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Shot(stop.photo?.thumbUrl, Modifier.size(48.dp).clip(RoundedCornerShape(11.dp)), stop.category.recapColor.copy(alpha = 0.35f))
                 Column(Modifier.weight(1f)) {
                     Text(stop.name, style = body(15.sp, Wr.Ink, FontWeight.Bold).copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(listOf(cityOf(stop.area), shortMonth(stop.on, c.locale)).filter { it.isNotEmpty() }.joinToString(" · "), style = body(12.sp, Color(0xFF6E5A2E)), maxLines = 1)
@@ -483,7 +494,13 @@ private fun Words(c: LeafContext, time: Time) = Ground(Wr.Red) {
             Kicker(stringResource(R.string.wr_in_our_words), Wr.Blush, time)
             Text(stringResource(R.string.wr_what_we_wrote), style = display(34.sp, Color.White, -0.025f), modifier = Modifier.rise(time, 250))
         }
-        Spacer(Modifier.height(24.dp))
+        Column(Modifier.weight(1f).padding(top = 16.dp), verticalArrangement = Arrangement.Center) { Quotes(c, time) }
+    }
+}
+
+@Composable
+private fun Quotes(c: LeafContext, time: Time) {
+    run {
         val turns = listOf(-1.5f, 1.5f, -1f, 1f)
         c.w.words.take(4).forEachIndexed { n, words ->
             val tone = c.space?.toneOf(words.by) ?: Tone.A

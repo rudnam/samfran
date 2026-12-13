@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -248,10 +249,10 @@ internal fun RouteMap(stops: List<WrappedStop>, time: Time, start: Int, locale: 
     val monthNames = remember(locale) {
         Month.values().associateWith { m ->
             val text = m.getDisplayName(java.time.format.TextStyle.SHORT, locale).uppercase(locale).removeSuffix(".")
-            measurer.measure(text, monthStyle) to measurer.measure(text, monthStyle.copy(color = Wr.Ground, drawStyle = Stroke(width = 10f, join = StrokeJoin.Round)))
+            measurer.measure(text, monthStyle.copy(shadow = androidx.compose.ui.graphics.Shadow(Wr.Ground, Offset(0f, 2f), 12f)))
         }
     }
-    Canvas(modifier) {
+    Canvas(modifier.clipToBounds()) {
         val t = time()
         val cam = route.camera(t, size.width, size.height)
         fun screen(p: Offset) = Offset(size.width / 2 + (p.x - cam.center.x) * cam.zoom, size.height / 2 + (p.y - cam.center.y) * cam.zoom)
@@ -312,10 +313,8 @@ internal fun RouteMap(stops: List<WrappedStop>, time: Time, start: Int, locale: 
             val since = route.times.arrivals[route.months.indexOf(month).coerceAtMost(reached)]
             val alpha = progress(t, since, 260) * (1f - progress(t, route.times.overview, 400))
             if (alpha > 0f) {
-                val (fill, halo) = monthNames.getValue(month)
-                val at = Offset(20.dp.toPx(), size.height - 20.dp.toPx() - fill.size.height)
-                drawText(halo, topLeft = at, alpha = alpha)
-                drawText(fill, topLeft = at, alpha = alpha)
+                val fill = monthNames.getValue(month)
+                drawText(fill, topLeft = Offset(20.dp.toPx(), size.height - 20.dp.toPx() - fill.size.height), alpha = alpha)
             }
         }
     }
