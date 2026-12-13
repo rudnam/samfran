@@ -1,7 +1,7 @@
 // Package mcp lets Claude (a claude.ai connector, Claude Desktop, Claude Code
 // or any other MCP client) connect to samfran at /mcp, as RudWallet does:
 // Claude can read a photo of a shift sheet on the user's own subscription
-// and save the month, and look up, add, visit and rate restaurants. A client
+// and save the month, and look up, add and log visits to places. A client
 // sends an access token as "Authorization: Bearer <token>", which it got by
 // having the user sign in and approve it (OAuth, see oauth.go), which is how
 // Claude's connectors work.
@@ -227,7 +227,7 @@ const instructions = `SamFran is an app for two people, who share everything in 
 
 Shifts: when the user shares a photo of a monthly shift sheet (勤務表), call get_shift_settings first, read only the row of the person named there (name_on_sheet), then show the user the whole month as a table (day, weekday, code, and the times worked out from the code) and ask them to check it against the sheet. Only after they confirm, call save_month_shifts. Never repeat anyone else's name or shifts from the sheet.
 
-Places (the tools still say "restaurant", from when they were only restaurants): ratings are the signed-in user's own. Check list_restaurants before adding a place, so it isn't added twice. Give each place the category for why you'd go there: a café in a mall is eat, a shrine in a park is culture.`
+Places: ratings and comments are for the two of them to give in the app. Check list_places before adding a place, so it isn't added twice. Give each place the category for why you'd go there: a café in a mall is eat, a shrine in a park is culture.`
 
 // serverIcons are the icons an MCP client may show for this connector
 // (serverInfo.icons, MCP 2025-11-25); clients that predate it ignore the field.

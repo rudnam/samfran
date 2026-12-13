@@ -185,7 +185,7 @@ func TestMCPSignIn(t *testing.T) {
 	}
 
 	// The access token works at /mcp, for Alice.
-	if code, out := mcpCall(t, ts.URL, access, "tools/call", map[string]any{"name": "list_restaurants", "arguments": map[string]any{}}); code != 200 || out["error"] != nil {
+	if code, out := mcpCall(t, ts.URL, access, "tools/call", map[string]any{"name": "list_places", "arguments": map[string]any{}}); code != 200 || out["error"] != nil {
 		t.Fatalf("mcp with signed-in token: %d %v", code, out)
 	}
 

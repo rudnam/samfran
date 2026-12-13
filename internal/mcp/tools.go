@@ -109,8 +109,7 @@ var (
 	str      = func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 	monthArg = str("A month, YYYY-MM (e.g. 2026-11).")
 	dateArg  = str("A date, YYYY-MM-DD.")
-	starsArg = map[string]any{"type": "integer", "minimum": 0, "maximum": 5, "description": "1 to 5 stars; 0 clears the rating."}
-	idArg    = map[string]any{"type": "integer", "description": "The place's id, from list_restaurants."}
+	idArg    = map[string]any{"type": "integer", "description": "The place's id, from list_places."}
 )
 
 // categoryArg is a place's category, one of restaurant.Categories.
@@ -242,9 +241,9 @@ var toolList = []*tool{
 		},
 	},
 	{
-		Name:        "list_restaurants",
+		Name:        "list_places",
 		Title:       "Places",
-		Description: "The places in samfran (restaurants, parks, shrines, onsen…): ones you've been to (visit_count > 0; last_visit is the date the apps show) and ones you want to go to (no visits), with each person's rating and the place's category.",
+		Description: "The places in SamFran (restaurants, parks, shrines, onsen…): ones you've been to (visit_count > 0; last_visit is the date the apps show) and ones you want to go to (no visits), with each person's rating and the place's category.",
 		InputSchema: object(map[string]any{
 			"list":     map[string]any{"type": "string", "enum": []string{"all", "been", "want"}, "description": "Which list; all by default."},
 			"category": categoryArg("Only places in this category; all by default."),
@@ -270,14 +269,14 @@ var toolList = []*tool{
 				}
 				out = append(out, r)
 			}
-			return map[string]any{"restaurants": out}, nil
+			return map[string]any{"places": out}, nil
 		},
 	},
 	{
-		Name:  "add_restaurant",
+		Name:  "add_place",
 		Title: "Add a place",
 		Description: "Adds a place to go: a restaurant, park, shrine, onsen… With visited_on it's a place you've been (that visit is logged); without, it goes on the want-to-go list. " +
-			"stars is the signed-in user's own rating. Check list_restaurants first so a place isn't added twice.",
+			"Check list_places first so a place isn't added twice.",
 		InputSchema: object(map[string]any{
 			"name":       str("The place's name."),
 			"area":       str("Where it is, e.g. a neighbourhood or station."),
@@ -286,24 +285,19 @@ var toolList = []*tool{
 			"map_url":    str("A Google Maps link (https://…), if there is one."),
 			"notes":      str("Anything worth remembering: what to order, when to book."),
 			"visited_on": dateArg,
-			"stars":      starsArg,
 		}, "name"),
 		Annotations: adds,
 		run: func(c *call, args json.RawMessage) (any, error) {
 			var in struct {
 				restaurant.Fields
 				VisitedOn string `json:"visited_on"`
-				Stars     int    `json:"stars"`
 			}
 			if err := decode(args, &in); err != nil {
 				return nil, err
 			}
 			f, err := restaurant.Clean(in.Fields)
 			if err != nil {
-				return nil, asToolError(err, "restaurant")
-			}
-			if in.Stars < 0 || in.Stars > 5 {
-				return nil, toolErrorf("stars must be 0 to 5")
+				return nil, asToolError(err, "place")
 			}
 			on := ""
 			if in.VisitedOn != "" {
@@ -325,12 +319,7 @@ var toolList = []*tool{
 					return nil, err
 				}
 			}
-			if in.Stars > 0 {
-				if err := c.h.restaurants.Rate(ctx, sp, c.userID, id, in.Stars); err != nil {
-					return nil, err
-				}
-			}
-			c.log("restaurant_added", map[string]any{"name": f.Name, "been": on != "", "stars": in.Stars})
+			c.log("restaurant_added", map[string]any{"name": f.Name, "been": on != ""})
 			return c.h.restaurants.Get(ctx, sp, c.userID, id)
 		},
 	},
@@ -339,13 +328,13 @@ var toolList = []*tool{
 		Title: "Log a visit",
 		Description: "Records that you went to a place on a date: a visit, with an optional note. A want-to-go place moves to the been-there list; " +
 			"going again adds another visit (the apps list each, with its photos). Logging the same date again changes nothing.",
-		InputSchema: object(map[string]any{"restaurant_id": idArg, "visited_on": dateArg, "note": str("Optional: what you had, how it was.")}, "restaurant_id", "visited_on"),
+		InputSchema: object(map[string]any{"place_id": idArg, "visited_on": dateArg, "note": str("Optional: what you had, how it was.")}, "place_id", "visited_on"),
 		Annotations: adds,
 		run: func(c *call, args json.RawMessage) (any, error) {
 			var in struct {
-				RestaurantID int64  `json:"restaurant_id"`
-				VisitedOn    string `json:"visited_on"`
-				Note         string
+				PlaceID   int64  `json:"place_id"`
+				VisitedOn string `json:"visited_on"`
+				Note      string
 			}
 			if err := decode(args, &in); err != nil {
 				return nil, err
@@ -359,9 +348,9 @@ var toolList = []*tool{
 				return nil, err
 			}
 			ctx := c.r.Context()
-			cur, err := c.h.restaurants.Get(ctx, sp, c.userID, in.RestaurantID)
+			cur, err := c.h.restaurants.Get(ctx, sp, c.userID, in.PlaceID)
 			if err != nil {
-				return nil, asToolError(err, "restaurant")
+				return nil, asToolError(err, "place")
 			}
 			// The same day again (Claude asked twice): its note, if new, joins that visit's.
 			if i := slices.IndexFunc(cur.Visits, func(v restaurant.Visit) bool { return v.VisitedOn == on }); i >= 0 {
@@ -369,49 +358,18 @@ var toolList = []*tool{
 				if note != "" && !strings.Contains(v.Note, note) {
 					joined := strings.TrimSpace(v.Note + "\n" + note)
 					if _, joined, err = restaurant.CheckVisit(on, joined, time.Now()); err == nil {
-						if err := c.h.restaurants.UpdateVisit(ctx, sp, in.RestaurantID, v.ID, on, joined); err != nil {
-							return nil, asToolError(err, "restaurant")
+						if err := c.h.restaurants.UpdateVisit(ctx, sp, in.PlaceID, v.ID, on, joined); err != nil {
+							return nil, asToolError(err, "place")
 						}
 					}
 				}
 			} else {
-				if err := c.h.restaurants.AddVisit(ctx, sp, c.userID, in.RestaurantID, on, note); err != nil {
-					return nil, asToolError(err, "restaurant")
+				if err := c.h.restaurants.AddVisit(ctx, sp, c.userID, in.PlaceID, on, note); err != nil {
+					return nil, asToolError(err, "place")
 				}
 				c.log("visit_logged", map[string]any{"name": cur.Name, "date": on})
 			}
-			return c.h.restaurants.Get(ctx, sp, c.userID, in.RestaurantID)
-		},
-	},
-	{
-		Name:        "rate_restaurant",
-		Title:       "Rate a restaurant",
-		Description: "Sets the signed-in user's own rating of a restaurant (the other person's rating is theirs to set).",
-		InputSchema: object(map[string]any{"restaurant_id": idArg, "stars": starsArg}, "restaurant_id", "stars"),
-		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
-		run: func(c *call, args json.RawMessage) (any, error) {
-			var in struct {
-				RestaurantID int64 `json:"restaurant_id"`
-				Stars        int
-			}
-			if err := decode(args, &in); err != nil {
-				return nil, err
-			}
-			if in.Stars < 0 || in.Stars > 5 {
-				return nil, toolErrorf("stars must be 0 to 5")
-			}
-			sp, err := c.space()
-			if err != nil {
-				return nil, err
-			}
-			if err := c.h.restaurants.Rate(c.r.Context(), sp, c.userID, in.RestaurantID, in.Stars); err != nil {
-				return nil, asToolError(err, "restaurant")
-			}
-			r, err := c.h.restaurants.Get(c.r.Context(), sp, c.userID, in.RestaurantID)
-			if err == nil {
-				c.log("rated", map[string]any{"name": r.Name, "stars": in.Stars})
-			}
-			return r, err
+			return c.h.restaurants.Get(ctx, sp, c.userID, in.PlaceID)
 		},
 	},
 }
