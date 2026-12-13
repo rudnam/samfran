@@ -1,7 +1,7 @@
-// A line icon from the shared set (features/restaurants/categoryIcons.ts),
+// A line icon from the shared set (features/places/categoryIcons.ts),
 // drawn like the tab icons on a 24-unit grid with one round 2-unit stroke; the
 // Android app draws the same paths (android/core/designsystem/…/icon/Icons.kt).
-import { iconPaths } from '../features/restaurants/categoryIcons';
+import { iconPaths } from '../features/places/categoryIcons';
 
 export function Icon({ name, size = 24 }: { name: keyof typeof iconPaths; size?: number }) {
   return (

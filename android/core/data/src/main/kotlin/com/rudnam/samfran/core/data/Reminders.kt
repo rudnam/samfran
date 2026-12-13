@@ -51,7 +51,7 @@ internal interface DataModule {
     @Binds fun auth(impl: ServerAuthRepository): AuthRepository
     @Binds fun user(impl: ServerUserRepository): UserRepository
     @Binds fun updates(impl: ServerUpdateRepository): UpdateRepository
-    @Binds fun food(impl: OfflineFirstFoodRepository): FoodRepository
+    @Binds fun places(impl: OfflineFirstPlacesRepository): PlacesRepository
     @Binds fun photos(impl: AndroidPhotos): Photos
     @Binds fun shifts(impl: OfflineFirstShiftsRepository): ShiftsRepository
     @Binds fun bus(impl: OfflineFirstBusRepository): BusRepository

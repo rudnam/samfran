@@ -19,7 +19,7 @@ import javax.inject.Singleton
 
 /**
  * One answer from the server, as it came (JSON), under the key the
- * website's page cache uses for it: "restaurants", "restaurant:12",
+ * website's page cache uses for it: "places", "place:12",
  * "shifts:2026-11", "space", "bus-stop", "activity"… Screens show it at once,
  * offline too, while the repository asks the server again.
  *

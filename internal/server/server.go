@@ -23,8 +23,8 @@ import (
 	"github.com/rudnam/samfran/internal/httpx"
 	"github.com/rudnam/samfran/internal/mailer"
 	"github.com/rudnam/samfran/internal/mcp"
+	"github.com/rudnam/samfran/internal/place"
 	"github.com/rudnam/samfran/internal/push"
-	"github.com/rudnam/samfran/internal/restaurant"
 	"github.com/rudnam/samfran/internal/shift"
 	"github.com/rudnam/samfran/internal/space"
 )
@@ -66,10 +66,10 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) http.Han
 			Password: cfg.SMTPPassword, From: cfg.MailFrom}
 	}
 	spaces := space.NewStore(conn)
-	restaurants := restaurant.NewStore(conn)
+	places := place.NewStore(conn)
 	var demoFiller account.DemoFiller
 	if cfg.Demo {
-		demoFiller = demo.Filler(spaces, restaurants)
+		demoFiller = demo.Filler(spaces, places)
 	}
 	// With sign-up closed, the listed emails and anyone invited may still join.
 	signupAllowed := func(ctx context.Context, email string) (bool, error) {
@@ -106,12 +106,12 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) http.Han
 	spaceHandler.Log = activities.Log
 	spaceHandler.SecureCookies = cfg.SecureCookies
 	spaceHandler.Register(mux)
-	restaurantHandler := restaurant.NewHandler(restaurants)
-	restaurantHandler.Log = activities.Log
-	restaurantHandler.UseGoogle(cfg.GooglePlacesAPIKey, cfg.GooglePlacesURL)
-	restaurantHandler.Locate = cfg.LocatePlaces
-	restaurantHandler.MapKey = cfg.GoogleMapsBrowserKey
-	restaurantHandler.Register(mux, spaceHandler.Require)
+	placeHandler := place.NewHandler(places)
+	placeHandler.Log = activities.Log
+	placeHandler.UseGoogle(cfg.GooglePlacesAPIKey, cfg.GooglePlacesURL)
+	placeHandler.Locate = cfg.LocatePlaces
+	placeHandler.MapKey = cfg.GoogleMapsBrowserKey
+	placeHandler.Register(mux, spaceHandler.Require)
 	pushSender := cfg.Push
 	if pushSender == nil && cfg.FirebaseServiceAccount != "" {
 		if fcm, err := push.NewFCM(cfg.FirebaseServiceAccount); err == nil { // config.Load checked it
@@ -144,7 +144,7 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) http.Han
 	busHandler.Log = activities.Log
 	busHandler.SpaceOf = spaces.Of
 	busHandler.Register(mux, accounts.RequireUser)
-	mcpHandler := mcp.NewHandler(mcp.NewStore(conn), spaces, restaurants, shifts,
+	mcpHandler := mcp.NewHandler(mcp.NewStore(conn), spaces, places, shifts,
 		mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, TrustProxy: cfg.TrustProxy})
 	mcpHandler.Log = activities.Log
 	mcpHandler.Notify = notifyShifts

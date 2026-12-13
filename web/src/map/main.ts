@@ -1,12 +1,12 @@
 // The places on a Google map, in a sandboxed frame (map.html). The app
-// (features/restaurants/PlacesMap.tsx) sends the places with postMessage;
+// (features/places/PlacesMap.tsx) sends the places with postMessage;
 // this page loads Google Maps with the key it's given, puts a pin with the
 // category's icon on each place, and says which pin was tapped. It sees
 // nothing else of the app.
 //
 // The pins are drawn on an OverlayView rather than with Google's markers,
 // so they look like the app and need no Map ID.
-import { iconPaths, pinColors, type Category } from '../features/restaurants/categoryIcons';
+import { iconPaths, pinColors, type Category } from '../features/places/categoryIcons';
 
 export interface MapPlace {
   id: number;

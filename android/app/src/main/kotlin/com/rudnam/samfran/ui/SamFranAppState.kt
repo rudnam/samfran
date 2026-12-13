@@ -12,8 +12,8 @@ import androidx.navigation.compose.rememberNavController
 import com.rudnam.samfran.R
 import com.rudnam.samfran.core.designsystem.icon.SamFranIcons
 import com.rudnam.samfran.feature.bus.navigation.BusRoute
-import com.rudnam.samfran.feature.food.navigation.FoodRoute
-import com.rudnam.samfran.feature.food.navigation.PlaceFormRoute
+import com.rudnam.samfran.feature.places.navigation.PlacesRoute
+import com.rudnam.samfran.feature.places.navigation.PlaceFormRoute
 import com.rudnam.samfran.feature.shifts.navigation.ShiftsRoute
 import com.rudnam.samfran.feature.signin.navigation.SignInRoute
 import com.rudnam.samfran.feature.us.navigation.LocksRoute
@@ -21,7 +21,7 @@ import com.rudnam.samfran.feature.us.navigation.UsRoute
 
 /** The four tabs, as on the website. */
 enum class TopLevelDestination(@StringRes val label: Int, val icon: String, val route: Any) {
-    Food(R.string.tab_food, SamFranIcons.places, FoodRoute),
+    Places(R.string.tab_places, SamFranIcons.places, PlacesRoute),
     Shifts(R.string.tab_shifts, SamFranIcons.shifts, ShiftsRoute()),
     Bus(R.string.tab_bus, SamFranIcons.ride, BusRoute()),
     Us(R.string.tab_us, SamFranIcons.us, UsRoute),
@@ -59,8 +59,8 @@ class SamFranAppState(val navController: NavHostController) {
 
     fun navigateToTab(tab: TopLevelDestination) {
         navController.navigate(tab.route) {
-            // Food is the root once someone is signed in (the graph may have started on signing in).
-            popUpTo<FoodRoute> { saveState = true }
+            // Places is the root once someone is signed in (the graph may have started on signing in).
+            popUpTo<PlacesRoute> { saveState = true }
             launchSingleTop = true
             restoreState = true
         }
@@ -69,7 +69,7 @@ class SamFranAppState(val navController: NavHostController) {
     fun open(link: AppLink) {
         when (link) {
             is AppLink.Bus -> navController.navigate(BusRoute(start = link.start, stop = link.stop, pick = link.pick)) {
-                popUpTo<FoodRoute>()
+                popUpTo<PlacesRoute>()
                 launchSingleTop = !link.start && !link.pick
             }
             AppLink.Us -> navigateToTab(TopLevelDestination.Us)
@@ -104,7 +104,7 @@ class SamFranAppState(val navController: NavHostController) {
     }
 
     fun showHome() {
-        navController.navigate(FoodRoute) { popUpTo(0) { inclusive = true } }
+        navController.navigate(PlacesRoute) { popUpTo(0) { inclusive = true } }
     }
 }
 

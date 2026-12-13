@@ -38,29 +38,29 @@ func TestInviteSharesTheSpace(t *testing.T) {
 		t.Fatalf("new space: %d %+v", code, sp)
 	}
 	var added struct{ ID int64 }
-	fran.do("POST", "/api/restaurants", map[string]string{"name": "Taco Loco"}, &added)
+	fran.do("POST", "/api/places", map[string]string{"name": "Taco Loco"}, &added)
 
 	if code := fran.do("POST", "/api/space/invites", map[string]string{"email": " Sam@Example.com "}, &sp); code != 200 || len(sp.Invites) != 1 || sp.Invites[0].Email != "sam@example.com" {
 		t.Fatalf("invite: %d %+v", code, sp)
 	}
 	sam.signup("sam@example.com")
 
-	// Sam is in Fran's space and sees the same restaurants.
+	// Sam is in Fran's space and sees the same places.
 	if sam.do("GET", "/api/space", nil, &sp); len(sp.Members) != 2 || len(sp.Invites) != 0 || sp.Members[1].Email != "sam@example.com" || !sp.Members[1].Me {
 		t.Fatalf("sam's space: %+v", sp)
 	}
 	var list []struct{ Name string }
-	if sam.do("GET", "/api/restaurants", nil, &list); len(list) != 1 || list[0].Name != "Taco Loco" {
-		t.Fatalf("sam's restaurants: %+v", list)
+	if sam.do("GET", "/api/places", nil, &list); len(list) != 1 || list[0].Name != "Taco Loco" {
+		t.Fatalf("sam's places: %+v", list)
 	}
 
 	// Names show on ratings.
 	if code := sam.do("PUT", "/api/space/me", map[string]string{"name": "Sam"}, &sp); code != 200 || sp.Members[1].Name != "Sam" {
 		t.Fatalf("set name: %d %+v", code, sp)
 	}
-	sam.do("PUT", "/api/restaurants/"+itoa(added.ID)+"/rating", map[string]int{"stars": 5}, nil)
-	var r restaurantJSON
-	fran.do("GET", "/api/restaurants/"+itoa(added.ID), nil, &r)
+	sam.do("PUT", "/api/places/"+itoa(added.ID)+"/rating", map[string]int{"stars": 5}, nil)
+	var r placeJSON
+	fran.do("GET", "/api/places/"+itoa(added.ID), nil, &r)
 	if len(r.Ratings) != 1 || r.Ratings[0].Name != "Sam" || r.Ratings[0].Me {
 		t.Errorf("fran sees sam's rating as %+v", r.Ratings)
 	}
@@ -111,7 +111,7 @@ func TestDeletingAMemberKeepsTheSpace(t *testing.T) {
 	ts, conn := newTestServerDB(t, closed)
 	fran, sam := newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")
-	fran.do("POST", "/api/restaurants", map[string]string{"name": "Taco Loco"}, nil)
+	fran.do("POST", "/api/places", map[string]string{"name": "Taco Loco"}, nil)
 	fran.do("POST", "/api/space/invites", map[string]string{"email": "sam@example.com"}, nil)
 	sam.signup("sam@example.com")
 
@@ -122,15 +122,15 @@ func TestDeletingAMemberKeepsTheSpace(t *testing.T) {
 		Name    string `json:"name"`
 		AddedBy string `json:"added_by"`
 	}
-	if sam.do("GET", "/api/restaurants", nil, &list); len(list) != 1 || list[0].AddedBy != "" {
-		t.Fatalf("sam's restaurants after fran left: %+v", list)
+	if sam.do("GET", "/api/places", nil, &list); len(list) != 1 || list[0].AddedBy != "" {
+		t.Fatalf("sam's places after fran left: %+v", list)
 	}
 	// When the last member goes, so does the space and all in it.
 	sam.do("DELETE", "/api/me", map[string]string{"password": password}, nil)
 	var n int
-	conn.QueryRow(`SELECT (SELECT count(*) FROM spaces) + (SELECT count(*) FROM restaurants)`).Scan(&n)
+	conn.QueryRow(`SELECT (SELECT count(*) FROM spaces) + (SELECT count(*) FROM places)`).Scan(&n)
 	if n != 0 {
-		t.Errorf("%d spaces and restaurants left", n)
+		t.Errorf("%d spaces and places left", n)
 	}
 }
 

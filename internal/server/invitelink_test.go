@@ -25,7 +25,7 @@ func TestInviteLink(t *testing.T) {
 	fran, sam, stranger := newClient(t, ts), newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")
 	fran.do("PUT", "/api/space/me", map[string]string{"name": "Fran"}, nil)
-	fran.do("POST", "/api/restaurants", map[string]string{"name": "Taco Loco"}, nil)
+	fran.do("POST", "/api/places", map[string]string{"name": "Taco Loco"}, nil)
 
 	var link struct{ Path string }
 	if code := fran.do("POST", "/api/space/invite-link", nil, &link); code != 201 || !strings.HasPrefix(link.Path, "/join/") {
@@ -48,7 +48,7 @@ func TestInviteLink(t *testing.T) {
 	}
 	sam.signup("samantha@example.net") // any email
 	var list []struct{ Name string }
-	if sam.do("GET", "/api/restaurants", nil, &list); len(list) != 1 || list[0].Name != "Taco Loco" {
+	if sam.do("GET", "/api/places", nil, &list); len(list) != 1 || list[0].Name != "Taco Loco" {
 		t.Fatalf("sam isn't in fran's space: %+v", list)
 	}
 	if fran.do("GET", "/api/space", nil, &sp); sp.InviteLink != nil {

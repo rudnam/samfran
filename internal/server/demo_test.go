@@ -28,12 +28,12 @@ func startDemo(t *testing.T, c *client, lang string) meJSON {
 	return me
 }
 
-// restaurantsOf lists the names of the signed-in person's restaurants, in the order added.
-func restaurantsOf(t *testing.T, c *client) []string {
+// placesOf lists the names of the signed-in person's places, in the order added.
+func placesOf(t *testing.T, c *client) []string {
 	t.Helper()
 	var list []struct{ Name string }
-	if code := c.do("GET", "/api/restaurants", nil, &list); code != 200 {
-		t.Fatalf("GET /api/restaurants: %d", code)
+	if code := c.do("GET", "/api/places", nil, &list); code != 200 {
+		t.Fatalf("GET /api/places: %d", code)
 	}
 	names := make([]string, len(list))
 	for i, r := range list {
@@ -50,9 +50,9 @@ func TestDemoInJapanese(t *testing.T) {
 		t.Fatal("options don't offer the demo")
 	}
 	startDemo(t, c, "ja")
-	names := restaurantsOf(t, c)
+	names := placesOf(t, c)
 	if len(names) < 3 || names[0] != "はなび亭" {
-		t.Errorf("restaurants %q", names)
+		t.Errorf("places %q", names)
 	}
 }
 
@@ -60,9 +60,9 @@ func TestDemoInEnglish(t *testing.T) {
 	ts := newTestServer(t, withDemo)
 	c := newClient(t, ts)
 	startDemo(t, c, "en-US,en;q=0.9")
-	names := restaurantsOf(t, c)
+	names := placesOf(t, c)
 	if len(names) < 3 || names[0] != "Hanabi Grill" {
-		t.Errorf("restaurants %q", names)
+		t.Errorf("places %q", names)
 	}
 }
 
@@ -93,7 +93,7 @@ func TestDemoIsDeleted(t *testing.T) {
 		t.Errorf("%d demos; the expired one should be gone", n)
 	}
 	var orphans int
-	conn.QueryRow(`SELECT count(*) FROM restaurants WHERE space_id NOT IN (SELECT space_id FROM space_members)`).Scan(&orphans)
+	conn.QueryRow(`SELECT count(*) FROM places WHERE space_id NOT IN (SELECT space_id FROM space_members)`).Scan(&orphans)
 	if orphans != 0 {
 		t.Errorf("%d records outlived their demo", orphans)
 	}

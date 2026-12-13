@@ -58,7 +58,7 @@ object ServerText {
         "this email already has an account of its own" to "このメールアドレスはすでに別のアカウントで使われています",
         "this email is already invited by someone else" to "このメールアドレスはすでにほかの人から招待されています",
         "no such invitation" to "招待が見つかりません",
-        "no such restaurant" to "場所が見つかりません",
+        "no such place" to "場所が見つかりません",
         "no such comment" to "コメントが見つかりません",
         "a comment must be 1 to {max} characters" to "コメントは1〜{max}文字にしてください",
         "mark it as been before commenting" to "コメントするには、先に行ったことにしてください",

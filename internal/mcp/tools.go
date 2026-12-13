@@ -12,7 +12,7 @@ import (
 
 	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
-	"github.com/rudnam/samfran/internal/restaurant"
+	"github.com/rudnam/samfran/internal/place"
 	"github.com/rudnam/samfran/internal/shift"
 )
 
@@ -112,9 +112,9 @@ var (
 	idArg    = map[string]any{"type": "integer", "description": "The place's id, from list_places."}
 )
 
-// categoryArg is a place's category, one of restaurant.Categories.
+// categoryArg is a place's category, one of place.Categories.
 func categoryArg(desc string) map[string]any {
-	return map[string]any{"type": "string", "enum": restaurant.Categories, "description": desc}
+	return map[string]any{"type": "string", "enum": place.Categories, "description": desc}
 }
 
 var toolList = []*tool{
@@ -258,11 +258,11 @@ var toolList = []*tool{
 			if err != nil {
 				return nil, err
 			}
-			list, err := c.h.restaurants.List(c.r.Context(), sp, c.userID)
+			list, err := c.h.places.List(c.r.Context(), sp, c.userID)
 			if err != nil {
 				return nil, err
 			}
-			out := []restaurant.Restaurant{}
+			out := []place.Place{}
 			for _, r := range list {
 				if in.List == "been" && r.VisitCount == 0 || in.List == "want" && r.VisitCount > 0 || in.Category != "" && r.Category != in.Category {
 					continue
@@ -289,19 +289,19 @@ var toolList = []*tool{
 		Annotations: adds,
 		run: func(c *call, args json.RawMessage) (any, error) {
 			var in struct {
-				restaurant.Fields
+				place.Fields
 				VisitedOn string `json:"visited_on"`
 			}
 			if err := decode(args, &in); err != nil {
 				return nil, err
 			}
-			f, err := restaurant.Clean(in.Fields)
+			f, err := place.Clean(in.Fields)
 			if err != nil {
 				return nil, asToolError(err, "place")
 			}
 			on := ""
 			if in.VisitedOn != "" {
-				if on, _, err = restaurant.CheckVisit(in.VisitedOn, "", time.Now()); err != nil {
+				if on, _, err = place.CheckVisit(in.VisitedOn, "", time.Now()); err != nil {
 					return nil, asToolError(err, "visit")
 				}
 			}
@@ -310,17 +310,17 @@ var toolList = []*tool{
 				return nil, err
 			}
 			ctx := c.r.Context()
-			id, err := c.h.restaurants.Create(ctx, sp, c.userID, f)
+			id, err := c.h.places.Create(ctx, sp, c.userID, f)
 			if err != nil {
 				return nil, err
 			}
 			if on != "" {
-				if err := c.h.restaurants.AddVisit(ctx, sp, c.userID, id, on, ""); err != nil {
+				if err := c.h.places.AddVisit(ctx, sp, c.userID, id, on, ""); err != nil {
 					return nil, err
 				}
 			}
-			c.log("restaurant_added", map[string]any{"name": f.Name, "been": on != ""})
-			return c.h.restaurants.Get(ctx, sp, c.userID, id)
+			c.log("place_added", map[string]any{"name": f.Name, "been": on != ""})
+			return c.h.places.Get(ctx, sp, c.userID, id)
 		},
 	},
 	{
@@ -339,7 +339,7 @@ var toolList = []*tool{
 			if err := decode(args, &in); err != nil {
 				return nil, err
 			}
-			on, note, err := restaurant.CheckVisit(in.VisitedOn, in.Note, time.Now())
+			on, note, err := place.CheckVisit(in.VisitedOn, in.Note, time.Now())
 			if err != nil {
 				return nil, asToolError(err, "visit")
 			}
@@ -348,28 +348,28 @@ var toolList = []*tool{
 				return nil, err
 			}
 			ctx := c.r.Context()
-			cur, err := c.h.restaurants.Get(ctx, sp, c.userID, in.PlaceID)
+			cur, err := c.h.places.Get(ctx, sp, c.userID, in.PlaceID)
 			if err != nil {
 				return nil, asToolError(err, "place")
 			}
 			// The same day again (Claude asked twice): its note, if new, joins that visit's.
-			if i := slices.IndexFunc(cur.Visits, func(v restaurant.Visit) bool { return v.VisitedOn == on }); i >= 0 {
+			if i := slices.IndexFunc(cur.Visits, func(v place.Visit) bool { return v.VisitedOn == on }); i >= 0 {
 				v := cur.Visits[i]
 				if note != "" && !strings.Contains(v.Note, note) {
 					joined := strings.TrimSpace(v.Note + "\n" + note)
-					if _, joined, err = restaurant.CheckVisit(on, joined, time.Now()); err == nil {
-						if err := c.h.restaurants.UpdateVisit(ctx, sp, in.PlaceID, v.ID, on, joined); err != nil {
+					if _, joined, err = place.CheckVisit(on, joined, time.Now()); err == nil {
+						if err := c.h.places.UpdateVisit(ctx, sp, in.PlaceID, v.ID, on, joined); err != nil {
 							return nil, asToolError(err, "place")
 						}
 					}
 				}
 			} else {
-				if err := c.h.restaurants.AddVisit(ctx, sp, c.userID, in.PlaceID, on, note); err != nil {
+				if err := c.h.places.AddVisit(ctx, sp, c.userID, in.PlaceID, on, note); err != nil {
 					return nil, asToolError(err, "place")
 				}
 				c.log("visit_logged", map[string]any{"name": cur.Name, "date": on})
 			}
-			return c.h.restaurants.Get(ctx, sp, c.userID, in.PlaceID)
+			return c.h.places.Get(ctx, sp, c.userID, in.PlaceID)
 		},
 	},
 }

@@ -55,8 +55,8 @@ func main() {
 
 	for _, p := range places {
 		var r struct{ ID int64 }
-		me.must("POST", "/api/restaurants", map[string]string{"name": p.name, "area": p.area, "cuisine": p.cuisine, "notes": p.notes}, &r)
-		path := "/api/restaurants/" + strconv.FormatInt(r.ID, 10)
+		me.must("POST", "/api/places", map[string]string{"name": p.name, "area": p.area, "cuisine": p.cuisine, "notes": p.notes}, &r)
+		path := "/api/places/" + strconv.FormatInt(r.ID, 10)
 		for i, d := range p.daysAgo {
 			who := me
 			if i%2 == 1 {

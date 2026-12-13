@@ -67,15 +67,15 @@ type Config struct {
 	// with Claude (internal/shift).
 	AnthropicAPIKey string
 	// GooglePlacesAPIKey, when set, finds places to eat with Google Places
-	// as their names are typed (internal/restaurant/google.go).
+	// as their names are typed (internal/place/google.go).
 	GooglePlacesAPIKey string
 	// GoogleMapsBrowserKey, when set, shows the places on a Google map on
-	// the web page (web/src/features/restaurants/PlacesMap.tsx). A key for
+	// the web page (web/src/features/places/PlacesMap.tsx). A key for
 	// the Maps JavaScript API, restricted to this site's address: the
 	// browser sends it to Google, so anyone can read it.
 	GoogleMapsBrowserKey string
 	// LocatePlaces looks up where saved places are in the background, from
-	// their map link or name (internal/restaurant/locate.go). On unless
+	// their map link or name (internal/place/locate.go). On unless
 	// LOCATE_PLACES=false; the tests keep it off, so they ask no one.
 	LocatePlaces bool
 	// GooglePlacesURL is not read from the environment; tests point it at a

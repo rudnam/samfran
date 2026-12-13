@@ -132,7 +132,7 @@ class ActivityJob : JobService() {
             val who = e.who.ifEmpty { c.getString(R.string.notify_change_someone) }
             val name = e.details.name
             return when (e.kind) {
-                "restaurant_added" -> c.getString(if (e.details.been) R.string.notify_change_added_been else R.string.notify_change_added_want, who, name)
+                "place_added" -> c.getString(if (e.details.been) R.string.notify_change_added_been else R.string.notify_change_added_want, who, name)
                 "visit_logged" -> c.getString(R.string.notify_change_visit, who, name)
                 "photos_added" -> c.getString(R.string.notify_change_photos, who, name)
                 "commented" -> c.getString(R.string.notify_change_commented, who, name)

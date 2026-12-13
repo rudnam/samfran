@@ -26,7 +26,7 @@ import (
 	"github.com/rudnam/samfran/internal/account"
 	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
-	"github.com/rudnam/samfran/internal/restaurant"
+	"github.com/rudnam/samfran/internal/place"
 	"github.com/rudnam/samfran/internal/shift"
 	"github.com/rudnam/samfran/internal/space"
 )
@@ -46,19 +46,19 @@ type Handler struct {
 	cfg   Config
 	store *Store
 	// Log, if set, records changes for the Us tab's history, as made via Claude.
-	Log         func(ctx context.Context, spaceID, userID int64, via, kind string, details map[string]any)
+	Log func(ctx context.Context, spaceID, userID int64, via, kind string, details map[string]any)
 	// Notify, if set, tells phones in the space to re-sync shift reminders.
-	Notify      func(ctx context.Context, spaceID int64)
-	spaces      *space.Store
-	restaurants *restaurant.Store
-	shifts      *shift.Store
+	Notify func(ctx context.Context, spaceID int64)
+	spaces *space.Store
+	places *place.Store
+	shifts *shift.Store
 	// limit caps how often one IP address can register clients.
 	limit *httpx.RateLimiter
 }
 
 // NewHandler serves /mcp, the sign-in for MCP clients, and the token settings.
-func NewHandler(st *Store, sp *space.Store, rs *restaurant.Store, sh *shift.Store, cfg Config) *Handler {
-	return &Handler{cfg: cfg, store: st, spaces: sp, restaurants: rs, shifts: sh, limit: httpx.NewRateLimiter(10, time.Minute)}
+func NewHandler(st *Store, sp *space.Store, rs *place.Store, sh *shift.Store, cfg Config) *Handler {
+	return &Handler{cfg: cfg, store: st, spaces: sp, places: rs, shifts: sh, limit: httpx.NewRateLimiter(10, time.Minute)}
 }
 
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
@@ -223,7 +223,7 @@ func writeRPC(w http.ResponseWriter, res rpcResponse) {
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
-const instructions = `SamFran is an app for two people, who share everything in it. It keeps the places they've been to (with visits and each person's 1-5 star rating) and want to go to: restaurants, and also parks, shrines, onsen and other places to go, each in a category. It also keeps one person's work shifts.
+const instructions = `SamFran is an app for two people, who share everything in it. It keeps the places they've been to (with visits and each person's 1-5 star rating) and want to go to: places, and also parks, shrines, onsen and other places to go, each in a category. It also keeps one person's work shifts.
 
 Shifts: when the user shares a photo of a monthly shift sheet (勤務表), call get_shift_settings first, read only the row of the person named there (name_on_sheet), then show the user the whole month as a table (day, weekday, code, and the times worked out from the code) and ask them to check it against the sheet. Only after they confirm, call save_month_shifts. Never repeat anyone else's name or shifts from the sheet.
 

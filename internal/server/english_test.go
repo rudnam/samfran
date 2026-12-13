@@ -38,10 +38,10 @@ func TestPlaceEnglishNames(t *testing.T) {
 		AreaEn string `json:"area_en"`
 	}
 	var p place
-	alice.do("POST", "/api/restaurants", map[string]string{"name": "松屋", "area": "浜松市"}, &p)
+	alice.do("POST", "/api/places", map[string]string{"name": "松屋", "area": "浜松市"}, &p)
 	get := func() place {
 		var got place
-		alice.do("GET", "/api/restaurants/"+itoa(p.ID), nil, &got)
+		alice.do("GET", "/api/places/"+itoa(p.ID), nil, &got)
 		return got
 	}
 	// Looked up in the background: wait for it.
@@ -56,7 +56,7 @@ func TestPlaceEnglishNames(t *testing.T) {
 		t.Errorf("added: %+v", got)
 	}
 	// Renamed: the old English goes at once, and the new name's is looked up.
-	alice.do("PATCH", "/api/restaurants/"+itoa(p.ID), map[string]string{"name": "吉野家"}, nil)
+	alice.do("PATCH", "/api/places/"+itoa(p.ID), map[string]string{"name": "吉野家"}, nil)
 	if got := get(); got.NameEn == "Matsuya" {
 		t.Errorf("renamed, still the old English: %+v", got)
 	}

@@ -74,7 +74,7 @@ export function ConnectPage({ route, email }: { route: Route; email: string }) {
           </p>
           <ul className="connect-list">
             <li>{t('see and save the shifts, e.g. from a photo of the sheet you share with it')}</li>
-            <li>{t('see restaurants, add them, log visits, and set your rating')}</li>
+            <li>{t('see places, add them and log visits')}</li>
           </ul>
           <p className="muted small">
             {t('It can’t delete anything or see your password.')}

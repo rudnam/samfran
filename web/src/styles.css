@@ -303,7 +303,7 @@ select.language { width: auto; padding: 6px 10px; }
 .people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .people li { display: flex; align-items: center; gap: 12px; }
 
-/* ---------- Restaurant list ---------- */
+/* ---------- Place list ---------- */
 .page-head { display: flex; flex-direction: column; gap: 16px; }
 .subtitle { color: var(--muted); font-size: var(--text-small); margin-top: 2px; }
 .segmented, .tabs-seg {
@@ -343,7 +343,7 @@ select.language { width: auto; padding: 6px 10px; }
 .tile.green { background: var(--tile-green); color: var(--tile-green-ink); }
 .tile.red { background: var(--tile-red); color: var(--tile-red-ink); }
 .tile.orange { background: var(--tile-orange); color: var(--tile-orange-ink); }
-/* A place's category (features/restaurants/categories.tsx). */
+/* A place's category (features/places/categories.tsx). */
 .tile.cat-eat { background: var(--tile-orange); color: var(--tile-orange-ink); }
 .tile.cat-nature { background: var(--tile-green); color: var(--tile-green-ink); }
 .tile.cat-culture { background: var(--tile-red); color: var(--tile-red-ink); }
@@ -433,7 +433,7 @@ select.language { width: auto; padding: 6px 10px; }
   .button.add-wide { display: inline-flex; }
 }
 
-/* ---------- One restaurant ---------- */
+/* ---------- One place ---------- */
 .back { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); text-decoration: none; font-weight: 600; align-self: flex-start; padding: 6px 10px 6px 4px; margin-left: -6px; border-radius: 999px; transition: color 0.15s, background 0.15s; }
 @media (hover: hover) { .back:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); } }
 .rating-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -838,7 +838,7 @@ button.end { align-self: flex-end; }
 .device .row.spread { min-height: 44px; }
 .device select.language:focus-visible { box-shadow: 0 0 0 2.5px var(--accent-ink); }
 
-/* A place's visits (features/restaurants/Visits.tsx): each its date, note and photos. */
+/* A place's visits (features/places/Visits.tsx): each its date, note and photos. */
 button.small, a.button.small { padding: 7px 12px; font-size: var(--text-label); }
 button.danger-text { color: var(--danger); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

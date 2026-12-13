@@ -57,9 +57,9 @@ func TestPlacePhotos(t *testing.T) {
 	alice.signup("alice@example.com")
 	bob.signup("bob@example.com") // a separate space
 
-	var r restaurantJSON
-	alice.do("POST", "/api/restaurants", map[string]any{"name": "Ichiran", "visit": map[string]string{"visited_on": "2026-11-01"}}, &r)
-	path := "/api/restaurants/" + itoa(r.ID)
+	var r placeJSON
+	alice.do("POST", "/api/places", map[string]any{"name": "Ichiran", "visit": map[string]string{"visited_on": "2026-11-01"}}, &r)
+	path := "/api/places/" + itoa(r.ID)
 	visit := path + "/visits/" + itoa(r.Visits[0].ID) + "/photos"
 	if r.Cover != nil || r.PhotoCount != 0 || len(r.Visits[0].Photos) != 0 {
 		t.Fatalf("a new place has photos: %+v", r)
@@ -93,8 +93,8 @@ func TestPlacePhotos(t *testing.T) {
 	// The list shows the newest photo as the place's cover.
 	body, ct = photoForm(field("thumb", thumb), field("photo", jpegOf(5000)))
 	alice.send(visit, ct, body, nil, &r)
-	var list []restaurantJSON
-	alice.do("GET", "/api/restaurants", nil, &list)
+	var list []placeJSON
+	alice.do("GET", "/api/places", nil, &list)
 	if len(list) != 1 || list[0].PhotoCount != 2 || list[0].Cover == nil || *list[0].Cover != r.Visits[0].Photos[1].ThumbURL {
 		t.Errorf("list cover: %+v", list)
 	}
@@ -114,16 +114,16 @@ func TestPlacePhotos(t *testing.T) {
 	if code := alice.do("PUT", path+"/cover", map[string]int{"x": 20, "y": 80}, &r); code != 200 || r.CoverX != 20 || r.CoverY != 80 {
 		t.Fatalf("set cover position: %d %+v", code, r)
 	}
-	alice.do("GET", "/api/restaurants", nil, &list)
+	alice.do("GET", "/api/places", nil, &list)
 	if *list[0].Cover != p.ThumbURL || list[0].CoverX != 20 || list[0].CoverY != 80 {
 		t.Errorf("list ignores the chosen cover or position: %+v", list[0])
 	}
 	if code := bob.do("PUT", path+"/cover", map[string]int64{"photo_id": p.ID}, nil); code != 404 {
 		t.Errorf("bob sets alice's cover: %d", code)
 	}
-	var other restaurantJSON
-	alice.do("POST", "/api/restaurants", map[string]any{"name": "Afuri"}, &other)
-	if code := alice.do("PUT", "/api/restaurants/"+itoa(other.ID)+"/cover", map[string]int64{"photo_id": p.ID}, nil); code != 404 {
+	var other placeJSON
+	alice.do("POST", "/api/places", map[string]any{"name": "Afuri"}, &other)
+	if code := alice.do("PUT", "/api/places/"+itoa(other.ID)+"/cover", map[string]int64{"photo_id": p.ID}, nil); code != 404 {
 		t.Errorf("another place's photo as cover: %d", code)
 	}
 	// Two photos sent together are one change in the Us tab.

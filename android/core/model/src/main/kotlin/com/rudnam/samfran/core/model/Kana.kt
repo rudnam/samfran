@@ -5,7 +5,7 @@ import java.text.Normalizer
 /**
  * The Places list's search. What's typed, in kanji, kana or romaji, is looked
  * for in each place's texts: its name and area, each also in English (from
- * Google, internal/restaurant/english.go), its kind and notes. "まつや",
+ * Google, internal/place/english.go), its kind and notes. "まつや",
  * "マツヤ", "matsuya" and "matuya" all find 松屋, "hamamatsu" finds 浜松市,
  * "ramen" ラーメン, and "starbucks" スターバックス (by "Starbucks").
  *
@@ -13,9 +13,9 @@ import java.text.Normalizer
  * spelling romaji (shi/si, tsu/tu, chi/ti, fu/hu, ō/ou/oo) become one, and
  * long vowels, doubled letters, spaces and punctuation are dropped. Kanji are
  * read by each one's readings (kanji-readings.txt, from KANJIDIC2, kept in
- * web/src/features/restaurants/kanji/ and packed into this module), so 松屋 is
+ * web/src/features/places/kanji/ and packed into this module), so 松屋 is
  * まつ or しょう, then や or おく; any way of reading it matches. The web page
- * does the same (web/src/features/restaurants/kana.ts); keep them alike.
+ * does the same (web/src/features/places/kana.ts); keep them alike.
  */
 object Kana {
     private val rows: Map<Char, String> = buildMap {

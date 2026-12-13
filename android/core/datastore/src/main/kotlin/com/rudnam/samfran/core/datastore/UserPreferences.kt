@@ -35,7 +35,7 @@ data class UserPreferences(
     val shiftsAsList: Boolean = false,
     /** The Places tab shows only this category ([com.rudnam.samfran.core.model.PlaceCategory.key]); empty for all. */
     val placesCategory: String = "",
-    /** How the Places tab orders the list (PlaceOrder.key, in feature/food); empty for newest first. */
+    /** How the Places tab orders the list (PlaceOrder.key, in feature/places); empty for newest first. */
     val placesOrder: String = "",
     /** The Places tab shows them on a map, rather than as a list. */
     val placesOnMap: Boolean = false,

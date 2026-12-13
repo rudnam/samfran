@@ -5,7 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.rudnam.samfran.core.database.SamFranDatabase
 import com.rudnam.samfran.core.datastore.SessionStore
-import com.rudnam.samfran.core.model.RestaurantFields
+import com.rudnam.samfran.core.model.PlaceFields
 import com.rudnam.samfran.core.network.AuthInterceptor
 import com.rudnam.samfran.core.network.SamFranNetwork
 import com.rudnam.samfran.core.network.Server
@@ -76,68 +76,68 @@ class OfflineFirstRepositoryTest {
 
     @Test
     fun `the list is asked for as the app, kept, and still there offline`() = runTest(UnconfinedTestDispatcher()) {
-        val food = OfflineFirstFoodRepository(network, documents, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        val places = OfflineFirstPlacesRepository(network, documents, backgroundScope, UnconfinedTestDispatcher(testScheduler))
         answer(body = list)
-        assertEquals(Outcome.Done(Unit), food.refresh())
+        assertEquals(Outcome.Done(Unit), places.refresh())
         val request = server.takeRequest()
-        assertEquals("/api/restaurants", request.url.encodedPath)
+        assertEquals("/api/places", request.url.encodedPath)
         assertEquals("Bearer tok", request.headers["Authorization"])
         assertEquals("android", request.headers["X-App-Client"])
         assertEquals("ja", request.headers["Accept-Language"])
 
-        val kept = food.restaurants.first()!!
+        val kept = places.all.first()!!
         assertEquals(listOf("Hanabi Grill", "Sushi Kiyo"), kept.map { it.name })
         assertEquals(LocalDate.of(2026, 11, 14), kept[0].lastVisit)
         assertEquals("harami", kept[0].visitNotes.single().note)
 
         server.close() // offline
-        assertEquals(Outcome.Offline, food.refresh())
-        assertEquals(2, food.restaurants.first()!!.size)
+        assertEquals(Outcome.Offline, places.refresh())
+        assertEquals(2, places.all.first()!!.size)
     }
 
     @Test
     fun `a change keeps the server's answer, in the list too`() = runTest(UnconfinedTestDispatcher()) {
-        val food = OfflineFirstFoodRepository(network, documents, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        val places = OfflineFirstPlacesRepository(network, documents, backgroundScope, UnconfinedTestDispatcher(testScheduler))
         answer(body = list)
-        food.refresh()
+        places.refresh()
         server.takeRequest()
         answer(body = """{"id":15,"name":"Sushi Kiyo","visit_count":1,"last_visit":"2026-11-16","ratings":[],"visits":[{"id":3,"visited_on":"2026-11-16","note":"omakase","added_by":"Fran"}]}""")
         answer(body = list) // the list asked for again afterwards
-        val r = food.setBeen(15, LocalDate.of(2026, 11, 16))
+        val r = places.setBeen(15, LocalDate.of(2026, 11, 16))
         assertTrue(r is Outcome.Done)
         val sent = server.takeRequest()
         assertEquals("PUT", sent.method)
-        assertEquals("/api/restaurants/15/been", sent.url.encodedPath)
+        assertEquals("/api/places/15/been", sent.url.encodedPath)
         assertEquals("""{"visited_on":"2026-11-16"}""", sent.body?.utf8())
-        assertEquals(LocalDate.of(2026, 11, 16), food.restaurant(15).first()?.lastVisit)
-        assertEquals("omakase", food.restaurant(15).first()?.visits?.single()?.note)
+        assertEquals(LocalDate.of(2026, 11, 16), places.place(15).first()?.lastVisit)
+        assertEquals("omakase", places.place(15).first()?.visits?.single()?.note)
     }
 
     @Test
     fun `a comment is sent trimmed and the place comes back with it`() = runTest(UnconfinedTestDispatcher()) {
-        val food = OfflineFirstFoodRepository(network, documents, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        val places = OfflineFirstPlacesRepository(network, documents, backgroundScope, UnconfinedTestDispatcher(testScheduler))
         answer(body = list)
-        food.refresh()
+        places.refresh()
         server.takeRequest()
         answer(body = """{"id":15,"name":"Sushi Kiyo","visit_count":1,"last_visit":"2026-11-16","ratings":[],"comments":[{"id":4,"body":"So fresh","by":"Fran","me":true,"created_at":"2026-11-16T12:00:00Z"}]}""")
-        val r = food.addComment(15, "  So fresh ")
+        val r = places.addComment(15, "  So fresh ")
         assertTrue(r is Outcome.Done)
         val sent = server.takeRequest()
         assertEquals("POST", sent.method)
-        assertEquals("/api/restaurants/15/comments", sent.url.encodedPath)
+        assertEquals("/api/places/15/comments", sent.url.encodedPath)
         assertEquals("""{"body":"So fresh"}""", sent.body?.utf8())
-        val c = food.restaurant(15).first()!!.comments.single()
+        val c = places.place(15).first()!!.comments.single()
         assertEquals(listOf("So fresh", "Fran"), listOf(c.body, c.by))
         assertTrue(c.me)
         // The list keeps its summary: no comments in it.
-        assertTrue(food.restaurants.first()!!.first { it.id == 15L }.comments.isEmpty())
+        assertTrue(places.all.first()!!.first { it.id == 15L }.comments.isEmpty())
     }
 
     @Test
     fun `a refusal says why, in the server's words`() = runTest(UnconfinedTestDispatcher()) {
-        val food = OfflineFirstFoodRepository(network, documents, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        val places = OfflineFirstPlacesRepository(network, documents, backgroundScope, UnconfinedTestDispatcher(testScheduler))
         answer(400, """{"error":"a name must be 1 to 200 characters"}""")
-        assertEquals(Outcome.Refused("a name must be 1 to 200 characters"), food.create(RestaurantFields(name = ""), null, 0))
+        assertEquals(Outcome.Refused("a name must be 1 to 200 characters"), places.create(PlaceFields(name = ""), null, 0))
     }
 
     @Test

@@ -42,8 +42,8 @@ class Documents @Inject internal constructor(
 
 /** The documents' keys, the website's page cache's (web/src/cache.ts, useCached). */
 internal object Keys {
-    const val RESTAURANTS = "restaurants"
-    fun restaurant(id: Long) = "restaurant:$id"
+    const val PLACES = "places"
+    fun place(id: Long) = "place:$id"
     /** "" for the current month, which the server picks in the shifts' time zone. */
     fun shifts(month: String) = "shifts:$month"
     const val SHIFT_SETTINGS = "shift-settings"

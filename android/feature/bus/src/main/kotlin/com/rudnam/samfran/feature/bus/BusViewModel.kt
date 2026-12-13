@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.rudnam.samfran.core.data.BusAlarm
 import com.rudnam.samfran.core.data.BusRepository
-import com.rudnam.samfran.core.data.FoodRepository
+import com.rudnam.samfran.core.data.PlacesRepository
 import com.rudnam.samfran.core.data.Outcome
 import com.rudnam.samfran.core.data.Reminders
 import com.rudnam.samfran.core.data.ShiftsRepository
@@ -215,7 +215,7 @@ interface BusActions {
 class BusViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val bus: BusRepository,
-    private val food: FoodRepository,
+    private val places: PlacesRepository,
     private val alarm: BusAlarm,
     private val reminders: Reminders,
     private val shifts: ShiftsRepository,
@@ -466,7 +466,7 @@ class BusViewModel @Inject constructor(
         if (link.isEmpty() || local.value.search.busy) return
         search { it.copy(busy = true, problem = null) }
         viewModelScope.launch {
-            val r = food.lookup(link, position = true)
+            val r = places.lookup(link, position = true)
             search { f ->
                 when {
                     r !is Outcome.Done -> f.copy(busy = false, problem = StopProblem.Server(r))

@@ -4,7 +4,7 @@ import com.rudnam.samfran.core.data.ActivityRepository
 import com.rudnam.samfran.core.data.AuthRepository
 import com.rudnam.samfran.core.data.BusAlarm
 import com.rudnam.samfran.core.data.BusRepository
-import com.rudnam.samfran.core.data.FoodRepository
+import com.rudnam.samfran.core.data.PlacesRepository
 import com.rudnam.samfran.core.data.PickedPhoto
 import com.rudnam.samfran.core.data.Photos
 import com.rudnam.samfran.core.data.UnreadablePhotoException
@@ -35,8 +35,8 @@ import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.McpToken
 import com.rudnam.samfran.core.model.Me
 import com.rudnam.samfran.core.model.ReadProgress
-import com.rudnam.samfran.core.model.Restaurant
-import com.rudnam.samfran.core.model.RestaurantFields
+import com.rudnam.samfran.core.model.Place
+import com.rudnam.samfran.core.model.PlaceFields
 import com.rudnam.samfran.core.model.ShiftCoworker
 import com.rudnam.samfran.core.model.ShiftDay
 import com.rudnam.samfran.core.model.ShiftMonth
@@ -100,24 +100,24 @@ class FakeUpdateRepository(var update: AppUpdate? = null) : UpdateRepository {
     }
 }
 
-class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : FoodRepository {
+class FakePlacesRepository(places: List<Place>? = Samples.places) : PlacesRepository {
     val list = MutableStateFlow(places)
     var next: Outcome<Nothing>? = null
     var lookupName = ""
     var lookupArea = ""
     var lookupCategory: com.rudnam.samfran.core.model.PlaceCategory? = null
     var lookupFood = ""
-    var places: List<com.rudnam.samfran.core.model.FoundPlace> = Samples.places
+    var found: List<com.rudnam.samfran.core.model.FoundPlace> = Samples.found
     private var nextId = 100L
 
-    override val restaurants: Flow<List<Restaurant>?> = list
+    override val all: Flow<List<Place>?> = list
     override suspend fun refresh(): Outcome<Unit> = next ?: Outcome.Done(Unit)
-    override fun restaurant(id: Long): Flow<Restaurant?> = list.map { l -> l?.firstOrNull { it.id == id } }
-    override suspend fun refresh(id: Long): Outcome<Restaurant> = next ?: find(id)
+    override fun place(id: Long): Flow<Place?> = list.map { l -> l?.firstOrNull { it.id == id } }
+    override suspend fun refresh(id: Long): Outcome<Place> = next ?: find(id)
 
-    override suspend fun create(fields: RestaurantFields, visitedOn: LocalDate?, stars: Int): Outcome<Restaurant> {
+    override suspend fun create(fields: PlaceFields, visitedOn: LocalDate?, stars: Int): Outcome<Place> {
         next?.let { return it }
-        val r = Restaurant(
+        val r = Place(
             nextId++, fields.name, fields.area, fields.cuisine, category = fields.category, mapUrl = fields.mapUrl, notes = fields.notes,
             visitCount = if (visitedOn != null) 1 else 0, lastVisit = visitedOn,
             ratings = if (stars > 0 && visitedOn != null) listOf(com.rudnam.samfran.core.model.Rating("Fran", true, stars)) else emptyList(),
@@ -127,7 +127,7 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
         return Outcome.Done(r)
     }
 
-    override suspend fun update(id: Long, fields: RestaurantFields) = change(id) {
+    override suspend fun update(id: Long, fields: PlaceFields) = change(id) {
         it.copy(name = fields.name, area = fields.area, cuisine = fields.cuisine, category = fields.category, mapUrl = fields.mapUrl, notes = fields.notes)
     }
 
@@ -195,7 +195,7 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
     private val chosenCoverPos = mutableMapOf<Long, Pair<Int, Int>>()
 
     /** With these visits, and the cover (the chosen one, else the newest) and count they make. */
-    private fun Restaurant.withPhotos(visits: List<Visit>): Restaurant {
+    private fun Place.withPhotos(visits: List<Visit>): Place {
         val all = visits.flatMap { it.photos }
         val chosen = all.firstOrNull { p -> p.id == chosenCovers[id] }
         val c = chosen ?: all.maxByOrNull { it.id }
@@ -255,19 +255,19 @@ class FakeFoodRepository(places: List<Restaurant>? = Samples.restaurants) : Food
     override suspend fun search(query: String, near: Pair<Double, Double>?, session: String): Outcome<List<com.rudnam.samfran.core.model.FoundPlace>> {
         sessions += session
         searchedNear = near
-        return next ?: Outcome.Done(places.filter { it.name.contains(query, ignoreCase = true) })
+        return next ?: Outcome.Done(found.filter { it.name.contains(query, ignoreCase = true) })
     }
 
-    override suspend fun place(placeId: String, session: String): Outcome<com.rudnam.samfran.core.model.FoundPlace> {
+    override suspend fun googlePlace(placeId: String, session: String): Outcome<com.rudnam.samfran.core.model.FoundPlace> {
         sessions += session
         return next ?: details[placeId]?.let { Outcome.Done(it) } ?: Outcome.Refused("no such place")
     }
 
-    private fun find(id: Long): Outcome<Restaurant> = list.value?.firstOrNull { it.id == id }?.let { Outcome.Done(it) } ?: Outcome.Refused("no such restaurant")
+    private fun find(id: Long): Outcome<Place> = list.value?.firstOrNull { it.id == id }?.let { Outcome.Done(it) } ?: Outcome.Refused("no such place")
 
-    private fun change(id: Long, f: (Restaurant) -> Restaurant): Outcome<Restaurant> {
+    private fun change(id: Long, f: (Place) -> Place): Outcome<Place> {
         next?.let { return it }
-        val r = list.value?.firstOrNull { it.id == id } ?: return Outcome.Refused("no such restaurant")
+        val r = list.value?.firstOrNull { it.id == id } ?: return Outcome.Refused("no such place")
         val fresh = f(r)
         list.value = list.value?.map { if (it.id == id) fresh else it }
         return Outcome.Done(fresh)
