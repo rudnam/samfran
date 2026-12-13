@@ -58,4 +58,5 @@ internal interface DataModule {
     @Binds fun space(impl: OfflineFirstSpaceRepository): SpaceRepository
     @Binds fun activity(impl: OfflineFirstActivityRepository): ActivityRepository
     @Binds fun locks(impl: OfflineFirstLocksRepository): LocksRepository
+    @Binds fun wrapped(impl: ServerWrappedRepository): WrappedRepository
 }

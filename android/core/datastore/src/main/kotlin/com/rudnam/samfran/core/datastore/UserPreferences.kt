@@ -39,6 +39,8 @@ data class UserPreferences(
     val placesOrder: String = "",
     /** The Places tab shows them on a map, rather than as a list. */
     val placesOnMap: Boolean = false,
+    /** The newest year whose recap opened by itself on this phone (the Places tab, in January); 0 for none. */
+    val wrappedOpened: Int = 0,
 )
 
 /** The user's choices about this phone's app, kept on the phone. */
@@ -56,6 +58,7 @@ class UserPreferencesRepository @Inject constructor(
             // Before the order menu there was only a Nearby switch: a phone that had it on opens on Nearby.
             placesOrder = p[PLACES_ORDER] ?: if (p[PLACES_NEARBY] == true) "nearby" else "",
             placesOnMap = p[PLACES_ON_MAP] ?: false,
+            wrappedOpened = p[WRAPPED_OPENED] ?: 0,
         )
     }
 
@@ -90,6 +93,10 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[PLACES_ON_MAP] = onMap }
     }
 
+    suspend fun setWrappedOpened(year: Int) {
+        dataStore.edit { it[WRAPPED_OPENED] = year }
+    }
+
     /** Who was signed in when the server last said, so the app can show it offline; null once they sign out. */
     val me: Flow<Me?> = dataStore.data.map { p ->
         p[ME_EMAIL]?.let { Me(it, hasPassword = p[ME_PASSWORD] ?: true, confirmEmail = p[ME_CONFIRM] ?: false, demo = p[ME_DEMO] ?: false) }
@@ -122,6 +129,7 @@ class UserPreferencesRepository @Inject constructor(
         val PLACES_NEARBY = booleanPreferencesKey("places_nearby")
         val PLACES_ORDER = stringPreferencesKey("places_order")
         val PLACES_ON_MAP = booleanPreferencesKey("places_on_map")
+        val WRAPPED_OPENED = intPreferencesKey("wrapped_opened")
         val ME_EMAIL = stringPreferencesKey("me_email")
         val ME_PASSWORD = booleanPreferencesKey("me_has_password")
         val ME_DEMO = booleanPreferencesKey("me_demo")
