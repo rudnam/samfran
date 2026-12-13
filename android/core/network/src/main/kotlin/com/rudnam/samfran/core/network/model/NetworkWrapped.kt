@@ -65,7 +65,7 @@ data class NetworkCounted(val name: String, val count: Int)
 data class NetworkWords(val text: String, val by: String = "", val place: String = "", val on: String)
 
 @Serializable
-data class NetworkMusic(val url: String, @SerialName("start_ms") val startMs: Int = 0, val version: Long = 0)
+data class NetworkMusic(val url: String, @SerialName("start_ms") val startMs: Int = 0, val version: Long = 0, val mine: Boolean = false)
 
 fun NetworkWrapped.asModel() = Wrapped(
     year = year,
@@ -88,7 +88,7 @@ fun NetworkWrapped.asModel() = Wrapped(
     last = last?.asModel(),
     want = want,
     next = next,
-    music = music?.let { WrappedMusic(onServer(it.url), it.startMs, it.version) },
+    music = music?.let { WrappedMusic(onServer(it.url), it.startMs, it.version, it.mine) },
 )
 
 private fun NetworkWrappedStop.asModel() = WrappedStop(

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -94,6 +95,22 @@ class WrappedCardViewModel @Inject constructor(
             if (recap.places == 0) return@launch
             val opened = wrapped.opened.first()
             local.value = WrappedCardState(year, recap.collage.take(3).map { it.thumbUrl }, opensItself = opened < year)
+        }
+    }
+
+    private val peeks = kotlinx.coroutines.channels.Channel<Int>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
+    /** The years to open early, for the one who uploaded their song. */
+    val peek: kotlinx.coroutines.flow.Flow<Int> = peeks.receiveAsFlow()
+
+    /**
+     * A look at [year] before it's shown: only for the one who uploaded its
+     * song, so it stays a surprise for the other. For anyone else, nothing happens.
+     */
+    fun peek(year: Int) {
+        viewModelScope.launch {
+            val recap = (wrapped.year(year) as? Outcome.Done)?.value ?: return@launch
+            if (recap.music?.mine == true) peeks.send(year)
         }
     }
 

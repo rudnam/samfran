@@ -55,5 +55,9 @@ data class WrappedDay(val on: LocalDate, val stops: List<WrappedStop>)
 /** Something one of them wrote: a visit's note, a place's notes or a comment. */
 data class WrappedWords(val text: String, val by: String, val place: String, val on: LocalDate)
 
-/** The year's song (a full address), played from [startMs]; [version] changes with a new one. */
-data class WrappedMusic(val url: String, val startMs: Int, val version: Long)
+/**
+ * The year's song (a full address), played from [startMs]; [version] changes
+ * with a new one. [mine]: the signed-in person uploaded it, so they may look
+ * at the recap before New Year's Day.
+ */
+data class WrappedMusic(val url: String, val startMs: Int, val version: Long, val mine: Boolean = false)

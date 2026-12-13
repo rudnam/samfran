@@ -9,6 +9,7 @@ import com.rudnam.samfran.feature.places.wrapped.WrappedCardViewModel
 import com.rudnam.samfran.feature.places.wrapped.leaves
 import com.rudnam.samfran.feature.places.wrapped.routeTimes
 import com.rudnam.samfran.feature.places.wrapped.located
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,6 +57,22 @@ class WrappedTest {
         assertNull(WrappedCardViewModel(FakeWrappedRepository(), at("2027-02-01T03:00:00Z")).state.value.year)
         val empty = FakeWrappedRepository(Outcome.Done(SampleWrapped.year.copy(places = 0)))
         assertNull(WrappedCardViewModel(empty, at("2027-01-02T03:00:00Z")).state.value.year)
+    }
+
+    @Test
+    fun `before New Year's Day only the one who uploaded the song can look`() = runTest {
+        val song = com.rudnam.samfran.core.model.WrappedMusic("https://example.com/song", 0, 1)
+        val opened = mutableListOf<Int>()
+
+        val hers = WrappedCardViewModel(FakeWrappedRepository(Outcome.Done(SampleWrapped.year.copy(music = song))), at("2026-12-13T03:00:00Z"))
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { hers.peek.collect { opened += it } }
+        hers.peek(2026)
+        assertEquals(emptyList<Int>(), opened)
+
+        val his = WrappedCardViewModel(FakeWrappedRepository(Outcome.Done(SampleWrapped.year.copy(music = song.copy(mine = true)))), at("2026-12-13T03:00:00Z"))
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { his.peek.collect { opened += it } }
+        his.peek(2026)
+        assertEquals(listOf(2026), opened)
     }
 
     @Test

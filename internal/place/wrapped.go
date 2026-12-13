@@ -131,6 +131,10 @@ type Music struct {
 	URL     string `json:"url"`
 	StartMs int    `json:"start_ms"`
 	Version int64  `json:"version"`
+	// Mine: the one asking uploaded it. Before New Year's Day only they
+	// can open the recap in the app, to see it before it's a surprise.
+	Mine bool `json:"mine"`
+	by   int64
 }
 
 // yearVisit is a visit in the year with what's needed of its place.
@@ -297,7 +301,7 @@ func (s *Store) Wrapped(ctx context.Context, spaceID int64, year int) (Wrapped, 
 	}
 	m, err := s.music(ctx, spaceID, year)
 	if err == nil {
-		w.Music = &Music{URL: musicURL(year), StartMs: m.startMs, Version: m.updated.Unix()}
+		w.Music = &Music{URL: musicURL(year), StartMs: m.startMs, Version: m.updated.Unix(), by: m.addedBy}
 	} else if !errors.Is(err, db.ErrNotFound) {
 		return w, err
 	}
@@ -409,12 +413,15 @@ type musicInfo struct {
 	size        int64
 	startMs     int
 	updated     time.Time
+	addedBy     int64 // 0 once they've left
 }
 
 func (s *Store) music(ctx context.Context, spaceID int64, year int) (musicInfo, error) {
 	var m musicInfo
-	err := s.db.QueryRowContext(ctx, `SELECT content_type, size, start_ms, updated_at FROM wrapped_music WHERE space_id = $1 AND year = $2`,
-		spaceID, year).Scan(&m.contentType, &m.size, &m.startMs, &m.updated)
+	var by sql.NullInt64
+	err := s.db.QueryRowContext(ctx, `SELECT content_type, size, start_ms, updated_at, added_by FROM wrapped_music WHERE space_id = $1 AND year = $2`,
+		spaceID, year).Scan(&m.contentType, &m.size, &m.startMs, &m.updated, &by)
+	m.addedBy = by.Int64
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, db.ErrNotFound
 	}
@@ -532,6 +539,9 @@ func (h *Handler) wrapped(w http.ResponseWriter, r *http.Request) error {
 	out, err := h.store.Wrapped(r.Context(), space.SpaceFrom(r), year)
 	if err != nil {
 		return err
+	}
+	if out.Music != nil {
+		out.Music.Mine = out.Music.by == account.UserFrom(r).ID
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 	return nil

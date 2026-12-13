@@ -99,6 +99,7 @@ internal fun PlacesListDestination(navigation: PlacesNavigation, viewModel: Plac
             navigation.openWrapped(year)
         }
     }
+    LaunchedEffect(recap) { recap.peek.collect { navigation.openWrapped(it) } }
     PlacesListScreen(
         state,
         viewModel,
@@ -112,8 +113,8 @@ internal fun PlacesListDestination(navigation: PlacesNavigation, viewModel: Plac
                 }
             }
         },
-        // Held, the title opens this year's recap so far: a look before it's shown on New Year's Day.
-        onTitleHeld = { navigation.openWrapped(com.rudnam.samfran.feature.places.wrapped.yearSoFar(state.today)) },
+        // Held, the title opens this year's recap so far, for the one who uploaded its song: a look before New Year's Day.
+        onTitleHeld = { recap.peek(com.rudnam.samfran.feature.places.wrapped.yearSoFar(state.today)) },
     )
 }
 

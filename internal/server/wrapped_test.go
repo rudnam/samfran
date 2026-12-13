@@ -57,6 +57,7 @@ type wrappedJSON struct {
 		URL     string `json:"url"`
 		StartMs int    `json:"start_ms"`
 		Version int64  `json:"version"`
+		Mine    bool   `json:"mine"`
 	} `json:"music"`
 }
 
@@ -182,6 +183,15 @@ func TestWrappedMusic(t *testing.T) {
 	sam.do("GET", "/api/wrapped/2026", nil, &w)
 	if w.Music == nil || w.Music.URL != "/api/wrapped/2026/music" || w.Music.StartMs != 65500 || w.Music.Version == 0 {
 		t.Fatalf("music: %+v", w.Music)
+	}
+	// Only the one who uploaded it may look before New Year's Day (the app reads this).
+	if w.Music.Mine {
+		t.Error("sam's answer says the song is hers")
+	}
+	var mine wrappedJSON
+	fran.do("GET", "/api/wrapped/2026", nil, &mine)
+	if mine.Music == nil || !mine.Music.Mine {
+		t.Errorf("fran's answer: %+v", mine.Music)
 	}
 	code, h, got := sam.getBytes(w.Music.URL)
 	if code != 200 || !bytes.Equal(got, song) || h.Get("Content-Type") != "audio/mpeg" {
