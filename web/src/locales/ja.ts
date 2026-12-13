@@ -654,4 +654,6 @@ export const jaServer = {
   'start must be seconds, or minutes:seconds': '開始位置は秒数か「分:秒」で入力してください',
   'start must be within the first hour': '開始位置は最初の1時間以内にしてください',
   'start_ms must be within the first hour': '開始位置は最初の1時間以内にしてください',
+  'no song was sent': '曲が送られていません',
+  'no such year': 'その年はありません',
 } as const;

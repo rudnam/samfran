@@ -178,7 +178,7 @@ fun WrappedStory(
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         val before = controller?.isAppearanceLightStatusBars
         controller?.isAppearanceLightStatusBars = leaf.light
-        onDispose { if (before != null) controller?.isAppearanceLightStatusBars = before }
+        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
     }
 
     Song(song, w.music?.startMs ?: 0, playing, muted, round)

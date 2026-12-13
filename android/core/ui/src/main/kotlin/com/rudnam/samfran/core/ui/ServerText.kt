@@ -137,6 +137,15 @@ object ServerText {
         "a thumbnail must be at most {max} KB" to "サムネイルは{max}KBまでです",
         "the thumbnail must be a JPEG, PNG or WebP picture" to "サムネイルはJPEG・PNG・WebPの画像にしてください",
         "invalid meal reminder time" to "食事リマインダーの時刻が正しくありません",
+        "a song must be at most {max} MB" to "曲は{max}MBまでです",
+        "no song for that year" to "その年の曲はありません",
+        "send an MP3, M4A, OGG, WAV or FLAC file" to "MP3・M4A・OGG・WAV・FLACのファイルを送ってください",
+        "the song didn't arrive whole; try again" to "曲が途中で切れました。もう一度お試しください",
+        "start must be seconds, or minutes:seconds" to "開始位置は秒数か「分:秒」で入力してください",
+        "start must be within the first hour" to "開始位置は最初の1時間以内にしてください",
+        "start_ms must be within the first hour" to "開始位置は最初の1時間以内にしてください",
+        "no song was sent" to "曲が送られていません",
+        "no such year" to "その年はありません",
     )
 }
 
