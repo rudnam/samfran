@@ -107,7 +107,7 @@ class LockWatcher : Service() {
         val today = LocalDate.now(zone)
         val yesterday = today.minusDays(1)
         val start = yesterday.atStartOfDay(zone).toInstant().toEpochMilli()
-        val events = buildList {
+        val events = buildList<AppEvent> {
             // An hour earlier, to know what was already in front at midnight.
             val q = getSystemService(UsageStatsManager::class.java).queryEvents(start - 3_600_000, now)
             val e = UsageEvents.Event()
