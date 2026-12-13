@@ -76,7 +76,7 @@ object Samples {
         Place(23, "Umegashima Onsen", "Aoi", "Onsen", category = PlaceCategory.Relax, addedBy = "Sam"),
     )
 
-    val found = listOf(
+    val foundPlaces = listOf(
         com.rudnam.samfran.core.model.FoundPlace("すき家 静岡駅南店", "静岡市駿河区", "南町", "fast_food", 34.968, 138.389, category = PlaceCategory.Eat, meters = 650),
         com.rudnam.samfran.core.model.FoundPlace("すき家 葵区役所前店", "静岡市葵区", "追手町", "fast_food", 34.976, 138.383, category = PlaceCategory.Eat, meters = 1200),
         com.rudnam.samfran.core.model.FoundPlace("Hanabi Grill", "静岡市葵区", "紺屋町", "restaurant", 34.972, 138.387, category = PlaceCategory.Eat, meters = 900),

@@ -390,7 +390,7 @@ class PlacesViewModelTest {
         // What they typed in Kind stays when they pick a place.
         val typed = PlaceFormViewModel(SavedStateHandle(PlaceFormRoute()), places, bus, alarm, clock)
         typed.set(com.rudnam.samfran.core.model.PlaceFields(cuisine = "Gyudon"))
-        typed.pick(com.rudnam.samfran.core.testing.Samples.found[1], "Fast food")
+        typed.pick(com.rudnam.samfran.core.testing.Samples.foundPlaces[1], "Fast food")
         assertEquals("Gyudon", typed.state.value.fields?.cuisine)
 
         val again = PlaceFormViewModel(SavedStateHandle(PlaceFormRoute()), places, bus, alarm, clock)
@@ -439,7 +439,7 @@ class PlacesViewModelTest {
 
     @Test
     fun `a picked place sets the category, unless one was picked by hand, and it's saved`() = runTest {
-        val park = com.rudnam.samfran.core.testing.Samples.found.first { it.category == PlaceCategory.Nature }
+        val park = com.rudnam.samfran.core.testing.Samples.foundPlaces.first { it.category == PlaceCategory.Nature }
         val vm = PlaceFormViewModel(SavedStateHandle(PlaceFormRoute(want = true)), places, bus, alarm, clock)
         assertEquals(PlaceCategory.Eat, vm.state.value.fields?.category)
         vm.pick(park, "Park")

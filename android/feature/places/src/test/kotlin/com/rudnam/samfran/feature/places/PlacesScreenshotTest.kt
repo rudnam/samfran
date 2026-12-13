@@ -176,7 +176,7 @@ class PlacesScreenshotTest {
     @Test
     fun addBySearching() = shot("add-search") {
         PlaceFormScreen(
-            PlaceFormUiState(fields = PlaceFields(name = "すき"), query = "すき", found = Samples.found, saved = Samples.places, today = today),
+            PlaceFormUiState(fields = PlaceFields(name = "すき"), query = "すき", found = Samples.foundPlaces, saved = Samples.places, today = today),
             form, {}, {},
         )
     }
@@ -185,7 +185,7 @@ class PlacesScreenshotTest {
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
     fun addPickedJapanese() = shot("add-picked-ja") {
         PlaceFormScreen(
-            PlaceFormUiState(fields = PlaceFields(name = "すき家 静岡駅南店", area = "静岡市駿河区"), picked = Samples.found.first(), today = today, visitedOn = today),
+            PlaceFormUiState(fields = PlaceFields(name = "すき家 静岡駅南店", area = "静岡市駿河区"), picked = Samples.foundPlaces.first(), today = today, visitedOn = today),
             form, {}, {},
         )
     }
@@ -195,7 +195,7 @@ class PlacesScreenshotTest {
         PlaceFormScreen(
             PlaceFormUiState(
                 fields = PlaceFields(name = "駿府城公園", area = "静岡市葵区", cuisine = "Park", category = PlaceCategory.Nature),
-                picked = Samples.found.first { it.category == PlaceCategory.Nature }, been = false, today = today, visitedOn = today,
+                picked = Samples.foundPlaces.first { it.category == PlaceCategory.Nature }, been = false, today = today, visitedOn = today,
             ),
             form, {}, {},
         )

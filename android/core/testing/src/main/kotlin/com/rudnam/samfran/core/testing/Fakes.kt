@@ -107,7 +107,7 @@ class FakePlacesRepository(places: List<Place>? = Samples.places) : PlacesReposi
     var lookupArea = ""
     var lookupCategory: com.rudnam.samfran.core.model.PlaceCategory? = null
     var lookupFood = ""
-    var found: List<com.rudnam.samfran.core.model.FoundPlace> = Samples.found
+    var found: List<com.rudnam.samfran.core.model.FoundPlace> = Samples.foundPlaces
     private var nextId = 100L
 
     override val all: Flow<List<Place>?> = list
