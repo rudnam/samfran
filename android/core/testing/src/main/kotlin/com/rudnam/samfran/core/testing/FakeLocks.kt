@@ -11,10 +11,12 @@ import com.rudnam.samfran.core.model.LockRequest
 import com.rudnam.samfran.core.model.LockRequestKind
 import com.rudnam.samfran.core.model.LockRequestStatus
 import com.rudnam.samfran.core.model.LockSetup
+import com.rudnam.samfran.core.model.LockUsage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
+import java.time.LocalDate
 
 /** Locked apps for tests: Fran has locked Instagram and TikTok; Sam has locked YouTube and asks to open it. */
 object LockSamples {
@@ -63,7 +65,26 @@ object LockSamples {
         requests = listOf(samAsks, franAsks, franAllowed, franDenied, samOverride),
         partner = "Sam",
         phones = listOf(LockPhone(mine = false, owner = "Sam", covering = true, usageAccess = true, overlay = true, watching = true, reason = "", checkedAt = now.minusSeconds(420), quiet = false)),
+        usage = usage(),
     )
+
+    /** Screen time from last Monday (16 November) to today (Wednesday 25 November). */
+    private fun usage(): List<LockUsage> {
+        val today = LocalDate.of(2026, 11, 25)
+        fun day(back: Long, mine: Boolean, vararg minutes: Pair<AppLock, Int>) = minutes.map { (lock, m) ->
+            LockUsage(mine, if (mine) "Fran" else "Sam", lock.packageName, lock.label, today.minusDays(back), m)
+        }
+        return listOf(
+            (9L downTo 3L).flatMap { b -> day(b, true, instagram to (40 + b * 7).toInt(), tiktok to (25 + b * 3).toInt()) },
+            day(2, true, instagram to 52, tiktok to 31),
+            day(1, true, instagram to 74, tiktok to 18),
+            day(0, true, instagram to 38, tiktok to 12),
+            (9L downTo 3L).flatMap { b -> day(b, false, youtube to (30 + b * 5).toInt()) },
+            day(2, false, youtube to 22),
+            day(1, false, youtube to 95),
+            day(0, false, youtube to 0),
+        ).flatten().sortedBy { it.day }
+    }
 
     /** Sam turned off usage access. */
     val samNotCovering = LockPhone(mine = false, owner = "Sam", covering = false, usageAccess = false, overlay = true, watching = true, reason = "", checkedAt = now.minusSeconds(60), quiet = false)
@@ -140,13 +161,21 @@ class FakeLocksRepository(page: LockPage? = LockSamples.page) : LocksRepository 
 
     val checkIns = mutableListOf<List<Any?>>()
 
-    override suspend fun checkIn(usageAccess: Boolean, overlay: Boolean, watching: Boolean, watchingSince: Instant?, bootedAt: Instant?, reason: String): Outcome<Unit> {
+    override suspend fun checkIn(
+        usageAccess: Boolean,
+        overlay: Boolean,
+        watching: Boolean,
+        watchingSince: Instant?,
+        bootedAt: Instant?,
+        reason: String,
+        usage: List<com.rudnam.samfran.core.model.UsageDay>,
+    ): Outcome<Unit> {
         checkIns += listOf(usageAccess, overlay, watching, reason)
         return Outcome.Done(Unit)
     }
 
     override suspend fun signingOut() {
-        if (pageFlow.value?.mine.orEmpty().isNotEmpty()) checkIn(true, true, false, null, null, "signed_out")
+        if (pageFlow.value?.mine.orEmpty().isNotEmpty()) checkIn(true, true, false, null, null, "signed_out", emptyList())
     }
 
     override suspend fun savePushToken(token: String): Outcome<Unit> {

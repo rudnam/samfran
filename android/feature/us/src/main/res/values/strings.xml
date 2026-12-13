@@ -152,4 +152,11 @@
     <string name="phone_unknown">%s’s phone hasn’t checked in yet</string>
     <string name="change_photos">added photos of %s</string>
     <string name="change_commented">commented on %s</string>
+    <string name="time_hm">%1$dh %2$dm</string>
+    <string name="time_h">%dh</string>
+    <string name="time_m">%dm</string>
+    <string name="with_today">%1$s · %2$s today</string>
+    <string name="week_totals">This week %1$s · last week %2$s</string>
+    <string name="today">Today</string>
+    <string name="day_time">%1$s: %2$s</string>
 </resources>

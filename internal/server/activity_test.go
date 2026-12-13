@@ -22,8 +22,8 @@ func TestActivity(t *testing.T) {
 	sam.do("PUT", "/api/shifts/settings", map[string]any{"person_name": "Sam", "lengths": map[string]float64{"F": 10}}, nil)
 	sam.do("PUT", "/api/shifts/month", map[string]any{"month": "2026-11", "days": []map[string]string{{"date": "2026-11-02", "code": "13F"}}}, nil)
 	var r struct{ ID int64 }
-	sam.do("POST", "/api/restaurants", map[string]any{"name": "Taco Loco", "visit": map[string]string{"visited_on": "2026-11-01"}, "stars": 4}, &r)
-	fran.do("PUT", "/api/restaurants/"+itoa(r.ID)+"/rating", map[string]int{"stars": 5}, nil)
+	sam.do("POST", "/api/places", map[string]any{"name": "Taco Loco", "visit": map[string]string{"visited_on": "2026-11-01"}, "stars": 4}, &r)
+	fran.do("PUT", "/api/places/"+itoa(r.ID)+"/rating", map[string]int{"stars": 5}, nil)
 	var stops struct{ Stops []struct{ ID int64 } }
 	sam.do("POST", "/api/bus/stops", map[string]any{"name": "Aoi", "lat": 34.98, "lng": 138.38}, &stops)
 	sam.do("POST", "/api/bus/stops/"+itoa(stops.Stops[0].ID)+"/use", nil, nil)
@@ -40,7 +40,7 @@ func TestActivity(t *testing.T) {
 	for _, e := range list {
 		kinds = append(kinds, e.Kind)
 	}
-	want := []string{"shift_settings", "rated", "restaurant_added", "shifts_saved", "shift_settings", "invited"}
+	want := []string{"shift_settings", "rated", "place_added", "shifts_saved", "shift_settings", "invited"}
 	if len(list) != len(want) {
 		t.Fatalf("kinds %v, want %v", kinds, want)
 	}
@@ -85,11 +85,11 @@ func TestActivityPushesToTheOther(t *testing.T) {
 	sam, fran, fake, _ := lockPair(t)
 
 	var r struct{ ID int64 }
-	if code := sam.do("POST", "/api/restaurants", map[string]any{"name": "Taco Loco"}, &r); code != 201 {
+	if code := sam.do("POST", "/api/places", map[string]any{"name": "Taco Loco"}, &r); code != 201 {
 		t.Fatalf("add: %d", code)
 	}
 	got := fake.waitFor(t, "fran-phone", "activity")
-	if got["kind"] != "restaurant_added" || got["id"] == "" {
+	if got["kind"] != "place_added" || got["id"] == "" {
 		t.Errorf("push %v", got)
 	}
 	var list []struct {
@@ -101,7 +101,7 @@ func TestActivityPushesToTheOther(t *testing.T) {
 		t.Errorf("push id %s, newest %+v", got["id"], list)
 	}
 
-	fran.do("PUT", "/api/restaurants/"+itoa(r.ID)+"/rating", map[string]int{"stars": 5}, nil)
+	fran.do("PUT", "/api/places/"+itoa(r.ID)+"/rating", map[string]int{"stars": 5}, nil)
 	if got := fake.waitFor(t, "sam-phone", "activity"); got["kind"] != "rated" {
 		t.Errorf("push to sam %v", got)
 	}

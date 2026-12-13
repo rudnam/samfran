@@ -10,7 +10,7 @@ for (const [name, viewport] of [
   test(`screens at ${name} width`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await standAt(page, 34.7038, 137.7349); // Hamamatsu Station
-    await page.route('**/api/restaurants/map', (route) => route.fulfill({ json: { key: 'test-key' } }));
+    await page.route('**/api/places/map', (route) => route.fulfill({ json: { key: 'test-key' } }));
     // animations: 'disabled' jumps entrances to their end, so each picture shows the settled screen.
     // Photos load lazily: each picture waits for those on the page.
     const shot = async (label) => {
@@ -36,7 +36,7 @@ for (const [name, viewport] of [
       ['Hanabi Grill', 'Station East', 'Hamburg steak', 'eat', 3, 5, 34.7046, 137.7362],
       ['Gyoza Komachi', 'Station East', 'Gyoza', 'eat', 12, 4, 34.7031, 137.7371],
       ['Ramen Tsubaki', 'Old Town', 'Ramen', 'eat', 20, 3, 34.7082, 137.7305],
-      ['A restaurant with a very long name that has to wrap somewhere', 'Lakeside', 'Eel', 'eat', 75, 5],
+      ['A place with a very long name that has to wrap somewhere', 'Lakeside', 'Eel', 'eat', 75, 5],
       ['Castle Park', 'Old Town', 'Park', 'nature', 30, 4, 34.7108, 137.7249],
       ['Blue Sky Café', 'Riverside', 'Café', 'eat', null, 0, 34.6991, 137.7402],
       ['Hilltop Shrine', 'North Hills', 'Shrine', 'culture', null, 0, 34.7354, 137.7187],
@@ -45,27 +45,27 @@ for (const [name, viewport] of [
       ['City Aquarium', 'Harbour', 'Aquarium', 'fun', null, 0],
     ]) {
       const visit = days === null ? undefined : { visited_on: new Date(Date.now() - days * 864e5).toISOString().slice(0, 10) };
-      const res = await page.request.post('/api/restaurants', { data: { name, area, cuisine, category, visit, stars, lat, lng } });
+      const res = await page.request.post('/api/places', { data: { name, area, cuisine, category, visit, stars, lat, lng } });
       expect(res.status()).toBe(201);
       placeIds[name] = (await res.json()).id;
     }
     // Photos: the cover (chosen, or else the newest) is the place's picture on the list. Hanabi Grill went twice, with photos each time.
     const hanabi = placeIds['Hanabi Grill'];
-    const again = await page.request.post(`/api/restaurants/${hanabi}/visits`, {
+    const again = await page.request.post(`/api/places/${hanabi}/visits`, {
       data: { visited_on: new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10), note: 'First time. The demi-glace hamburg, and a long wait for a table.' },
     });
     const visitsOf = (await again.json()).visits;
     for (const hue of [20, 35, 10, 50]) await addPhoto(page, hanabi, visitsOf[0].id, { hue });
     const withPhotos = await addPhoto(page, hanabi, visitsOf[1].id, { hue: 160, width: 1200, height: 1600 });
     // Its cover is chosen: the first photo of its latest visit, not the newest.
-    await page.request.put(`/api/restaurants/${hanabi}/cover`, { data: { photo_id: withPhotos.place.visits[0].photos[0].id } });
-    const castle = await (await page.request.get(`/api/restaurants/${placeIds['Castle Park']}`)).json();
+    await page.request.put(`/api/places/${hanabi}/cover`, { data: { photo_id: withPhotos.place.visits[0].photos[0].id } });
+    const castle = await (await page.request.get(`/api/places/${placeIds['Castle Park']}`)).json();
     await addPhoto(page, castle.id, castle.visits[0].id, { hue: 110 });
     await page.reload();
     await expect(page.getByRole('list', { name: 'Been there' }).getByRole('listitem')).toHaveCount(5);
     // Add says what it does at every width, as on Android: a labelled button, not a bare +.
     await expect(page.getByRole('link', { name: 'Add a place' }).filter({ visible: true })).toContainText('Add a place');
-    await shot('3-restaurants');
+    await shot('3-places');
     // Want to go, filtered to one category.
     await page.getByRole('link', { name: /Want to go/ }).click();
     await page.getByRole('button', { name: /^Category:/ }).click();
@@ -91,7 +91,7 @@ for (const [name, viewport] of [
 
     await page.getByRole('link', { name: /Hanabi Grill/ }).click();
     await expect(page.getByRole('heading', { name: 'Hanabi Grill' })).toBeVisible();
-    await shot('4-restaurant');
+    await shot('4-place');
     await page.getByLabel('Add a comment').fill('The demi-glace was even better than last time. Next time: the cheese one.');
     await page.getByRole('button', { name: 'Post' }).click();
     await expect(page.getByRole('list', { name: 'Comments' }).getByRole('listitem')).toHaveCount(1);
@@ -128,7 +128,7 @@ for (const [name, viewport] of [
     await shot('5-add');
     // As it's seen, not the whole page: Add and Cancel stay on screen, above the tab bar on phones.
     await page.screenshot({ path: test.info().outputPath(`${name}-5-add-in-view.png`), animations: 'disabled' });
-    await page.route('**/api/restaurants/suggest?*', (route) =>
+    await page.route('**/api/places/suggest?*', (route) =>
       route.fulfill({
         json: [
           // The one saved (Station East), another branch of it, and others, each with how far.
@@ -152,7 +152,7 @@ for (const [name, viewport] of [
     // Autocomplete's far ones. Two are both named 大仏殿, and none has a
     // position yet.
     const google = (name, street, kind, category, meters, id) => ({ name, area: '', street, kind, category, lat: 0, lng: 0, meters, place_id: id, source: 'google' });
-    await page.route('**/api/restaurants/suggest?*', (route) =>
+    await page.route('**/api/places/suggest?*', (route) =>
       route.fulfill({
         json: [
           google('鎌倉大仏殿高徳院', '鎌倉市長谷４丁目２−２８', 'buddhist_temple', 'culture', 178000, 'ChIJkotokuin00'),

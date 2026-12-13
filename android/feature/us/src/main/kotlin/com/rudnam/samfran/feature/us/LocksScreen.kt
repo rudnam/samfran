@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -27,7 +29,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +41,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,16 +72,22 @@ import com.rudnam.samfran.core.model.LockPhone
 import com.rudnam.samfran.core.model.LockRequest
 import com.rudnam.samfran.core.model.LockRequestKind
 import com.rudnam.samfran.core.model.LockRequestStatus
+import com.rudnam.samfran.core.model.ScreenWeek
+import com.rudnam.samfran.core.model.hasScreenTime
 import com.rudnam.samfran.core.model.initialOf
+import com.rudnam.samfran.core.model.minutesOn
+import com.rudnam.samfran.core.model.screenWeek
 import com.rudnam.samfran.core.ui.Dates
 import com.rudnam.samfran.core.ui.SubPage
 import com.rudnam.samfran.core.ui.currentLocale
 import com.rudnam.samfran.core.ui.problem
 import com.rudnam.samfran.feature.us.navigation.UsNavigation
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
 import java.util.Locale
 
 /** "3:04 PM" (15:04): when an opening ends or a request expires. */
@@ -82,6 +96,97 @@ fun timeOfDay(at: Instant, locale: Locale, zone: ZoneId = ZoneId.systemDefault()
 
 @Composable
 fun minutesText(minutes: Int): String = stringResource(R.string.minutes_short, minutes)
+
+/** "1h 50m", "2h", "38m" (1時間50分): screen time. */
+@Composable
+fun durationText(minutes: Int): String {
+    val h = minutes / 60
+    val m = minutes % 60
+    return when {
+        h == 0 -> stringResource(R.string.time_m, m)
+        m == 0 -> stringResource(R.string.time_h, h)
+        else -> stringResource(R.string.time_hm, h, m)
+    }
+}
+
+/** A row's detail, and how long the app was open today when it was: "Locked · 38m today". */
+@Composable
+private fun String.withToday(minutes: Int): String = if (minutes > 0) stringResource(R.string.with_today, this, durationText(minutes)) else this
+
+/**
+ * One person's screen time in their locked apps this week: the week's and
+ * last week's totals, a bar for each day (on [scale], the longer of both
+ * people's days), and the picked day's apps, longest first. Today is picked
+ * at first.
+ */
+@Composable
+private fun ScreenTimeWeek(week: ScreenWeek, scale: Int, today: LocalDate) {
+    val colors = SamFranTheme.colors
+    val locale = currentLocale
+    var picked by rememberSaveable(today) { mutableStateOf(today.toString()) }
+    val day = week.days.firstOrNull { it.day.toString() == picked } ?: week.days.first { it.day == today }
+    HorizontalDivider(color = colors.divider)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Hint(stringResource(R.string.week_totals, durationText(week.total), durationText(week.lastWeek)))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            week.days.forEach { d ->
+                val future = d.day.isAfter(today)
+                val isPicked = d.day == day.day
+                val name = d.day.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
+                val said = stringResource(R.string.day_time, name, durationText(d.minutes))
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(6.dp))
+                        .selectable(selected = isPicked, enabled = !future, role = Role.Tab) { picked = d.day.toString() }
+                        .semantics(mergeDescendants = true) { contentDescription = if (future) name else said },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(BAR_HEIGHT), contentAlignment = Alignment.BottomCenter) {
+                        if (!future) {
+                            // A day with no time still shows a sliver on the baseline, so it reads as zero, not missing.
+                            val h = if (scale == 0 || d.minutes == 0) 2.dp else maxOf(4.dp, BAR_HEIGHT * (d.minutes.toFloat() / scale))
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(0.62f)
+                                    .height(h)
+                                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                    .background(if (d.minutes == 0) colors.divider else if (isPicked) colors.barPicked else colors.bar),
+                            )
+                        }
+                    }
+                    Text(
+                        d.day.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isPicked) colors.text else colors.muted,
+                        fontWeight = if (isPicked) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+        Column {
+            DayRow(
+                if (day.day == today) stringResource(R.string.today) else day.day.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
+                durationText(day.minutes),
+                strong = true,
+            )
+            day.apps.forEach { (app, minutes) -> DayRow(app, durationText(minutes), strong = false) }
+        }
+    }
+}
+
+@Composable
+private fun DayRow(name: String, time: String, strong: Boolean) {
+    val colors = SamFranTheme.colors
+    val weight = if (strong) FontWeight.SemiBold else FontWeight.Normal
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = weight, color = if (strong) colors.text else colors.muted)
+        Text(time, style = MaterialTheme.typography.bodyMedium, fontWeight = weight, color = colors.text)
+    }
+}
+
+private val BAR_HEIGHT = 56.dp
 
 @Composable
 internal fun LocksDestination(navigation: UsNavigation, viewModel: LocksViewModel = hiltViewModel()) {
@@ -117,6 +222,7 @@ fun LocksScreen(
     val locale = currentLocale
     val page = state.page
     val partner = page?.partner.orEmpty()
+    val today = state.now.atZone(ZoneId.systemDefault()).toLocalDate()
     SubPage(onBack = onBack, title = stringResource(R.string.locks)) {
         PageTitle(stringResource(R.string.locks))
         state.problem?.problem()?.let { ErrorText(it) }
@@ -151,6 +257,11 @@ fun LocksScreen(
             }
         }
 
+        // Both weeks' bars share one scale, so the two can be compared at a glance.
+        val myWeek = page.screenWeek(mine = true, today)
+        val theirWeek = page.screenWeek(mine = false, today)
+        val scale = maxOf(myWeek.most, theirWeek.most)
+
         SamFranCard {
             CardTitle(stringResource(R.string.your_apps))
             val mine = page.mine
@@ -163,7 +274,7 @@ fun LocksScreen(
                         lock.isOpen(state.now) -> stringResource(R.string.status_open_until, timeOfDay(lock.openUntil!!, locale))
                         pending != null -> stringResource(R.string.status_waiting, partner)
                         else -> stringResource(R.string.status_locked)
-                    },
+                    }.withToday(page.minutesOn(lock, today)),
                     trailing = {
                         if (pending != null) {
                             LinkButton(stringResource(R.string.take_back), { actions.cancel(pending.id) }, enabled = !state.busy, quiet = true)
@@ -172,6 +283,9 @@ fun LocksScreen(
                         }
                     },
                 )
+            }
+            if (mine.isNotEmpty() && page.hasScreenTime(mine = true, since = myWeek.days.first().day.minusDays(7))) {
+                ScreenTimeWeek(myWeek, scale, today)
             }
             if (partner.isNotEmpty()) {
                 SecondaryButton(stringResource(R.string.lock_an_app), onLockApp, icon = SamFranIcons.lock, enabled = state.setup.ready)
@@ -194,8 +308,12 @@ fun LocksScreen(
                 theirs.forEach { lock ->
                     SettingRow(
                         lock.label,
-                        detail = if (lock.isOpen(state.now)) stringResource(R.string.status_open_until, timeOfDay(lock.openUntil!!, locale)) else stringResource(R.string.status_locked),
+                        detail = (if (lock.isOpen(state.now)) stringResource(R.string.status_open_until, timeOfDay(lock.openUntil!!, locale)) else stringResource(R.string.status_locked))
+                            .withToday(page.minutesOn(lock, today)),
                     )
+                }
+                if (theirs.isNotEmpty() && page.hasScreenTime(mine = false, since = theirWeek.days.first().day.minusDays(7))) {
+                    ScreenTimeWeek(theirWeek, scale, today)
                 }
             }
         }

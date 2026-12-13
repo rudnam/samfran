@@ -12,11 +12,11 @@ class ServerTextTest {
 
     @Test
     fun `known messages are translated, patterns too, and English starts with a capital`() {
-        assertEquals("場所が見つかりません", ServerText.translate("no such restaurant", ja))
+        assertEquals("場所が見つかりません", ServerText.translate("no such place", ja))
         assertEquals("パスワードは10〜72文字にしてください", ServerText.translate("password must be 10 to 72 characters", ja))
         assertEquals("勤務表にオトル サマンタが見つかりませんでした。設定の名前を確認してください", ServerText.translate("couldn't find オトル サマンタ on the sheet; check the name in settings", ja))
         assertEquals("something new", ServerText.translate("something new", ja))
-        assertEquals("No such restaurant", ServerText.translate("no such restaurant", Locale.ENGLISH))
+        assertEquals("No such place", ServerText.translate("no such place", Locale.ENGLISH))
     }
 
     /** The table is the website's (web/src/locales/ja.ts, jaServer): a message added there is added here. */

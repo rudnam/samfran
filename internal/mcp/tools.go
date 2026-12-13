@@ -10,9 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rudnam/samfran/internal/applock"
 	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
-	"github.com/rudnam/samfran/internal/restaurant"
+	"github.com/rudnam/samfran/internal/place"
 	"github.com/rudnam/samfran/internal/shift"
 )
 
@@ -109,13 +110,12 @@ var (
 	str      = func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 	monthArg = str("A month, YYYY-MM (e.g. 2026-11).")
 	dateArg  = str("A date, YYYY-MM-DD.")
-	starsArg = map[string]any{"type": "integer", "minimum": 0, "maximum": 5, "description": "1 to 5 stars; 0 clears the rating."}
-	idArg    = map[string]any{"type": "integer", "description": "The place's id, from list_restaurants."}
+	idArg    = map[string]any{"type": "integer", "description": "The place's id, from list_places."}
 )
 
-// categoryArg is a place's category, one of restaurant.Categories.
+// categoryArg is a place's category, one of place.Categories.
 func categoryArg(desc string) map[string]any {
-	return map[string]any{"type": "string", "enum": restaurant.Categories, "description": desc}
+	return map[string]any{"type": "string", "enum": place.Categories, "description": desc}
 }
 
 var toolList = []*tool{
@@ -242,9 +242,9 @@ var toolList = []*tool{
 		},
 	},
 	{
-		Name:        "list_restaurants",
+		Name:        "list_places",
 		Title:       "Places",
-		Description: "The places in samfran (restaurants, parks, shrines, onsen…): ones you've been to (visit_count > 0; last_visit is the date the apps show) and ones you want to go to (no visits), with each person's rating and the place's category.",
+		Description: "The places in SamFran (restaurants, parks, shrines, onsen…): ones you've been to (visit_count > 0; last_visit is the date the apps show) and ones you want to go to (no visits), with each person's rating and the place's category.",
 		InputSchema: object(map[string]any{
 			"list":     map[string]any{"type": "string", "enum": []string{"all", "been", "want"}, "description": "Which list; all by default."},
 			"category": categoryArg("Only places in this category; all by default."),
@@ -259,25 +259,25 @@ var toolList = []*tool{
 			if err != nil {
 				return nil, err
 			}
-			list, err := c.h.restaurants.List(c.r.Context(), sp, c.userID)
+			list, err := c.h.places.List(c.r.Context(), sp, c.userID)
 			if err != nil {
 				return nil, err
 			}
-			out := []restaurant.Restaurant{}
+			out := []place.Place{}
 			for _, r := range list {
 				if in.List == "been" && r.VisitCount == 0 || in.List == "want" && r.VisitCount > 0 || in.Category != "" && r.Category != in.Category {
 					continue
 				}
 				out = append(out, r)
 			}
-			return map[string]any{"restaurants": out}, nil
+			return map[string]any{"places": out}, nil
 		},
 	},
 	{
-		Name:  "add_restaurant",
+		Name:  "add_place",
 		Title: "Add a place",
 		Description: "Adds a place to go: a restaurant, park, shrine, onsen… With visited_on it's a place you've been (that visit is logged); without, it goes on the want-to-go list. " +
-			"stars is the signed-in user's own rating. Check list_restaurants first so a place isn't added twice.",
+			"Check list_places first so a place isn't added twice.",
 		InputSchema: object(map[string]any{
 			"name":       str("The place's name."),
 			"area":       str("Where it is, e.g. a neighbourhood or station."),
@@ -286,28 +286,23 @@ var toolList = []*tool{
 			"map_url":    str("A Google Maps link (https://…), if there is one."),
 			"notes":      str("Anything worth remembering: what to order, when to book."),
 			"visited_on": dateArg,
-			"stars":      starsArg,
 		}, "name"),
 		Annotations: adds,
 		run: func(c *call, args json.RawMessage) (any, error) {
 			var in struct {
-				restaurant.Fields
+				place.Fields
 				VisitedOn string `json:"visited_on"`
-				Stars     int    `json:"stars"`
 			}
 			if err := decode(args, &in); err != nil {
 				return nil, err
 			}
-			f, err := restaurant.Clean(in.Fields)
+			f, err := place.Clean(in.Fields)
 			if err != nil {
-				return nil, asToolError(err, "restaurant")
-			}
-			if in.Stars < 0 || in.Stars > 5 {
-				return nil, toolErrorf("stars must be 0 to 5")
+				return nil, asToolError(err, "place")
 			}
 			on := ""
 			if in.VisitedOn != "" {
-				if on, _, err = restaurant.CheckVisit(in.VisitedOn, "", time.Now()); err != nil {
+				if on, _, err = place.CheckVisit(in.VisitedOn, "", time.Now()); err != nil {
 					return nil, asToolError(err, "visit")
 				}
 			}
@@ -316,22 +311,17 @@ var toolList = []*tool{
 				return nil, err
 			}
 			ctx := c.r.Context()
-			id, err := c.h.restaurants.Create(ctx, sp, c.userID, f)
+			id, err := c.h.places.Create(ctx, sp, c.userID, f)
 			if err != nil {
 				return nil, err
 			}
 			if on != "" {
-				if err := c.h.restaurants.AddVisit(ctx, sp, c.userID, id, on, ""); err != nil {
+				if err := c.h.places.AddVisit(ctx, sp, c.userID, id, on, ""); err != nil {
 					return nil, err
 				}
 			}
-			if in.Stars > 0 {
-				if err := c.h.restaurants.Rate(ctx, sp, c.userID, id, in.Stars); err != nil {
-					return nil, err
-				}
-			}
-			c.log("restaurant_added", map[string]any{"name": f.Name, "been": on != "", "stars": in.Stars})
-			return c.h.restaurants.Get(ctx, sp, c.userID, id)
+			c.log("place_added", map[string]any{"name": f.Name, "been": on != ""})
+			return c.h.places.Get(ctx, sp, c.userID, id)
 		},
 	},
 	{
@@ -339,18 +329,18 @@ var toolList = []*tool{
 		Title: "Log a visit",
 		Description: "Records that you went to a place on a date: a visit, with an optional note. A want-to-go place moves to the been-there list; " +
 			"going again adds another visit (the apps list each, with its photos). Logging the same date again changes nothing.",
-		InputSchema: object(map[string]any{"restaurant_id": idArg, "visited_on": dateArg, "note": str("Optional: what you had, how it was.")}, "restaurant_id", "visited_on"),
+		InputSchema: object(map[string]any{"place_id": idArg, "visited_on": dateArg, "note": str("Optional: what you had, how it was.")}, "place_id", "visited_on"),
 		Annotations: adds,
 		run: func(c *call, args json.RawMessage) (any, error) {
 			var in struct {
-				RestaurantID int64  `json:"restaurant_id"`
-				VisitedOn    string `json:"visited_on"`
-				Note         string
+				PlaceID   int64  `json:"place_id"`
+				VisitedOn string `json:"visited_on"`
+				Note      string
 			}
 			if err := decode(args, &in); err != nil {
 				return nil, err
 			}
-			on, note, err := restaurant.CheckVisit(in.VisitedOn, in.Note, time.Now())
+			on, note, err := place.CheckVisit(in.VisitedOn, in.Note, time.Now())
 			if err != nil {
 				return nil, asToolError(err, "visit")
 			}
@@ -359,59 +349,66 @@ var toolList = []*tool{
 				return nil, err
 			}
 			ctx := c.r.Context()
-			cur, err := c.h.restaurants.Get(ctx, sp, c.userID, in.RestaurantID)
+			cur, err := c.h.places.Get(ctx, sp, c.userID, in.PlaceID)
 			if err != nil {
-				return nil, asToolError(err, "restaurant")
+				return nil, asToolError(err, "place")
 			}
 			// The same day again (Claude asked twice): its note, if new, joins that visit's.
-			if i := slices.IndexFunc(cur.Visits, func(v restaurant.Visit) bool { return v.VisitedOn == on }); i >= 0 {
+			if i := slices.IndexFunc(cur.Visits, func(v place.Visit) bool { return v.VisitedOn == on }); i >= 0 {
 				v := cur.Visits[i]
 				if note != "" && !strings.Contains(v.Note, note) {
 					joined := strings.TrimSpace(v.Note + "\n" + note)
-					if _, joined, err = restaurant.CheckVisit(on, joined, time.Now()); err == nil {
-						if err := c.h.restaurants.UpdateVisit(ctx, sp, in.RestaurantID, v.ID, on, joined); err != nil {
-							return nil, asToolError(err, "restaurant")
+					if _, joined, err = place.CheckVisit(on, joined, time.Now()); err == nil {
+						if err := c.h.places.UpdateVisit(ctx, sp, in.PlaceID, v.ID, on, joined); err != nil {
+							return nil, asToolError(err, "place")
 						}
 					}
 				}
 			} else {
-				if err := c.h.restaurants.AddVisit(ctx, sp, c.userID, in.RestaurantID, on, note); err != nil {
-					return nil, asToolError(err, "restaurant")
+				if err := c.h.places.AddVisit(ctx, sp, c.userID, in.PlaceID, on, note); err != nil {
+					return nil, asToolError(err, "place")
 				}
 				c.log("visit_logged", map[string]any{"name": cur.Name, "date": on})
 			}
-			return c.h.restaurants.Get(ctx, sp, c.userID, in.RestaurantID)
+			return c.h.places.Get(ctx, sp, c.userID, in.PlaceID)
 		},
 	},
 	{
-		Name:        "rate_restaurant",
-		Title:       "Rate a restaurant",
-		Description: "Sets the signed-in user's own rating of a restaurant (the other person's rating is theirs to set).",
-		InputSchema: object(map[string]any{"restaurant_id": idArg, "stars": starsArg}, "restaurant_id", "stars"),
-		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+		Name:  "get_screen_time",
+		Title: "Screen time in locked apps",
+		Description: "How long each person spent in the apps they've locked on their phone, per day: each day's total and each app's minutes, most first. " +
+			"Days are each phone's own calendar dates; today's numbers grow until the day ends (phones send them every 15 minutes). " +
+			"Only locked apps are counted, from when they were locked; a day that's missing had less than a minute in them, or the phone didn't report.",
+		InputSchema: object(map[string]any{
+			"days": map[string]any{"type": "integer", "minimum": 1, "maximum": 60, "description": "How many days back, today included; 7 by default."},
+		}),
+		Annotations: readOnly,
 		run: func(c *call, args json.RawMessage) (any, error) {
-			var in struct {
-				RestaurantID int64 `json:"restaurant_id"`
-				Stars        int
-			}
+			var in struct{ Days int }
 			if err := decode(args, &in); err != nil {
 				return nil, err
 			}
-			if in.Stars < 0 || in.Stars > 5 {
-				return nil, toolErrorf("stars must be 0 to 5")
+			if in.Days == 0 {
+				in.Days = 7
+			}
+			if in.Days < 1 || in.Days > 60 {
+				return nil, toolErrorf("days must be 1 to 60")
 			}
 			sp, err := c.space()
 			if err != nil {
 				return nil, err
 			}
-			if err := c.h.restaurants.Rate(c.r.Context(), sp, c.userID, in.RestaurantID, in.Stars); err != nil {
-				return nil, asToolError(err, "restaurant")
+			_, loc, err := c.h.shifts.Settings(c.r.Context(), sp)
+			if err != nil {
+				return nil, err
 			}
-			r, err := c.h.restaurants.Get(c.r.Context(), sp, c.userID, in.RestaurantID)
-			if err == nil {
-				c.log("rated", map[string]any{"name": r.Name, "stars": in.Stars})
+			today := time.Now().In(loc)
+			since := today.AddDate(0, 0, 1-in.Days).Format(time.DateOnly)
+			rows, err := c.h.locks.Usage(c.r.Context(), sp, c.userID, since)
+			if err != nil {
+				return nil, err
 			}
-			return r, err
+			return map[string]any{"today": today.Format(time.DateOnly), "people": screenTime(rows)}, nil
 		},
 	},
 }
@@ -433,4 +430,58 @@ func withoutPeople(view shift.MonthView) shift.MonthView {
 		view.Days[i].People = nil
 	}
 	return view
+}
+
+type appTime struct {
+	App     string `json:"app"`
+	Minutes int    `json:"minutes"`
+}
+
+type dayTime struct {
+	Date    string    `json:"date"`
+	Minutes int       `json:"minutes"`
+	Apps    []appTime `json:"apps"`
+}
+
+type personTime struct {
+	Name    string    `json:"name"`
+	Me      bool      `json:"me"`
+	Minutes int       `json:"minutes"`
+	Days    []dayTime `json:"days"`
+}
+
+// screenTime groups the usage rows (by day, then person) by person, then day,
+// with each day's apps most-used first.
+func screenTime(rows []applock.Usage) []personTime {
+	people := []personTime{}
+	for _, u := range rows {
+		i := slices.IndexFunc(people, func(p personTime) bool { return p.Me == u.Mine && p.Name == u.Owner })
+		if i < 0 {
+			people = append(people, personTime{Name: u.Owner, Me: u.Mine, Days: []dayTime{}})
+			i = len(people) - 1
+		}
+		p := &people[i]
+		if len(p.Days) == 0 || p.Days[len(p.Days)-1].Date != u.Day {
+			p.Days = append(p.Days, dayTime{Date: u.Day})
+		}
+		d := &p.Days[len(p.Days)-1]
+		d.Apps = append(d.Apps, appTime{App: u.Label, Minutes: u.Minutes})
+		d.Minutes += u.Minutes
+		p.Minutes += u.Minutes
+	}
+	for _, p := range people {
+		for _, d := range p.Days {
+			slices.SortStableFunc(d.Apps, func(a, b appTime) int { return b.Minutes - a.Minutes })
+		}
+	}
+	slices.SortStableFunc(people, func(a, b personTime) int {
+		if a.Me == b.Me {
+			return 0
+		}
+		if a.Me {
+			return -1
+		}
+		return 1
+	})
+	return people
 }

@@ -7,10 +7,12 @@ import com.rudnam.samfran.core.model.LockPage
 import com.rudnam.samfran.core.model.LockRequest
 import com.rudnam.samfran.core.model.LockRequestKind
 import com.rudnam.samfran.core.model.LockSetup
+import com.rudnam.samfran.core.model.UsageDay
 import com.rudnam.samfran.core.network.SamFranNetwork
 import com.rudnam.samfran.core.network.model.NetworkCheckIn
 import com.rudnam.samfran.core.network.model.NetworkLockPage
 import com.rudnam.samfran.core.network.model.NetworkLockRequest
+import com.rudnam.samfran.core.network.model.NetworkUsageInput
 import com.rudnam.samfran.core.network.model.asModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -55,7 +57,15 @@ interface LocksRepository {
      * Tells the server how this phone is covering its locked apps (every 15
      * minutes, and when that changes); the other person hears when it stops.
      */
-    suspend fun checkIn(usageAccess: Boolean, overlay: Boolean, watching: Boolean, watchingSince: Instant?, bootedAt: Instant?, reason: String = ""): Outcome<Unit>
+    suspend fun checkIn(
+        usageAccess: Boolean,
+        overlay: Boolean,
+        watching: Boolean,
+        watchingSince: Instant?,
+        bootedAt: Instant?,
+        reason: String = "",
+        usage: List<UsageDay> = emptyList(),
+    ): Outcome<Unit>
 
     /** Signing out: if this person has locked apps, the other person is told they're no longer covered. */
     suspend fun signingOut()
@@ -88,8 +98,22 @@ internal class OfflineFirstLocksRepository @Inject constructor(
 
     override suspend fun savePushToken(token: String) = outcome(io) { network.savePushToken(token) }
 
-    override suspend fun checkIn(usageAccess: Boolean, overlay: Boolean, watching: Boolean, watchingSince: Instant?, bootedAt: Instant?, reason: String) =
-        outcome(io) { network.checkIn(NetworkCheckIn(usageAccess, overlay, watching, watchingSince?.toString(), bootedAt?.toString(), reason)) }
+    override suspend fun checkIn(
+        usageAccess: Boolean,
+        overlay: Boolean,
+        watching: Boolean,
+        watchingSince: Instant?,
+        bootedAt: Instant?,
+        reason: String,
+        usage: List<UsageDay>,
+    ) = outcome(io) {
+        network.checkIn(
+            NetworkCheckIn(
+                usageAccess, overlay, watching, watchingSince?.toString(), bootedAt?.toString(), reason,
+                usage = usage.map { NetworkUsageInput(it.day.toString(), it.packageName, it.minutes) },
+            ),
+        )
+    }
 
     override suspend fun signingOut() {
         val mine = page.first()?.mine.orEmpty()

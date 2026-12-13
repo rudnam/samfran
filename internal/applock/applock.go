@@ -94,6 +94,8 @@ type Page struct {
 	Partner string `json:"partner"`
 	// Phones is how each phone with locked apps last checked in (checkin.go).
 	Phones []Phone `json:"phones"`
+	// Usage is the locked apps' screen time over the last UsageDays days (usage.go).
+	Usage []Usage `json:"usage"`
 }
 
 // ---------- Store ----------
@@ -261,6 +263,9 @@ func (h *Handler) load(r *http.Request) (Page, error) {
 		return p, err
 	}
 	if p.Phones, err = h.store.Phones(ctx, sp, user); err != nil {
+		return p, err
+	}
+	if p.Usage, err = h.store.Usage(ctx, sp, user, time.Now().AddDate(0, 0, -UsageDays).Format(time.DateOnly)); err != nil {
 		return p, err
 	}
 	partner, ok, err := h.store.partner(ctx, sp, user)

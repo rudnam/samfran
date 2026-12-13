@@ -20,7 +20,7 @@ import com.rudnam.samfran.core.model.MEAL_DAY_KEYS
 import com.rudnam.samfran.core.model.MealRule
 import com.rudnam.samfran.core.model.MealRuleMode
 import com.rudnam.samfran.core.model.Rating
-import com.rudnam.samfran.core.model.Restaurant
+import com.rudnam.samfran.core.model.Place
 import com.rudnam.samfran.core.model.ShiftCoworker
 import com.rudnam.samfran.core.model.ShiftDay
 import com.rudnam.samfran.core.model.ShiftKind
@@ -139,7 +139,7 @@ data class NetworkPhoto(
 /** A path the server gave (/api/photos/1) as a full address. */
 internal fun onServer(path: String): String = if (path.startsWith("/")) com.rudnam.samfran.core.network.BuildConfig.SERVER + path else path
 
-/** A visit's date and note (POST and PATCH /api/restaurants/{id}/visits). */
+/** A visit's date and note (POST and PATCH /api/places/{id}/visits). */
 @Serializable
 data class NetworkVisitInput(@SerialName("visited_on") val visitedOn: String? = null, val note: String? = null)
 
@@ -147,7 +147,7 @@ data class NetworkVisitInput(@SerialName("visited_on") val visitedOn: String? = 
 data class NetworkVisitNote(@SerialName("visited_on") val visitedOn: String, val note: String)
 
 @Serializable
-data class NetworkRestaurant(
+data class NetworkPlace(
     val id: Long,
     val name: String,
     val area: String = "",
@@ -183,7 +183,7 @@ data class NetworkComment(
     @SerialName("created_at") val createdAt: String? = null,
 )
 
-/** A place's cover photo (PUT /api/restaurants/{id}/cover). */
+/** A place's cover photo (PUT /api/places/{id}/cover). */
 @Serializable
 data class NetworkCoverInput(
     @SerialName("photo_id") val photoId: Long? = null,
@@ -191,11 +191,11 @@ data class NetworkCoverInput(
     val y: Int? = null,
 )
 
-/** A new comment (POST /api/restaurants/{id}/comments). */
+/** A new comment (POST /api/places/{id}/comments). */
 @Serializable
 data class NetworkCommentInput(val body: String)
 
-fun NetworkRestaurant.asModel() = Restaurant(
+fun NetworkPlace.asModel() = Place(
     id = id,
     name = name,
     area = area,
@@ -237,7 +237,7 @@ fun NetworkRestaurant.asModel() = Restaurant(
 
 /** What a person types in about a place; a new one may carry a first visit and the creator's rating. */
 @Serializable
-data class NetworkRestaurantInput(
+data class NetworkPlaceInput(
     val name: String,
     val area: String,
     val cuisine: String,
@@ -258,7 +258,7 @@ data class NetworkNewVisit(@SerialName("visited_on") val visitedOn: String, val 
 @Serializable
 data class NetworkRideDone(val arrived: Boolean)
 
-/** When you went (PUT /api/restaurants/{id}/been): the one date a place shows. */
+/** When you went (PUT /api/places/{id}/been): the one date a place shows. */
 @Serializable
 data class NetworkBeen(@SerialName("visited_on") val visitedOn: String)
 

@@ -22,8 +22,8 @@ import com.rudnam.samfran.core.network.model.NetworkReadStarted
 import com.rudnam.samfran.core.network.model.NetworkBeen
 import com.rudnam.samfran.core.network.model.NetworkVisitInput
 import com.rudnam.samfran.core.network.model.NetworkRideDone
-import com.rudnam.samfran.core.network.model.NetworkRestaurant
-import com.rudnam.samfran.core.network.model.NetworkRestaurantInput
+import com.rudnam.samfran.core.network.model.NetworkPlace
+import com.rudnam.samfran.core.network.model.NetworkPlaceInput
 import com.rudnam.samfran.core.network.model.NetworkSaveShifts
 import com.rudnam.samfran.core.network.model.NetworkShiftMonth
 import com.rudnam.samfran.core.network.model.NetworkShiftSettings
@@ -126,18 +126,18 @@ internal interface SamFranApi {
     @DELETE("api/space/invite-link") suspend fun cancelInviteLink(): NetworkSpace
     @DELETE("api/space/invites/{email}") suspend fun uninvite(@Path("email") email: String): NetworkSpace
 
-    @GET("api/restaurants") suspend fun restaurants(): List<NetworkRestaurant>
-    @GET("api/restaurants/{id}") suspend fun restaurant(@Path("id") id: Long): NetworkRestaurant
-    @POST("api/restaurants") suspend fun createRestaurant(@Body body: NetworkRestaurantInput): NetworkRestaurant
-    @PATCH("api/restaurants/{id}") suspend fun updateRestaurant(@Path("id") id: Long, @Body body: NetworkRestaurantInput): NetworkRestaurant
-    @DELETE("api/restaurants/{id}") suspend fun deleteRestaurant(@Path("id") id: Long): Response<Unit>
-    @PUT("api/restaurants/{id}/been") suspend fun setBeen(@Path("id") id: Long, @Body body: NetworkBeen): NetworkRestaurant
-    @DELETE("api/restaurants/{id}/been") suspend fun clearBeen(@Path("id") id: Long): NetworkRestaurant
-    @POST("api/restaurants/{id}/visits") suspend fun addVisit(@Path("id") id: Long, @Body body: NetworkVisitInput): NetworkRestaurant
-    @PATCH("api/restaurants/{id}/visits/{visit}") suspend fun updateVisit(@Path("id") id: Long, @Path("visit") visit: Long, @Body body: NetworkVisitInput): NetworkRestaurant
-    @DELETE("api/restaurants/{id}/visits/{visit}") suspend fun deleteVisit(@Path("id") id: Long, @Path("visit") visit: Long): NetworkRestaurant
+    @GET("api/places") suspend fun places(): List<NetworkPlace>
+    @GET("api/places/{id}") suspend fun place(@Path("id") id: Long): NetworkPlace
+    @POST("api/places") suspend fun createPlace(@Body body: NetworkPlaceInput): NetworkPlace
+    @PATCH("api/places/{id}") suspend fun updatePlace(@Path("id") id: Long, @Body body: NetworkPlaceInput): NetworkPlace
+    @DELETE("api/places/{id}") suspend fun deletePlace(@Path("id") id: Long): Response<Unit>
+    @PUT("api/places/{id}/been") suspend fun setBeen(@Path("id") id: Long, @Body body: NetworkBeen): NetworkPlace
+    @DELETE("api/places/{id}/been") suspend fun clearBeen(@Path("id") id: Long): NetworkPlace
+    @POST("api/places/{id}/visits") suspend fun addVisit(@Path("id") id: Long, @Body body: NetworkVisitInput): NetworkPlace
+    @PATCH("api/places/{id}/visits/{visit}") suspend fun updateVisit(@Path("id") id: Long, @Path("visit") visit: Long, @Body body: NetworkVisitInput): NetworkPlace
+    @DELETE("api/places/{id}/visits/{visit}") suspend fun deleteVisit(@Path("id") id: Long, @Path("visit") visit: Long): NetworkPlace
     @Multipart
-    @POST("api/restaurants/{id}/visits/{visit}/photos")
+    @POST("api/places/{id}/visits/{visit}/photos")
     suspend fun addPhoto(
         @Path("id") id: Long,
         @Path("visit") visit: Long,
@@ -145,18 +145,18 @@ internal interface SamFranApi {
         @Part height: MultipartBody.Part,
         @Part thumb: MultipartBody.Part,
         @Part photo: MultipartBody.Part,
-    ): NetworkRestaurant
-    @DELETE("api/restaurants/{id}/photos/{photo}") suspend fun deletePhoto(@Path("id") id: Long, @Path("photo") photo: Long): NetworkRestaurant
+    ): NetworkPlace
+    @DELETE("api/places/{id}/photos/{photo}") suspend fun deletePhoto(@Path("id") id: Long, @Path("photo") photo: Long): NetworkPlace
     @Streaming @GET suspend fun photo(@Url url: String): ResponseBody
-    @PUT("api/restaurants/{id}/cover") suspend fun setCover(@Path("id") id: Long, @Body body: NetworkCoverInput): NetworkRestaurant
-    @POST("api/restaurants/{id}/comments") suspend fun addComment(@Path("id") id: Long, @Body body: NetworkCommentInput): NetworkRestaurant
-    @POST("api/restaurants/{id}/visits/{visit}/comments") suspend fun addVisitComment(@Path("id") id: Long, @Path("visit") visit: Long, @Body body: NetworkCommentInput): NetworkRestaurant
-    @DELETE("api/restaurants/{id}/comments/{comment}") suspend fun deleteComment(@Path("id") id: Long, @Path("comment") comment: Long): NetworkRestaurant
-    @PUT("api/restaurants/{id}/rating") suspend fun rate(@Path("id") id: Long, @Body body: NetworkStars): NetworkRestaurant
-    @POST("api/restaurants/lookup") suspend fun lookup(@Body body: NetworkLookup): NetworkLookupResult
-    @GET("api/restaurants/search") suspend fun searchPlaces(@Query("q") q: String, @Query("lat") lat: Double?, @Query("lng") lng: Double?): List<com.rudnam.samfran.core.network.model.NetworkFoundPlace>
-    @GET("api/restaurants/suggest") suspend fun suggestPlaces(@Query("q") q: String, @Query("lat") lat: Double?, @Query("lng") lng: Double?, @Query("session") session: String): List<com.rudnam.samfran.core.network.model.NetworkFoundPlace>
-    @GET("api/restaurants/place/{id}") suspend fun placeDetails(@Path("id") id: String, @Query("session") session: String): com.rudnam.samfran.core.network.model.NetworkFoundPlace
+    @PUT("api/places/{id}/cover") suspend fun setCover(@Path("id") id: Long, @Body body: NetworkCoverInput): NetworkPlace
+    @POST("api/places/{id}/comments") suspend fun addComment(@Path("id") id: Long, @Body body: NetworkCommentInput): NetworkPlace
+    @POST("api/places/{id}/visits/{visit}/comments") suspend fun addVisitComment(@Path("id") id: Long, @Path("visit") visit: Long, @Body body: NetworkCommentInput): NetworkPlace
+    @DELETE("api/places/{id}/comments/{comment}") suspend fun deleteComment(@Path("id") id: Long, @Path("comment") comment: Long): NetworkPlace
+    @PUT("api/places/{id}/rating") suspend fun rate(@Path("id") id: Long, @Body body: NetworkStars): NetworkPlace
+    @POST("api/places/lookup") suspend fun lookup(@Body body: NetworkLookup): NetworkLookupResult
+    @GET("api/places/search") suspend fun searchPlaces(@Query("q") q: String, @Query("lat") lat: Double?, @Query("lng") lng: Double?): List<com.rudnam.samfran.core.network.model.NetworkFoundPlace>
+    @GET("api/places/suggest") suspend fun suggestPlaces(@Query("q") q: String, @Query("lat") lat: Double?, @Query("lng") lng: Double?, @Query("session") session: String): List<com.rudnam.samfran.core.network.model.NetworkFoundPlace>
+    @GET("api/places/google/{id}") suspend fun placeDetails(@Path("id") id: String, @Query("session") session: String): com.rudnam.samfran.core.network.model.NetworkFoundPlace
 
     @GET("api/shifts") suspend fun shifts(@Query("month") month: String? = null): NetworkShiftMonth
     @PUT("api/shifts/month") suspend fun saveShifts(@Body body: NetworkSaveShifts): NetworkShiftMonth
@@ -221,11 +221,11 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     suspend fun cancelInviteLink() = call { api.cancelInviteLink() }
     suspend fun uninvite(email: String) = call { api.uninvite(email) }
 
-    suspend fun restaurants() = call { api.restaurants() }
-    suspend fun restaurant(id: Long) = call { api.restaurant(id) }
-    suspend fun createRestaurant(input: NetworkRestaurantInput) = call { api.createRestaurant(input) }
-    suspend fun updateRestaurant(id: Long, input: NetworkRestaurantInput) = call { api.updateRestaurant(id, input) }
-    suspend fun deleteRestaurant(id: Long) = call { api.deleteRestaurant(id).orThrow() }
+    suspend fun places() = call { api.places() }
+    suspend fun place(id: Long) = call { api.place(id) }
+    suspend fun createPlace(input: NetworkPlaceInput) = call { api.createPlace(input) }
+    suspend fun updatePlace(id: Long, input: NetworkPlaceInput) = call { api.updatePlace(id, input) }
+    suspend fun deletePlace(id: Long) = call { api.deletePlace(id).orThrow() }
     suspend fun setBeen(id: Long, visitedOn: String) = call { api.setBeen(id, NetworkBeen(visitedOn)) }
     suspend fun clearBeen(id: Long) = call { api.clearBeen(id) }
     suspend fun addVisit(id: Long, visitedOn: String, note: String) = call { api.addVisit(id, NetworkVisitInput(visitedOn, note)) }

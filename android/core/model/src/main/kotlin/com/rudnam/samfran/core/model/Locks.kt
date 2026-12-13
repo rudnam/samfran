@@ -87,6 +87,8 @@ data class LockPage(
     val partner: String,
     /** How each phone with locked apps last checked in. */
     val phones: List<LockPhone> = emptyList(),
+    /** Screen time in the locked apps, the last two weeks' (ScreenTime.kt). */
+    val usage: List<LockUsage> = emptyList(),
 ) {
     /** The other person's phone, if it has locked apps and has checked in. */
     val partnerPhone: LockPhone? get() = phones.firstOrNull { !it.mine }

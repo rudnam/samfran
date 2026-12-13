@@ -7,9 +7,9 @@ import { clearCache } from './cache';
 import { Overlays } from './components/Overlay';
 import { BusPage } from './features/bus/BusPage';
 import { ConnectPage, rememberConnect, resumeConnect } from './features/connect/ConnectPage';
-import { RestaurantDetail } from './features/restaurants/RestaurantDetail';
-import { RestaurantForm } from './features/restaurants/RestaurantForm';
-import { RestaurantsPage } from './features/restaurants/RestaurantsPage';
+import { PlaceDetail } from './features/places/PlaceDetail';
+import { PlaceForm } from './features/places/PlaceForm';
+import { PlacesPage } from './features/places/PlacesPage';
 import { ShiftEditor } from './features/shifts/ShiftEditor';
 import { ShiftMealRemindersPage } from './features/shifts/ShiftMealRemindersPage';
 import { ShiftSettingsPage } from './features/shifts/ShiftSettingsPage';
@@ -226,15 +226,15 @@ function Page({ route, me, onSignOut }: { route: Route; me: Me; onSignOut: () =>
   const id = Number(route.params.get('id'));
   switch (route.page) {
     case 'want':
-      return <RestaurantsPage tab="want" />;
-    case 'restaurant':
-      return id > 0 ? <RestaurantDetail key={id} id={id} /> : <RestaurantsPage tab="been" />;
+      return <PlacesPage tab="want" />;
+    case 'place':
+      return id > 0 ? <PlaceDetail key={id} id={id} /> : <PlacesPage tab="been" />;
     case 'add':
       return (
-        <RestaurantForm key={route.params.toString()} want={route.params.has('want')} shared={route.params.get('shared') ?? undefined} />
+        <PlaceForm key={route.params.toString()} want={route.params.has('want')} shared={route.params.get('shared') ?? undefined} />
       );
     case 'edit':
-      return id > 0 ? <RestaurantForm key={id} id={id} /> : <RestaurantsPage tab="been" />;
+      return id > 0 ? <PlaceForm key={id} id={id} /> : <PlacesPage tab="been" />;
     case 'shifts':
       // Not keyed by month: another month changes the calendar, not the whole page.
       return <ShiftsPage month={route.params.get('month') ?? undefined} day={route.params.get('day') ?? undefined} />;
@@ -259,7 +259,7 @@ function Page({ route, me, onSignOut }: { route: Route; me: Me; onSignOut: () =>
     case 'us':
       return <UsPage me={me} onSignOut={onSignOut} />;
     default:
-      return <RestaurantsPage tab="been" />;
+      return <PlacesPage tab="been" />;
   }
 }
 

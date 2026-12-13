@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 /**
  * A photo picked on the phone, ready to send: [open] reads the original as
  * it was taken, never a smaller copy; [thumb] is a small JPEG of it for
- * the strips and cards (internal/restaurant/photo.go).
+ * the strips and cards (internal/place/photo.go).
  */
 class PickedPhoto(
     val name: String,
@@ -169,7 +169,7 @@ internal class AndroidPhotos @Inject constructor(
     private companion object {
         const val THUMB = 480
 
-        /** What the server keeps as it is (internal/restaurant/photo.go). */
+        /** What the server keeps as it is (internal/place/photo.go). */
         val SENT_AS_IS = setOf("image/jpeg", "image/png", "image/webp", "image/gif", "image/avif")
     }
 }

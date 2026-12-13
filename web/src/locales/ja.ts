@@ -123,7 +123,7 @@ export const ja = {
   'Moved to Want to go.': '行きたいリストに戻しました。',
   Remove: '削除',
   'Delete this place': 'この場所を削除',
-  // Categories: why you'd go (features/restaurants/categories.tsx)
+  // Categories: why you'd go (features/places/categories.tsx)
   Category: 'カテゴリ',
   All: 'すべて',
   'Show all': 'すべて表示',
@@ -351,7 +351,7 @@ export const ja = {
   'Connect {app}': '{app}を接続',
   '{app} is asking to reach SamFran, signed in as {email}. It will be able to:': '{app}が、{email}としてSamFranへのアクセスを求めています。できること:',
   'see and save the shifts, e.g. from a photo of the sheet you share with it': 'シフトを見て保存する（共有した勤務表の写真からなど）',
-  'see restaurants, add them, log visits, and set your rating': '場所を見る・追加する・訪問を記録する・あなたの評価をつける',
+  'see places, add them and log visits': '場所を見る・追加する・訪問を記録する',
   'It can’t delete anything or see your password.': '削除やパスワードの閲覧はできません。',
   'You’ll go back to {host}.': '{host}に戻ります。',
   Deny: '拒否',
@@ -487,7 +487,7 @@ export const ja = {
   'Leave without saving?': '保存せずに移動しますか？',
   'What you changed here will be lost.': 'ここで変えた内容は失われます。',
   'Leave': '移動',
-  // A place's visits and photos (features/restaurants/Visits.tsx).
+  // A place's visits and photos (features/places/Visits.tsx).
   'Visits': '訪問',
   'Went again': 'また行った',
   'Note (optional)': 'メモ（任意）',
@@ -514,7 +514,7 @@ export const ja = {
   'Been {n} times · last {date}': '{n}回行った · 最後は{date}',
   '{n}×': '{n}回',
   'added photos of {name}': '{name}の写真を追加',
-  // A place's cover photo (Visits.tsx, RestaurantDetail.tsx).
+  // A place's cover photo (Visits.tsx, PlaceDetail.tsx).
   'Cover photo': 'カバー写真',
   'Make cover': 'カバーにする',
   'Adjust cover': 'カバーを調整',
@@ -562,7 +562,7 @@ export const jaServer = {
   'this email already has an account of its own': 'このメールアドレスはすでに別のアカウントで使われています',
   'this email is already invited by someone else': 'このメールアドレスはすでにほかの人から招待されています',
   'no such invitation': '招待が見つかりません',
-  'no such restaurant': '場所が見つかりません',
+  'no such place': '場所が見つかりません',
   'no such comment': 'コメントが見つかりません',
   'a comment must be 1 to {max} characters': 'コメントは1〜{max}文字にしてください',
   'mark it as been before commenting': 'コメントするには、先に行ったことにしてください',

@@ -108,7 +108,7 @@ dependencies {
     implementation(project(":core:network"))
     implementation(libs.coil.network.okhttp)
     implementation(project(":feature:signin"))
-    implementation(project(":feature:food"))
+    implementation(project(":feature:places"))
     implementation(project(":feature:shifts"))
     implementation(project(":feature:bus"))
     implementation(project(":feature:us"))

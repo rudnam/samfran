@@ -1,5 +1,5 @@
 // Package activity keeps a log of changes to what the two of you share
-// (shifts and their settings, the calendar link, restaurants, invitations):
+// (shifts and their settings, the calendar link, places, invitations):
 // who did it, whether from the app or through Claude, and when. The Us tab
 // shows the latest. Features call Log after a change succeeds; a failure to
 // log is logged and never fails the change. Each change also tells the

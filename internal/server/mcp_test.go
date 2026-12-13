@@ -109,40 +109,40 @@ func TestMCPTools(t *testing.T) {
 		t.Errorf("sam sees %+v", m)
 	}
 
-	// Restaurants: add with a visit and Fran's rating, log another, rate.
+	// Places: add one with a visit, log another.
 	today := time.Now().Format(time.DateOnly)
-	r, _ := tool(t, ts.URL, token, "add_restaurant", map[string]any{"name": "Taco Loco", "cuisine": "Mexican", "visited_on": today, "stars": 4})
+	r, _ := tool(t, ts.URL, token, "add_place", map[string]any{"name": "Taco Loco", "cuisine": "Mexican", "visited_on": today})
 	id := r["id"].(float64)
-	if r["visit_count"] != 1.0 || r["ratings"].([]any)[0].(map[string]any)["name"] != "fran" {
+	if r["visit_count"] != 1.0 || r["visits"].([]any)[0].(map[string]any)["added_by"] != "fran" {
 		t.Fatalf("add: %v", r)
 	}
-	if _, msg := tool(t, ts.URL, token, "add_restaurant", map[string]any{"name": "x", "map_url": "javascript:alert(1)"}); !strings.Contains(msg, "web address") {
+	if _, msg := tool(t, ts.URL, token, "add_place", map[string]any{"name": "x", "map_url": "javascript:alert(1)"}); !strings.Contains(msg, "web address") {
 		t.Errorf("bad map link: %q", msg)
 	}
 	// The same day again: its note joins that visit; no second visit.
-	r, _ = tool(t, ts.URL, token, "log_visit", map[string]any{"restaurant_id": id, "visited_on": today, "note": "green salsa"})
+	r, _ = tool(t, ts.URL, token, "log_visit", map[string]any{"place_id": id, "visited_on": today, "note": "green salsa"})
 	if r["visit_count"] != 1.0 || r["last_visit"] != today || r["notes"] != "" || r["visits"].([]any)[0].(map[string]any)["note"] != "green salsa" {
 		t.Errorf("visit: %v", r)
 	}
 	// Another day is another visit, with its own note.
-	r, _ = tool(t, ts.URL, token, "log_visit", map[string]any{"restaurant_id": id, "visited_on": "2026-01-02", "note": "tacos al pastor"})
+	r, _ = tool(t, ts.URL, token, "log_visit", map[string]any{"place_id": id, "visited_on": "2026-01-02", "note": "tacos al pastor"})
 	if r["visit_count"] != 2.0 || r["last_visit"] != today || r["visits"].([]any)[1].(map[string]any)["note"] != "tacos al pastor" {
 		t.Errorf("earlier visit: %v", r)
 	}
-	if _, msg := tool(t, ts.URL, token, "rate_restaurant", map[string]any{"restaurant_id": 999999, "stars": 3}); msg != `{"error":"no such restaurant"}` {
-		t.Errorf("unknown restaurant: %q", msg)
+	if _, msg := tool(t, ts.URL, token, "log_visit", map[string]any{"place_id": 999999, "visited_on": today}); msg != `{"error":"no such place"}` {
+		t.Errorf("unknown place: %q", msg)
 	}
-	tool(t, ts.URL, token, "add_restaurant", map[string]any{"name": "Blue Sky Café"})
-	want, _ := tool(t, ts.URL, token, "list_restaurants", map[string]any{"list": "want"})
-	if l := want["restaurants"].([]any); len(l) != 1 || l[0].(map[string]any)["name"] != "Blue Sky Café" || l[0].(map[string]any)["category"] != "eat" {
+	tool(t, ts.URL, token, "add_place", map[string]any{"name": "Blue Sky Café"})
+	want, _ := tool(t, ts.URL, token, "list_places", map[string]any{"list": "want"})
+	if l := want["places"].([]any); len(l) != 1 || l[0].(map[string]any)["name"] != "Blue Sky Café" || l[0].(map[string]any)["category"] != "eat" {
 		t.Errorf("want list: %v", want)
 	}
 	// Any place to go, in a category, and the list by category.
-	if r, _ := tool(t, ts.URL, token, "add_restaurant", map[string]any{"name": "Castle Park", "category": "nature"}); r["category"] != "nature" {
+	if r, _ := tool(t, ts.URL, token, "add_place", map[string]any{"name": "Castle Park", "category": "nature"}); r["category"] != "nature" {
 		t.Errorf("add a park: %v", r)
 	}
-	parks, _ := tool(t, ts.URL, token, "list_restaurants", map[string]any{"category": "nature"})
-	if l := parks["restaurants"].([]any); len(l) != 1 || l[0].(map[string]any)["name"] != "Castle Park" {
+	parks, _ := tool(t, ts.URL, token, "list_places", map[string]any{"category": "nature"})
+	if l := parks["places"].([]any); len(l) != 1 || l[0].(map[string]any)["name"] != "Castle Park" {
 		t.Errorf("nature list: %v", parks)
 	}
 }

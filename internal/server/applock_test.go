@@ -357,3 +357,99 @@ func TestCheckInsTellThePartner(t *testing.T) {
 		}
 	}
 }
+
+// Screen time: each phone sends its locked apps' minutes for today and
+// yesterday with its check-ins; both people see them, and so does Claude.
+func TestScreenTimeInLockedApps(t *testing.T) {
+	fake := &fakePush{}
+	ts, db := newTestServerDB(t, closed, func(c *config.Config) { c.Push = fake })
+	sam, fran := newClient(t, ts), newClient(t, ts)
+	fran.signup("fran@example.com")
+	fran.do("PUT", "/api/space/me", map[string]string{"name": "Fran"}, nil)
+	fran.do("POST", "/api/space/invites", map[string]string{"email": "sam@example.com"}, nil)
+	sam.signup("sam@example.com")
+	sam.do("PUT", "/api/space/me", map[string]string{"name": "Sam"}, nil)
+	sam.do("POST", "/api/locks", map[string]string{"package": "com.instagram.android", "label": "Instagram"}, nil)
+	sam.do("POST", "/api/locks", map[string]string{"package": "com.zhiliaoapp.musically", "label": "TikTok"}, nil)
+
+	today := time.Now().Format(time.DateOnly)
+	yesterday := time.Now().AddDate(0, 0, -1).Format(time.DateOnly)
+	checkIn := func(usage []map[string]any) int {
+		return sam.do("PUT", "/api/locks/check-in", map[string]any{"usage_access": true, "overlay": true, "watching": true, "usage": usage}, nil)
+	}
+	if code := checkIn([]map[string]any{
+		{"day": yesterday, "package": "com.instagram.android", "minutes": 40},
+		{"day": today, "package": "com.instagram.android", "minutes": 12},
+		{"day": today, "package": "com.zhiliaoapp.musically", "minutes": 30},
+		{"day": today, "package": "com.android.chrome", "minutes": 90}, // not locked: left out
+	}); code != 204 {
+		t.Fatalf("check-in: %d", code)
+	}
+	// Later the same day: today's number grows, yesterday's stays.
+	if code := checkIn([]map[string]any{{"day": today, "package": "com.instagram.android", "minutes": 25}}); code != 204 {
+		t.Fatalf("second check-in: %d", code)
+	}
+	for _, bad := range []map[string]any{
+		{"day": "2020-01-01", "package": "com.instagram.android", "minutes": 5},
+		{"day": today, "package": "com.instagram.android", "minutes": 2000},
+		{"day": "yesterday", "package": "com.instagram.android", "minutes": 5},
+	} {
+		if code := checkIn([]map[string]any{bad}); code != 400 {
+			t.Errorf("%v: %d", bad, code)
+		}
+	}
+
+	type usage struct {
+		Mine    bool
+		Owner   string
+		Package string
+		Label   string
+		Day     string
+		Minutes int
+	}
+	var p struct{ Usage []usage }
+	fran.do("GET", "/api/locks", nil, &p)
+	want := []usage{
+		{false, "Sam", "com.instagram.android", "Instagram", yesterday, 40},
+		{false, "Sam", "com.instagram.android", "Instagram", today, 25},
+		{false, "Sam", "com.zhiliaoapp.musically", "TikTok", today, 30},
+	}
+	if len(p.Usage) != len(want) {
+		t.Fatalf("fran sees %+v", p.Usage)
+	}
+	for i := range want {
+		if p.Usage[i] != want[i] {
+			t.Errorf("usage[%d] = %+v, want %+v", i, p.Usage[i], want[i])
+		}
+	}
+
+	// Claude reads it, per person and day, the most-used app first.
+	token := connect(t, ts.URL, fran)
+	st, _ := tool(t, ts.URL, token, "get_screen_time", map[string]any{"days": 2})
+	people := st["people"].([]any)
+	if len(people) != 1 {
+		t.Fatalf("people: %v", st)
+	}
+	samTime := people[0].(map[string]any)
+	days := samTime["days"].([]any)
+	if samTime["name"] != "Sam" || samTime["me"] != false || samTime["minutes"] != 95.0 || len(days) != 2 {
+		t.Fatalf("sam: %v", samTime)
+	}
+	todays := days[1].(map[string]any)
+	apps := todays["apps"].([]any)
+	if todays["date"] != today || todays["minutes"] != 55.0 || apps[0].(map[string]any)["app"] != "TikTok" || apps[1].(map[string]any)["minutes"] != 25.0 {
+		t.Errorf("today: %v", todays)
+	}
+	if _, msg := tool(t, ts.URL, token, "get_screen_time", map[string]any{"days": 90}); msg == "" {
+		t.Error("90 days were allowed")
+	}
+
+	// Unlocked for good: its time is no longer shown.
+	if _, err := db.Exec(`DELETE FROM app_locks WHERE package = 'com.zhiliaoapp.musically'`); err != nil {
+		t.Fatal(err)
+	}
+	fran.do("GET", "/api/locks", nil, &p)
+	if len(p.Usage) != 2 {
+		t.Errorf("after unlocking TikTok: %+v", p.Usage)
+	}
+}

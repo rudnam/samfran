@@ -80,14 +80,14 @@ export interface Comment {
   created_at: string;
 }
 
-/** A place to go: a restaurant, park, shrine… (it began as a list of restaurants). */
-export interface Restaurant {
+/** A place to go: a restaurant, park, shrine… */
+export interface Place {
   id: number;
   name: string;
   area: string;
   /** The kind of place: "Ramen", "公園". */
   cuisine: string;
-  /** Why you'd go: eat, nature, culture, fun, relax, shopping or other (features/restaurants/categories.tsx). */
+  /** Why you'd go: eat, nature, culture, fun, relax, shopping or other (features/places/categories.tsx). */
   category: string;
   /** Where it is; null until known (the server looks it up from the map link or name). */
   lat?: number | null;
@@ -113,16 +113,16 @@ export interface Restaurant {
   /** The name and area in English, from Google, for the search; empty until looked up, and when Google has none. */
   name_en?: string;
   area_en?: string;
-  /** Newest first; only from restaurant(id). */
+  /** Newest first; only from place(id). */
   visits?: Visit[];
-  /** Oldest first; only from restaurant(id), and left out when there are none. */
+  /** Oldest first; only from place(id), and left out when there are none. */
   comments?: Comment[];
   /** The visits with a note, newest first, for searching. */
   visit_notes?: { visited_on: string; note: string }[];
 }
 
 /** What a person types in about a place. */
-export interface RestaurantFields {
+export interface PlaceFields {
   name: string;
   area: string;
   cuisine: string;
@@ -191,24 +191,24 @@ export const api = {
   cancelInviteLink: () => request<Space>('DELETE', '/api/space/invite-link'),
   uninvite: (email: string) => request<Space>('DELETE', `/api/space/invites/${encodeURIComponent(email)}`),
 
-  restaurants: () => request<Restaurant[]>('GET', '/api/restaurants'),
-  restaurant: (id: number) => request<Restaurant>('GET', `/api/restaurants/${id}`),
+  places: () => request<Place[]>('GET', '/api/places'),
+  place: (id: number) => request<Place>('GET', `/api/places/${id}`),
   /** The Google Maps key for the places' map; empty for no map. */
-  mapKey: () => request<{ key: string }>('GET', '/api/restaurants/map'),
+  mapKey: () => request<{ key: string }>('GET', '/api/places/map'),
   /** With visit, logs a first visit; with stars, the creator's rating. */
-  createRestaurant: (f: RestaurantFields & { visit?: { visited_on: string; note?: string }; stars?: number }) =>
-    request<Restaurant>('POST', '/api/restaurants', f),
-  updateRestaurant: (id: number, f: Partial<RestaurantFields>) => request<Restaurant>('PATCH', `/api/restaurants/${id}`, f),
-  deleteRestaurant: (id: number) => request<void>('DELETE', `/api/restaurants/${id}`),
+  createPlace: (f: PlaceFields & { visit?: { visited_on: string; note?: string }; stars?: number }) =>
+    request<Place>('POST', '/api/places', f),
+  updatePlace: (id: number, f: Partial<PlaceFields>) => request<Place>('PATCH', `/api/places/${id}`, f),
+  deletePlace: (id: number) => request<void>('DELETE', `/api/places/${id}`),
   /** When you went (YYYY-MM-DD): the one date a place shows. */
-  setBeen: (id: number, visited_on: string) => request<Restaurant>('PUT', `/api/restaurants/${id}/been`, { visited_on }),
+  setBeen: (id: number, visited_on: string) => request<Place>('PUT', `/api/places/${id}/been`, { visited_on }),
   /** Not been yet: back on the want-to-go list. */
-  clearBeen: (id: number) => request<Restaurant>('DELETE', `/api/restaurants/${id}/been`),
+  clearBeen: (id: number) => request<Place>('DELETE', `/api/places/${id}/been`),
   /** Another time you went. */
-  addVisit: (id: number, visited_on: string, note = '') => request<Restaurant>('POST', `/api/restaurants/${id}/visits`, { visited_on, note }),
+  addVisit: (id: number, visited_on: string, note = '') => request<Place>('POST', `/api/places/${id}/visits`, { visited_on, note }),
   updateVisit: (id: number, visit: number, v: { visited_on?: string; note?: string }) =>
-    request<Restaurant>('PATCH', `/api/restaurants/${id}/visits/${visit}`, v),
-  deleteVisit: (id: number, visit: number) => request<Restaurant>('DELETE', `/api/restaurants/${id}/visits/${visit}`),
+    request<Place>('PATCH', `/api/places/${id}/visits/${visit}`, v),
+  deleteVisit: (id: number, visit: number) => request<Place>('DELETE', `/api/places/${id}/visits/${visit}`),
   /**
    * Adds a photo to a visit: the original file as it was taken (never a
    * smaller copy), with a thumbnail made here; onProgress hears how much
@@ -222,9 +222,9 @@ export const api = {
     form.append('thumb', thumb, 'thumb.jpg');
     form.append('photo', photo, photo instanceof File ? photo.name : 'photo.jpg');
     // XMLHttpRequest, not fetch: only it says how much of the photo has gone.
-    return new Promise<Restaurant>((resolve, reject) => {
+    return new Promise<Place>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `/api/restaurants/${id}/visits/${visit}/photos`);
+      xhr.open('POST', `/api/places/${id}/visits/${visit}/photos`);
       xhr.setRequestHeader('Accept-Language', language());
       xhr.responseType = 'json';
       xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
@@ -237,11 +237,11 @@ export const api = {
       xhr.send(form);
     });
   },
-  deletePhoto: (id: number, photo: number) => request<Restaurant>('DELETE', `/api/restaurants/${id}/photos/${photo}`),
+  deletePhoto: (id: number, photo: number) => request<Place>('DELETE', `/api/places/${id}/photos/${photo}`),
   /** Makes one of the place's photos the picture the list shows for it. */
-  setCover: (id: number, photo: number) => request<Restaurant>('PUT', `/api/restaurants/${id}/cover`, { photo_id: photo }),
+  setCover: (id: number, photo: number) => request<Place>('PUT', `/api/places/${id}/cover`, { photo_id: photo }),
   /** Adjusts the cover photo's focal point (0–100%). */
-  setCoverPosition: (id: number, x: number, y: number) => request<Restaurant>('PUT', `/api/restaurants/${id}/cover`, { x, y }),
+  setCoverPosition: (id: number, x: number, y: number) => request<Place>('PUT', `/api/places/${id}/cover`, { x, y }),
   /** The place's name from a Google Maps link, '' if it can't be read. */
   /** position: also find lat/lng by the place's name when the link has none (found_by_name). */
   /** details: also fill area, category, food, and coordinates via Google Places when configured. */
@@ -255,7 +255,7 @@ export const api = {
       lat?: number;
       lng?: number;
       found_by_name?: boolean;
-    }>('POST', `/api/restaurants/lookup?${new URLSearchParams({ lang: language() })}`, {
+    }>('POST', `/api/places/lookup?${new URLSearchParams({ lang: language() })}`, {
       url,
       position,
       ...(details ? { details: true } : {}),
@@ -263,7 +263,7 @@ export const api = {
     }),
   /** Places to eat whose names match q (2+ characters), from OpenStreetMap; near ones first when near is given. */
   searchPlaces: (q: string, near?: { lat: number; lng: number }) =>
-    request<FoundPlace[]>('GET', `/api/restaurants/search?${new URLSearchParams({ q, ...(near ? { lat: String(near.lat), lng: String(near.lng) } : {}) })}`),
+    request<FoundPlace[]>('GET', `/api/places/search?${new URLSearchParams({ q, ...(near ? { lat: String(near.lat), lng: String(near.lng) } : {}) })}`),
   /**
    * Places to eat whose names match q (2+ characters): from Google Places when
    * the server has a key (each has a place_id; ask placeDetails for the rest),
@@ -272,11 +272,11 @@ export const api = {
   suggestPlaces: (q: string, session: string, near?: { lat: number; lng: number }) =>
     request<FoundPlace[]>(
       'GET',
-      `/api/restaurants/suggest?${new URLSearchParams({ q, session, lang: language(), ...(near ? { lat: String(near.lat), lng: String(near.lng) } : {}) })}`,
+      `/api/places/suggest?${new URLSearchParams({ q, session, lang: language(), ...(near ? { lat: String(near.lat), lng: String(near.lng) } : {}) })}`,
     ),
   /** A place Google suggested: where it is, its Maps link, and its food. */
   placeDetails: (placeId: string, session: string) =>
-    request<FoundPlace>('GET', `/api/restaurants/place/${encodeURIComponent(placeId)}?${new URLSearchParams({ session, lang: language() })}`),
+    request<FoundPlace>('GET', `/api/places/google/${encodeURIComponent(placeId)}?${new URLSearchParams({ session, lang: language() })}`),
   shifts: (month?: string) => request<ShiftMonth>('GET', month ? `/api/shifts?month=${month}` : '/api/shifts'),
   saveShifts: (
     month: string,
@@ -363,10 +363,10 @@ export const api = {
   deleteBusStop: (id: number) => request<BusStops>('DELETE', `/api/bus/stops/${id}`),
   activity: () => request<ActivityEntry[]>('GET', '/api/activity'),
   /** 0 clears the rating. */
-  rate: (id: number, stars: number) => request<Restaurant>('PUT', `/api/restaurants/${id}/rating`, { stars }),
-  addComment: (id: number, body: string) => request<Restaurant>('POST', `/api/restaurants/${id}/comments`, { body }),
-  addVisitComment: (id: number, visit: number, body: string) => request<Restaurant>('POST', `/api/restaurants/${id}/visits/${visit}/comments`, { body }),
-  deleteComment: (id: number, comment: number) => request<Restaurant>('DELETE', `/api/restaurants/${id}/comments/${comment}`),
+  rate: (id: number, stars: number) => request<Place>('PUT', `/api/places/${id}/rating`, { stars }),
+  addComment: (id: number, body: string) => request<Place>('POST', `/api/places/${id}/comments`, { body }),
+  addVisitComment: (id: number, visit: number, body: string) => request<Place>('POST', `/api/places/${id}/visits/${visit}/comments`, { body }),
+  deleteComment: (id: number, comment: number) => request<Place>('DELETE', `/api/places/${id}/comments/${comment}`),
 };
 
 export type ShiftKind = 'work' | 'off' | 'leave' | 'training' | 'other';

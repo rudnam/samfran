@@ -49,8 +49,8 @@ const test = base.test.extend({
     });
     // Typing a place's name searches Google or OpenStreetMap through the
     // server; tests never reach either. A test that wants matches routes the search itself.
-    await page.route('**/api/restaurants/search?*', (route) => route.fulfill({ json: [] }));
-    await page.route('**/api/restaurants/suggest?*', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/places/search?*', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/places/suggest?*', (route) => route.fulfill({ json: [] }));
     await page.route('https://www.google.com/maps?*', (route) => route.fulfill({ contentType: 'text/html', body: fakeMap }));
     await page.route('https://maps.googleapis.com/maps/api/js?*', (route) =>
       route.fulfill({ contentType: 'text/javascript', body: fakeMapsScript }),
@@ -136,7 +136,7 @@ async function photo(page, { width = 1600, height = 1200, hue = 30, name = 'phot
 async function addPhoto(page, placeId, visitId, opts = {}) {
   const original = await photo(page, opts);
   const thumb = await photo(page, { ...opts, width: 480, height: Math.round((480 * (opts.height ?? 1200)) / (opts.width ?? 1600)), name: 'thumb.jpg' });
-  const res = await page.request.post(`/api/restaurants/${placeId}/visits/${visitId}/photos`, {
+  const res = await page.request.post(`/api/places/${placeId}/visits/${visitId}/photos`, {
     multipart: { width: String(opts.width ?? 1600), height: String(opts.height ?? 1200), thumb, photo: original },
   });
   if (res.status() !== 201) throw new Error(`add photo: ${res.status()} ${await res.text()}`);

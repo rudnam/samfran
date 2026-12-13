@@ -1,5 +1,5 @@
 // Recent changes: who changed what you share (shifts and their settings,
-// the calendar link, restaurants, invitations), from the app or via Claude.
+// the calendar link, places, invitations), from the app or via Claude.
 import { useEffect, useState } from 'react';
 import { api, errorMessage, type ActivityEntry } from '../../api';
 import { useCached } from '../../cache';
@@ -51,11 +51,11 @@ function describe(e: ActivityEntry): string {
       return t('made a new calendar link');
     case 'calendar_link_off':
       return t('turned off the calendar link');
-    case 'restaurant_added':
+    case 'place_added':
       return d.been ? t('added {name} (been there)', { name }) : t('added {name} to want to go', { name });
-    case 'restaurant_edited':
+    case 'place_edited':
       return t('edited {name}', { name });
-    case 'restaurant_deleted':
+    case 'place_deleted':
       return t('deleted {name}', { name });
     case 'visit_logged':
       return t('went to {name}', { name });

@@ -65,11 +65,11 @@ import com.rudnam.samfran.core.model.Me
 import com.rudnam.samfran.core.ui.MaxContentWidth
 import com.rudnam.samfran.core.ui.openWeb
 import com.rudnam.samfran.feature.bus.navigation.busScreen
-import com.rudnam.samfran.feature.food.navigation.FoodNavigation
-import com.rudnam.samfran.feature.food.navigation.FoodRoute
-import com.rudnam.samfran.feature.food.navigation.PlaceFormRoute
-import com.rudnam.samfran.feature.food.navigation.PlaceRoute
-import com.rudnam.samfran.feature.food.navigation.foodScreens
+import com.rudnam.samfran.feature.places.navigation.PlacesNavigation
+import com.rudnam.samfran.feature.places.navigation.PlacesRoute
+import com.rudnam.samfran.feature.places.navigation.PlaceFormRoute
+import com.rudnam.samfran.feature.places.navigation.PlaceRoute
+import com.rudnam.samfran.feature.places.navigation.placesScreens
 import com.rudnam.samfran.feature.shifts.navigation.ShiftsNavigation
 import com.rudnam.samfran.feature.shifts.navigation.shiftsScreens
 import com.rudnam.samfran.feature.signin.navigation.signInScreen
@@ -112,7 +112,7 @@ fun SamFranApp(
     val tab = appState.currentTab
     val context = LocalContext.current
 
-    // The app follows the session: the sign-in page without one, Food with one.
+    // The app follows the session: the sign-in page without one, Places with one.
     LaunchedEffect(signedIn) {
         if (!signedIn) appState.showSignIn() else if (appState.onSignIn || appState.navController.currentBackStackEntry == null) appState.showHome()
     }
@@ -140,12 +140,12 @@ fun SamFranApp(
         },
         bottomBar = {
             AnimatedVisibility(visible = signedIn && tab != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                TabBar(tab ?: TopLevelDestination.Food, state.unseen, appState::navigateToTab)
+                TabBar(tab ?: TopLevelDestination.Places, state.unseen, appState::navigateToTab)
             }
         },
     ) { padding ->
         // Where the app starts, fixed when it opens; after that it follows the session by navigating.
-        val start = remember { if (signedIn) FoodRoute else com.rudnam.samfran.feature.signin.navigation.SignInRoute() }
+        val start = remember { if (signedIn) PlacesRoute else com.rudnam.samfran.feature.signin.navigation.SignInRoute() }
         NavHost(
             appState.navController,
             startDestination = start,
@@ -180,8 +180,8 @@ fun SamFranApp(
             },
         ) {
             signInScreen()
-            foodScreens(
-                navigation = object : FoodNavigation {
+            placesScreens(
+                navigation = object : PlacesNavigation {
                     override fun openPlace(id: Long) = appState.navController.navigate(PlaceRoute(id))
                     override fun addPlace(want: Boolean) = appState.navController.navigate(PlaceFormRoute(want = want))
                     override fun editPlace(id: Long) = appState.navController.navigate(PlaceFormRoute(id = id))

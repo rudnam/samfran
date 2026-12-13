@@ -13,7 +13,7 @@ test('invite your partner, who then sees and rates the same places', async ({ pa
   await page.reload();
   await expect(page.getByRole('list', { name: 'Recent changes' })).toContainText('You made an invite link');
 
-  const res = await page.request.post('/api/restaurants', { data: { name: 'Gyoza Komachi', visit: { visited_on: '2026-11-01' }, stars: 4 } });
+  const res = await page.request.post('/api/places', { data: { name: 'Gyoza Komachi', visit: { visited_on: '2026-11-01' }, stars: 4 } });
   expect(res.status()).toBe(201);
 
   // The partner taps the link, signs up with any email, and lands in the same space.

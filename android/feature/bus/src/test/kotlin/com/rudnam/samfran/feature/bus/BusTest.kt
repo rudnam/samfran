@@ -18,7 +18,7 @@ import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.TripStatus
 import com.rudnam.samfran.core.testing.FakeBusAlarm
 import com.rudnam.samfran.core.testing.FakeBusRepository
-import com.rudnam.samfran.core.testing.FakeFoodRepository
+import com.rudnam.samfran.core.testing.FakePlacesRepository
 import com.rudnam.samfran.core.testing.FakeReminders
 import com.rudnam.samfran.core.testing.FakeShiftsRepository
 import com.rudnam.samfran.core.testing.MainDispatcherRule
@@ -258,7 +258,7 @@ class BusViewModelTest {
     private val clock = Clock.fixed(Instant.parse("2020-01-01T00:00:00Z"), ZoneOffset.UTC)
 
     private fun vm(route: BusRoute = BusRoute()) =
-        BusViewModel(SavedStateHandle(route), bus, FakeFoodRepository(), alarm, reminders, shifts, clock)
+        BusViewModel(SavedStateHandle(route), bus, FakePlacesRepository(), alarm, reminders, shifts, clock)
 
     @Test
     fun `a trip starts and stops, and is the one used last`() = runTest {

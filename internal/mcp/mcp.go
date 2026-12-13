@@ -1,7 +1,7 @@
 // Package mcp lets Claude (a claude.ai connector, Claude Desktop, Claude Code
 // or any other MCP client) connect to samfran at /mcp, as RudWallet does:
 // Claude can read a photo of a shift sheet on the user's own subscription
-// and save the month, and look up, add, visit and rate restaurants. A client
+// and save the month, and look up, add and log visits to places. A client
 // sends an access token as "Authorization: Bearer <token>", which it got by
 // having the user sign in and approve it (OAuth, see oauth.go), which is how
 // Claude's connectors work.
@@ -24,9 +24,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/rudnam/samfran/internal/account"
+	"github.com/rudnam/samfran/internal/applock"
 	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
-	"github.com/rudnam/samfran/internal/restaurant"
+	"github.com/rudnam/samfran/internal/place"
 	"github.com/rudnam/samfran/internal/shift"
 	"github.com/rudnam/samfran/internal/space"
 )
@@ -46,19 +47,20 @@ type Handler struct {
 	cfg   Config
 	store *Store
 	// Log, if set, records changes for the Us tab's history, as made via Claude.
-	Log         func(ctx context.Context, spaceID, userID int64, via, kind string, details map[string]any)
+	Log func(ctx context.Context, spaceID, userID int64, via, kind string, details map[string]any)
 	// Notify, if set, tells phones in the space to re-sync shift reminders.
-	Notify      func(ctx context.Context, spaceID int64)
-	spaces      *space.Store
-	restaurants *restaurant.Store
-	shifts      *shift.Store
+	Notify func(ctx context.Context, spaceID int64)
+	spaces *space.Store
+	places *place.Store
+	shifts *shift.Store
+	locks  *applock.Store
 	// limit caps how often one IP address can register clients.
 	limit *httpx.RateLimiter
 }
 
 // NewHandler serves /mcp, the sign-in for MCP clients, and the token settings.
-func NewHandler(st *Store, sp *space.Store, rs *restaurant.Store, sh *shift.Store, cfg Config) *Handler {
-	return &Handler{cfg: cfg, store: st, spaces: sp, restaurants: rs, shifts: sh, limit: httpx.NewRateLimiter(10, time.Minute)}
+func NewHandler(st *Store, sp *space.Store, ps *place.Store, sh *shift.Store, ls *applock.Store, cfg Config) *Handler {
+	return &Handler{cfg: cfg, store: st, spaces: sp, places: ps, shifts: sh, locks: ls, limit: httpx.NewRateLimiter(10, time.Minute)}
 }
 
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
@@ -223,11 +225,11 @@ func writeRPC(w http.ResponseWriter, res rpcResponse) {
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
-const instructions = `SamFran is an app for two people, who share everything in it. It keeps the places they've been to (with visits and each person's 1-5 star rating) and want to go to: restaurants, and also parks, shrines, onsen and other places to go, each in a category. It also keeps one person's work shifts.
+const instructions = `SamFran is an app for two people, who share everything in it. It keeps the places they've been to (with visits and each person's 1-5 star rating) and want to go to: restaurants, and also parks, shrines, onsen and other places to go, each in a category. It also keeps one person's work shifts, and each person's screen time in the apps they've locked on their phone.
 
 Shifts: when the user shares a photo of a monthly shift sheet (勤務表), call get_shift_settings first, read only the row of the person named there (name_on_sheet), then show the user the whole month as a table (day, weekday, code, and the times worked out from the code) and ask them to check it against the sheet. Only after they confirm, call save_month_shifts. Never repeat anyone else's name or shifts from the sheet.
 
-Places (the tools still say "restaurant", from when they were only restaurants): ratings are the signed-in user's own. Check list_restaurants before adding a place, so it isn't added twice. Give each place the category for why you'd go there: a café in a mall is eat, a shrine in a park is culture.`
+Places: ratings and comments are for the two of them to give in the app. Check list_places before adding a place, so it isn't added twice. Give each place the category for why you'd go there: a café in a mall is eat, a shrine in a park is culture.`
 
 // serverIcons are the icons an MCP client may show for this connector
 // (serverInfo.icons, MCP 2025-11-25); clients that predate it ignore the field.

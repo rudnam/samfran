@@ -85,6 +85,8 @@ type checkInput struct {
 	// Reason: signed_out when it's stopping on purpose; updated when the
 	// watcher has started again because the app was updated (not a stop).
 	Reason string `json:"reason"`
+	// Usage is the locked apps' screen time, today's and yesterday's (usage.go).
+	Usage []usageInput `json:"usage"`
 }
 
 type checkin struct {
@@ -100,6 +102,9 @@ func (c checkin) covering() bool { return c.usage && c.overlay && c.watching }
 func (h *Handler) checkIn(w http.ResponseWriter, r *http.Request) error {
 	var in checkInput
 	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {
+		return err
+	}
+	if err := checkUsage(in.Usage, time.Now()); err != nil {
 		return err
 	}
 	updated := in.Reason == "updated"
@@ -120,6 +125,9 @@ func (h *Handler) checkIn(w http.ResponseWriter, r *http.Request) error {
 		ON CONFLICT (user_id) DO UPDATE SET space_id = $2, usage_access = $3, overlay = $4, watching = $5, reason = $6,
 			watching_since = $7, checked_at = now(), quiet_told = false`,
 		user, sp, in.UsageAccess, in.Overlay, in.Watching, in.Reason, in.WatchingSince); err != nil {
+		return err
+	}
+	if err := h.store.saveUsage(ctx, sp, user, in.Usage); err != nil {
 		return err
 	}
 	now := checkin{usage: in.UsageAccess, overlay: in.Overlay, watching: in.Watching, since: in.WatchingSince}

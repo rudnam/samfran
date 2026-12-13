@@ -64,7 +64,7 @@ object SamFranIcons {
     /** The Places tab: a map pin. */
     const val places = "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM14.5 9.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z"
 
-    // A place's category (web/src/features/restaurants/categories.tsx draws the same).
+    // A place's category (web/src/features/places/categories.tsx draws the same).
     const val catEat = food
     const val catNature = "M12 3a5 5 0 0 1 5 5 4 4 0 0 1-1 7.5H8A4 4 0 0 1 7 8a5 5 0 0 1 5-5zM12 15.5V21M12 12.5l-2.5-2M9 21h6"
     const val catCulture = "M3 5c4 1.2 14 1.2 18 0M5 9.5h14M7 6.3V21M17 6.3V21M12 6.5v3"

@@ -93,13 +93,13 @@ class SharedTest {
     }
 }
 
-class FoodTest {
+class PlacesTest {
     private fun place(id: Long, last: String? = null, visits: Int = if (last == null) 0 else 1, notes: List<VisitNote> = emptyList()) =
-        Restaurant(id, "Place $id", area = "Station East", lastVisit = last?.let(LocalDate::parse), visitCount = visits, visitNotes = notes)
+        Place(id, "Place $id", area = "Station East", lastVisit = last?.let(LocalDate::parse), visitCount = visits, visitNotes = notes)
 
     @Test
     fun `been there is latest visit first, want to go newest first`() {
-        val lists = FoodLists.of(listOf(place(1, "2026-10-01"), place(2), place(3, "2026-11-02"), place(4), place(5, "2026-11-02")))
+        val lists = PlacesLists.of(listOf(place(1, "2026-10-01"), place(2), place(3, "2026-11-02"), place(4), place(5, "2026-11-02")))
         assertEquals(listOf(5L, 3L, 1L), lists.been.map { it.id })
         assertEquals(listOf(4L, 2L), lists.want.map { it.id })
     }
@@ -180,7 +180,7 @@ class KanaTest {
 
     @Test
     fun `a place is found by its name's and area's readings`() {
-        val p = Restaurant(1, "松屋", area = "浜松市")
+        val p = Place(1, "松屋", area = "浜松市")
         assertTrue(p.matches("Matsuya"))
         assertTrue(p.matches("はままつ"))
         assertTrue(p.matches("松屋"))
@@ -189,7 +189,7 @@ class KanaTest {
 
     @Test
     fun `a place is found by its English name and area too`() {
-        val p = Restaurant(1, "スターバックス コーヒー", area = "浜松市", nameEn = "Starbucks Coffee", areaEn = "Hamamatsu")
+        val p = Place(1, "スターバックス コーヒー", area = "浜松市", nameEn = "Starbucks Coffee", areaEn = "Hamamatsu")
         assertTrue(p.matches("starbucks"))
         assertTrue(p.matches("スターバックス"))
         assertTrue(p.matches("Hamamatsu"))

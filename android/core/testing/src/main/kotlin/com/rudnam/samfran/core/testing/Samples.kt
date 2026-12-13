@@ -11,7 +11,7 @@ import com.rudnam.samfran.core.model.Invite
 import com.rudnam.samfran.core.model.Member
 import com.rudnam.samfran.core.model.PlaceCategory
 import com.rudnam.samfran.core.model.Rating
-import com.rudnam.samfran.core.model.Restaurant
+import com.rudnam.samfran.core.model.Place
 import com.rudnam.samfran.core.model.ShiftCodes
 import com.rudnam.samfran.core.model.ShiftCoworker
 import com.rudnam.samfran.core.model.ShiftDay
@@ -44,8 +44,8 @@ object Samples {
     /** A photo on a server that isn't there: in screenshots, a grey tile. */
     fun photo(id: Long) = com.rudnam.samfran.core.model.Photo(id, "https://samfran.test/api/photos/$id", "https://samfran.test/api/photos/$id/thumb", 4032, 3024, "Fran")
 
-    val restaurants = listOf(
-        Restaurant(
+    val places = listOf(
+        Place(
             12, "Hanabi Grill", "Station East", "Yakiniku", mapUrl = "https://maps.app.goo.gl/hanabi", notes = "Book the window seats. The harami is the one.",
             addedBy = "Sam", visitCount = 4, lastVisit = d("2026-11-14"),
             ratings = listOf(Rating("Fran", true, 5), Rating("Sam", false, 4)),
@@ -58,25 +58,25 @@ object Samples {
             ),
             visitNotes = listOf(VisitNote(d("2026-11-14"), "Harami and the cold noodles"), VisitNote(d("2026-08-21"), "Birthday dinner")),
         ),
-        Restaurant(
+        Place(
             9, "Menya Kaze", "Aoi", "Ramen", visitCount = 2, lastVisit = d("2026-11-03"), addedBy = "Fran",
             ratings = listOf(Rating("Fran", true, 4), Rating("Sam", false, 5)),
             visitNotes = listOf(VisitNote(d("2026-11-03"), "Spicy miso, extra egg")),
         ),
-        Restaurant(7, "Cafe Lune", "Shichiken-cho", "Cafe", visitCount = 1, lastVisit = d("2026-09-18"), addedBy = "Sam", ratings = listOf(Rating("Sam", false, 3))),
-        Restaurant(5, "Trattoria Sole", "Kusanagi", "Italian", visitCount = 3, lastVisit = d("2025-12-24"), addedBy = "Fran", ratings = listOf(Rating("Fran", true, 4))),
-        Restaurant(15, "Sushi Kiyo", "Shimizu port", "Sushi", addedBy = "Sam", notes = "Closed Wednesdays", lat = 35.0141, lng = 138.4895),
-        Restaurant(14, "Bistro Ume", "Station North", "French", addedBy = "Fran"),
-        Restaurant(
+        Place(7, "Cafe Lune", "Shichiken-cho", "Cafe", visitCount = 1, lastVisit = d("2026-09-18"), addedBy = "Sam", ratings = listOf(Rating("Sam", false, 3))),
+        Place(5, "Trattoria Sole", "Kusanagi", "Italian", visitCount = 3, lastVisit = d("2025-12-24"), addedBy = "Fran", ratings = listOf(Rating("Fran", true, 4))),
+        Place(15, "Sushi Kiyo", "Shimizu port", "Sushi", addedBy = "Sam", notes = "Closed Wednesdays", lat = 35.0141, lng = 138.4895),
+        Place(14, "Bistro Ume", "Station North", "French", addedBy = "Fran"),
+        Place(
             20, "Sumpu Castle Park", "Aoi", "Park", category = PlaceCategory.Nature, visitCount = 1, lastVisit = d("2026-10-25"), addedBy = "Fran",
             ratings = listOf(Rating("Fran", true, 4)),
         ),
-        Restaurant(21, "Kunozan Toshogu", "Suruga", "Shrine", category = PlaceCategory.Culture, addedBy = "Sam", notes = "1,159 steps up from the sea", lat = 34.9658, lng = 138.4683),
-        Restaurant(22, "Nihondaira Yume Terrace", "Shimizu", "Viewpoint", category = PlaceCategory.Nature, addedBy = "Fran", lat = 34.9958, lng = 138.4618),
-        Restaurant(23, "Umegashima Onsen", "Aoi", "Onsen", category = PlaceCategory.Relax, addedBy = "Sam"),
+        Place(21, "Kunozan Toshogu", "Suruga", "Shrine", category = PlaceCategory.Culture, addedBy = "Sam", notes = "1,159 steps up from the sea", lat = 34.9658, lng = 138.4683),
+        Place(22, "Nihondaira Yume Terrace", "Shimizu", "Viewpoint", category = PlaceCategory.Nature, addedBy = "Fran", lat = 34.9958, lng = 138.4618),
+        Place(23, "Umegashima Onsen", "Aoi", "Onsen", category = PlaceCategory.Relax, addedBy = "Sam"),
     )
 
-    val places = listOf(
+    val foundPlaces = listOf(
         com.rudnam.samfran.core.model.FoundPlace("すき家 静岡駅南店", "静岡市駿河区", "南町", "fast_food", 34.968, 138.389, category = PlaceCategory.Eat, meters = 650),
         com.rudnam.samfran.core.model.FoundPlace("すき家 葵区役所前店", "静岡市葵区", "追手町", "fast_food", 34.976, 138.383, category = PlaceCategory.Eat, meters = 1200),
         com.rudnam.samfran.core.model.FoundPlace("Hanabi Grill", "静岡市葵区", "紺屋町", "restaurant", 34.972, 138.387, category = PlaceCategory.Eat, meters = 900),
@@ -170,7 +170,7 @@ object Samples {
         ActivityEntry(58, Instant.parse("2026-11-15T09:12:00Z"), "Sam", me = false, viaClaude = true, kind = "shifts_saved", details = ActivityDetails(month = "2026-12")),
         ActivityEntry(57, Instant.parse("2026-11-14T12:40:00Z"), "Sam", me = false, viaClaude = false, kind = "visit_logged", details = ActivityDetails(name = "Hanabi Grill")),
         ActivityEntry(56, Instant.parse("2026-11-14T12:41:00Z"), "Sam", me = false, viaClaude = false, kind = "rated", details = ActivityDetails(name = "Hanabi Grill", stars = 4)),
-        ActivityEntry(52, Instant.parse("2026-11-10T03:00:00Z"), "Fran", me = true, viaClaude = false, kind = "restaurant_added", details = ActivityDetails(name = "Bistro Ume")),
+        ActivityEntry(52, Instant.parse("2026-11-10T03:00:00Z"), "Fran", me = true, viaClaude = false, kind = "place_added", details = ActivityDetails(name = "Bistro Ume")),
         ActivityEntry(
             50, Instant.parse("2026-11-08T03:00:00Z"), "Fran", me = true, viaClaude = false, kind = "shift_settings",
             details = ActivityDetails(lengths = mapOf("F" to (8.5 to 9.0))),
