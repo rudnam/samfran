@@ -144,13 +144,14 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) http.Han
 	busHandler.Log = activities.Log
 	busHandler.SpaceOf = spaces.Of
 	busHandler.Register(mux, accounts.RequireUser)
-	mcpHandler := mcp.NewHandler(mcp.NewStore(conn), spaces, places, shifts,
+	locks := applock.NewStore(conn)
+	mcpHandler := mcp.NewHandler(mcp.NewStore(conn), spaces, places, shifts, locks,
 		mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, TrustProxy: cfg.TrustProxy})
 	mcpHandler.Log = activities.Log
 	mcpHandler.Notify = notifyShifts
 	mcpHandler.Register(mux, accounts.RequireUser)
 	activities.Notify = notifier.Notify
-	lockHandler := applock.NewHandler(applock.NewStore(conn))
+	lockHandler := applock.NewHandler(locks)
 	lockHandler.Notify = notifier.Notify
 	lockHandler.Register(mux, spaceHandler.Require)
 

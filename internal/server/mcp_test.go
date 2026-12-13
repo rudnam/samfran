@@ -78,7 +78,7 @@ func TestMCPTools(t *testing.T) {
 		t.Errorf("instructions: %v", init)
 	}
 	_, list := mcpCall(t, ts.URL, token, "tools/list", nil)
-	if n := len(list["result"].(map[string]any)["tools"].([]any)); n != 7 {
+	if n := len(list["result"].(map[string]any)["tools"].([]any)); n != 8 {
 		t.Errorf("%d tools", n)
 	}
 

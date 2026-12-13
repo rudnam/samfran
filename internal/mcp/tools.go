@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rudnam/samfran/internal/applock"
 	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
 	"github.com/rudnam/samfran/internal/place"
@@ -372,6 +373,44 @@ var toolList = []*tool{
 			return c.h.places.Get(ctx, sp, c.userID, in.PlaceID)
 		},
 	},
+	{
+		Name:  "get_screen_time",
+		Title: "Screen time in locked apps",
+		Description: "How long each person spent in the apps they've locked on their phone, per day: each day's total and each app's minutes, most first. " +
+			"Days are each phone's own calendar dates; today's numbers grow until the day ends (phones send them every 15 minutes). " +
+			"Only locked apps are counted, from when they were locked; a day that's missing had less than a minute in them, or the phone didn't report.",
+		InputSchema: object(map[string]any{
+			"days": map[string]any{"type": "integer", "minimum": 1, "maximum": 60, "description": "How many days back, today included; 7 by default."},
+		}),
+		Annotations: readOnly,
+		run: func(c *call, args json.RawMessage) (any, error) {
+			var in struct{ Days int }
+			if err := decode(args, &in); err != nil {
+				return nil, err
+			}
+			if in.Days == 0 {
+				in.Days = 7
+			}
+			if in.Days < 1 || in.Days > 60 {
+				return nil, toolErrorf("days must be 1 to 60")
+			}
+			sp, err := c.space()
+			if err != nil {
+				return nil, err
+			}
+			_, loc, err := c.h.shifts.Settings(c.r.Context(), sp)
+			if err != nil {
+				return nil, err
+			}
+			today := time.Now().In(loc)
+			since := today.AddDate(0, 0, 1-in.Days).Format(time.DateOnly)
+			rows, err := c.h.locks.Usage(c.r.Context(), sp, c.userID, since)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"today": today.Format(time.DateOnly), "people": screenTime(rows)}, nil
+		},
+	},
 }
 
 var tools = func() map[string]*tool {
@@ -391,4 +430,58 @@ func withoutPeople(view shift.MonthView) shift.MonthView {
 		view.Days[i].People = nil
 	}
 	return view
+}
+
+type appTime struct {
+	App     string `json:"app"`
+	Minutes int    `json:"minutes"`
+}
+
+type dayTime struct {
+	Date    string    `json:"date"`
+	Minutes int       `json:"minutes"`
+	Apps    []appTime `json:"apps"`
+}
+
+type personTime struct {
+	Name    string    `json:"name"`
+	Me      bool      `json:"me"`
+	Minutes int       `json:"minutes"`
+	Days    []dayTime `json:"days"`
+}
+
+// screenTime groups the usage rows (by day, then person) by person, then day,
+// with each day's apps most-used first.
+func screenTime(rows []applock.Usage) []personTime {
+	people := []personTime{}
+	for _, u := range rows {
+		i := slices.IndexFunc(people, func(p personTime) bool { return p.Me == u.Mine && p.Name == u.Owner })
+		if i < 0 {
+			people = append(people, personTime{Name: u.Owner, Me: u.Mine, Days: []dayTime{}})
+			i = len(people) - 1
+		}
+		p := &people[i]
+		if len(p.Days) == 0 || p.Days[len(p.Days)-1].Date != u.Day {
+			p.Days = append(p.Days, dayTime{Date: u.Day})
+		}
+		d := &p.Days[len(p.Days)-1]
+		d.Apps = append(d.Apps, appTime{App: u.Label, Minutes: u.Minutes})
+		d.Minutes += u.Minutes
+		p.Minutes += u.Minutes
+	}
+	for _, p := range people {
+		for _, d := range p.Days {
+			slices.SortStableFunc(d.Apps, func(a, b appTime) int { return b.Minutes - a.Minutes })
+		}
+	}
+	slices.SortStableFunc(people, func(a, b personTime) int {
+		if a.Me == b.Me {
+			return 0
+		}
+		if a.Me {
+			return -1
+		}
+		return 1
+	})
+	return people
 }

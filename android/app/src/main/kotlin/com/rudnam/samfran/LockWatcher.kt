@@ -17,8 +17,11 @@ import androidx.core.content.ContextCompat
 import com.rudnam.samfran.core.data.AppLocks
 import com.rudnam.samfran.core.data.LocksRepository
 import com.rudnam.samfran.core.data.Outcome
+import com.rudnam.samfran.core.model.AppEvent
 import com.rudnam.samfran.core.model.LockPage
 import com.rudnam.samfran.core.model.LockSetup
+import com.rudnam.samfran.core.model.UsageDay
+import com.rudnam.samfran.core.model.foregroundMillis
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +32,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 /**
@@ -81,10 +86,45 @@ class LockWatcher : Service() {
             setup.usageAccess, setup.overlay, watching = true,
             watchingSince = Instant.ofEpochMilli(startedAt), bootedAt = Instant.ofEpochMilli(booted),
             reason = if (afterUpdate) "updated" else "",
+            usage = if (setup.usageAccess) runCatching { screenTime() }.getOrDefault(emptyList()) else emptyList(),
         )
         if (r is Outcome.Done) {
             reported = setup
             afterUpdate = false
+        }
+    }
+
+    /**
+     * Today's and yesterday's minutes in front for each locked app, from the
+     * phone's usage events: yesterday's is sent again so its last hours
+     * aren't lost at midnight.
+     */
+    private fun screenTime(): List<UsageDay> {
+        val mine = page?.mine?.map { it.packageName }?.toSet().orEmpty()
+        if (mine.isEmpty()) return emptyList()
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        val today = LocalDate.now(zone)
+        val yesterday = today.minusDays(1)
+        val start = yesterday.atStartOfDay(zone).toInstant().toEpochMilli()
+        val events = buildList {
+            // An hour earlier, to know what was already in front at midnight.
+            val q = getSystemService(UsageStatsManager::class.java).queryEvents(start - 3_600_000, now)
+            val e = UsageEvents.Event()
+            while (q.hasNextEvent()) {
+                q.getNextEvent(e)
+                when (e.eventType) {
+                    RESUMED -> add(AppEvent.Front(e.packageName, e.timeStamp))
+                    PAUSED, STOPPED -> add(AppEvent.Back(e.packageName, e.timeStamp))
+                    SCREEN_OFF, LOCKED -> add(AppEvent.ScreenOff(e.timeStamp))
+                }
+            }
+        }
+        return listOf(yesterday, today).flatMap { day ->
+            val from = day.atStartOfDay(zone).toInstant().toEpochMilli()
+            val to = minOf(now, day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+            val ms = foregroundMillis(events, mine, from, to)
+            mine.map { UsageDay(day, it, ((ms[it] ?: 0L) / 60_000).toInt()) }
         }
     }
 
@@ -176,6 +216,14 @@ class LockWatcher : Service() {
         /** An activity coming to the front: ACTIVITY_RESUMED from Android 10, the same number as MOVE_TO_FOREGROUND before. */
         @Suppress("DEPRECATION")
         private const val RESUMED = UsageEvents.Event.MOVE_TO_FOREGROUND
+        /** An activity leaving the front: ACTIVITY_PAUSED, as MOVE_TO_BACKGROUND was. */
+        @Suppress("DEPRECATION")
+        private const val PAUSED = UsageEvents.Event.MOVE_TO_BACKGROUND
+        /** ACTIVITY_STOPPED (Android 10). */
+        private const val STOPPED = 23
+        /** SCREEN_NON_INTERACTIVE and KEYGUARD_SHOWN (Android 9): nothing is in front. */
+        private const val SCREEN_OFF = 16
+        private const val LOCKED = 17
         /** The watcher's notification category, which the person can turn off on the Locked apps page ([AppLocks.openWatchNotice]). */
         const val CHANNEL = "lock_watch"
         private const val NOTIFICATION = 21

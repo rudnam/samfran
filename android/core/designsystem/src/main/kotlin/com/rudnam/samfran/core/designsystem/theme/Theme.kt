@@ -77,6 +77,9 @@ data class SamFranColors(
     /** 有休 (paid leave): like a day off, with a faint mint wash. */
     val calLeave: Pair2,
     val calTraining: Pair2,
+    /** A chart's bars, and the picked one (the screen time week). Android only: the website has no charts. */
+    val bar: Color,
+    val barPicked: Color,
 )
 
 /** The shift dots, the same in light and dark (.shift-dot.*). */
@@ -122,6 +125,8 @@ val LightSamFranColors = SamFranColors(
     calNight = Pair2(Color(0xFFDCD6FF), Color(0xFF2F2480)),
     calLeave = Pair2(Color(0xFFEEF7F2), Color(0xFF4F7A63)),
     calTraining = Pair2(Color(0xFFDFE4EA), Color(0xFF37404C)),
+    bar = Color(0xFFC8692C),
+    barPicked = Color(0xFF8A3A08),
 )
 
 val DarkSamFranColors = SamFranColors(
@@ -156,6 +161,8 @@ val DarkSamFranColors = SamFranColors(
     calNight = Pair2(Color(0xFF37307A), Color(0xFFD3CCFF)),
     calLeave = Pair2(Color(0xFF1F2C26), Color(0xFFA6CDB7)),
     calTraining = Pair2(Color(0xFF3A424D), Color(0xFFD5DBE3)),
+    bar = Color(0xFFA0552A),
+    barPicked = Color(0xFFDD7F3A),
 )
 
 private val LocalSamFranColors = staticCompositionLocalOf { LightSamFranColors }

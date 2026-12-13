@@ -6,9 +6,11 @@ import com.rudnam.samfran.core.model.LockPhone
 import com.rudnam.samfran.core.model.LockRequest
 import com.rudnam.samfran.core.model.LockRequestKind
 import com.rudnam.samfran.core.model.LockRequestStatus
+import com.rudnam.samfran.core.model.LockUsage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
+import java.time.LocalDate
 
 // Locked apps (internal/applock), as GET /api/locks and the requests' routes answer.
 
@@ -61,6 +63,26 @@ data class NetworkLockPage(
     val requests: List<NetworkLockRequest> = emptyList(),
     val partner: String = "",
     val phones: List<NetworkLockPhone> = emptyList(),
+    val usage: List<NetworkLockUsage> = emptyList(),
+)
+
+/** One locked app's minutes on one day (internal/applock/usage.go). */
+@Serializable
+data class NetworkLockUsage(
+    val mine: Boolean = false,
+    val owner: String = "",
+    @SerialName("package") val packageName: String = "",
+    val label: String = "",
+    val day: String = "",
+    val minutes: Int = 0,
+)
+
+/** One locked app's minutes on one of this phone's days, sent with a check-in. */
+@Serializable
+data class NetworkUsageInput(
+    val day: String,
+    @SerialName("package") val packageName: String,
+    val minutes: Int,
 )
 
 /** A phone with locked apps saying how it's covering them (PUT /api/locks/check-in). */
@@ -72,6 +94,7 @@ data class NetworkCheckIn(
     @SerialName("watching_since") val watchingSince: String? = null,
     @SerialName("booted_at") val bootedAt: String? = null,
     val reason: String = "",
+    val usage: List<NetworkUsageInput> = emptyList(),
 )
 
 @Serializable
@@ -136,9 +159,15 @@ fun NetworkLockPhone.asModel() = LockPhone(
     quiet = quiet,
 )
 
+fun NetworkLockUsage.asModel(): LockUsage? {
+    val d = runCatching { LocalDate.parse(day) }.getOrNull() ?: return null
+    return LockUsage(mine, owner, packageName, label.ifEmpty { packageName }, d, minutes)
+}
+
 fun NetworkLockPage.asModel() = LockPage(
     locks = locks.map { it.asModel() },
     requests = requests.map { it.asModel() },
     partner = partner,
     phones = phones.map { it.asModel() },
+    usage = usage.mapNotNull { it.asModel() },
 )

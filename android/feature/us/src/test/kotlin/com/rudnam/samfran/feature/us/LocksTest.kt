@@ -2,7 +2,10 @@ package com.rudnam.samfran.feature.us
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.model.AppLock
@@ -84,6 +87,15 @@ class LocksScreenshotTest {
     @Test
     @Config(qualifiers = "ja-w411dp-h2000dp-xxhdpi")
     fun locksJapanese() = shot("locks-ja", content = locksScreen(locks))
+
+    /** Picking Monday's bar in Fran's week shows Monday's apps, longest first. */
+    @Test
+    fun locksScreenTimeMonday() {
+        compose.setContent { SamFranTheme { locksScreen(locks)() } }
+        compose.onAllNodesWithContentDescription("Monday: ", substring = true)[0].performClick()
+        compose.onNodeWithText("Monday").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/us-locks-monday.png")
+    }
 
     @Test
     fun locksSetup() = shot("locks-setup", content = locksScreen(
