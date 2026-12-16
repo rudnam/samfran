@@ -932,3 +932,10 @@ dialog.photo-viewer::backdrop { background: #0d0b09; }
 .viewer-nav.prev { left: 12px; }
 .viewer-nav.next { right: 12px; }
 .viewer-nav:active:not(:disabled) { transform: translateY(-50%) scale(0.95); }
+
+/* Us › Features: what the two of you use, under the two of you. */
+.features-row { border-top: 1px solid var(--divider); padding-bottom: 0; text-decoration: none; }
+.features-row:hover { text-decoration: none; }
+.features-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.features-text .muted { font-size: var(--text-small); }
+.switch input:disabled { opacity: 0.5; cursor: default; }

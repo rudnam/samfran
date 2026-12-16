@@ -69,7 +69,7 @@ func (s *Store) settings(ctx context.Context, spaceID int64) (stored, error) {
 		SELECT person_name, name_on_sheet, lengths, time_zone, feed_token, closing_days, meal_reminders FROM shift_settings WHERE space_id = $1`, spaceID).
 		Scan(&st.PersonName, &st.NameOnSheet, &lengths, &st.TimeZone, &token, (*pq.Int64Array)(&closing), &meals)
 	if errors.Is(err, sql.ErrNoRows) {
-		st.TimeZone, closing, err = "Asia/Tokyo", []int64{15, 31}, nil
+		st.TimeZone, closing, err = "Asia/Tokyo", nil, nil
 	}
 	st.ClosingDays = make([]int, len(closing))
 	for i, d := range closing {

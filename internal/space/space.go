@@ -43,6 +43,10 @@ type Info struct {
 	// InviteLink is the open invite link, if there is one (its secret is
 	// shown only when it's made).
 	InviteLink *Link `json:"invite_link"`
+	// Features are what the space uses besides Places.
+	Features Features `json:"features"`
+	// SetUp: the features have been picked. Until then the apps ask.
+	SetUp bool `json:"set_up"`
 }
 
 // ---------- Store ----------
@@ -235,6 +239,7 @@ func NewHandler(st *Store, requireUser func(http.Handler) http.Handler) *Handler
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/space", h.Require(httpx.HandlerFunc(h.get)))
 	mux.Handle("PUT /api/space/me", h.Require(httpx.HandlerFunc(h.setName)))
+	mux.Handle("PUT /api/space/features", h.Require(httpx.HandlerFunc(h.setFeatures)))
 	mux.Handle("POST /api/space/invites", h.Require(httpx.HandlerFunc(h.invite)))
 	mux.Handle("DELETE /api/space/invites/{email}", h.Require(httpx.HandlerFunc(h.uninvite)))
 	mux.Handle("POST /api/space/invite-link", h.Require(httpx.HandlerFunc(h.createLink)))
@@ -249,6 +254,9 @@ func (h *Handler) info(r *http.Request) (Info, error) {
 		return in, err
 	}
 	if in.Invites, err = h.store.Invites(r.Context(), SpaceFrom(r)); err != nil {
+		return in, err
+	}
+	if in.Features, in.SetUp, err = h.store.Features(r.Context(), SpaceFrom(r)); err != nil {
 		return in, err
 	}
 	in.InviteLink, err = h.store.openLink(r.Context(), SpaceFrom(r))

@@ -151,12 +151,15 @@ const PASSWORD = 'a long password';
 
 /**
  * Creates a fresh account through the API (the browser context gets its
- * session cookie) and opens the app signed in.
+ * session cookie) and opens the app signed in, with every feature on, as
+ * picked after signing up.
  */
 async function signUp(page) {
   const email = uniqueEmail();
   const res = await page.request.post('/api/signup', { data: { email, password: PASSWORD } });
   base.expect(res.status(), await res.text()).toBe(201);
+  const set = await page.request.put('/api/space/features', { data: { shifts: true, ride: true, locks: true } });
+  base.expect(set.status(), await set.text()).toBe(200);
   // Open the emailed link, so screens look as they do for a settled account.
   await page.request.get(await confirmationLink(page.request, email));
   await page.goto('/app/');

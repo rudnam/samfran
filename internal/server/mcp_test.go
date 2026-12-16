@@ -82,6 +82,12 @@ func TestMCPTools(t *testing.T) {
 		t.Errorf("%d tools", n)
 	}
 
+	// Shifts are off in a new space: the tools say so.
+	if _, msg := tool(t, ts.URL, token, "get_shift_settings", map[string]any{}); !strings.Contains(msg, "turned off") {
+		t.Errorf("shifts off: %q", msg)
+	}
+	fran.do("PUT", "/api/space/features", map[string]bool{"shifts": true}, nil)
+
 	// Shifts: settings, then a month read from a photo, saved.
 	st, _ := tool(t, ts.URL, token, "get_shift_settings", map[string]any{})
 	if st["name_on_sheet"] != "オトル サマンタ" || st["lengths"].(map[string]any)["F"] != 9.0 || st["feed_path"] != "" {

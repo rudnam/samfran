@@ -43,3 +43,51 @@ test('invite your partner, who then sees and rates the same places', async ({ pa
   await expect(page.getByRole('img', { name: /new change/ })).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveCount(2);
 });
+
+test('a new space picks what it uses, invites, and changes it later from Us', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const shot = (label) => page.screenshot({ path: test.info().outputPath(`${label}.png`), fullPage: true, animations: 'disabled' });
+  await page.goto('/app/');
+  await page.getByRole('button', { name: 'New here? Create an account' }).click();
+  await page.getByLabel('Email').fill(uniqueEmail());
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+
+  // What you'll use: Places always, Ride alarm on, Shifts and Locked apps off until picked.
+  await expect(page.getByRole('heading', { name: 'What will you two use?' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Sections' })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: /^Places/ })).toBeDisabled();
+  await expect(page.getByRole('switch', { name: /^Ride alarm/ })).toBeChecked();
+  await expect(page.getByRole('switch', { name: /^Shifts/ })).not.toBeChecked();
+  await page.getByRole('switch', { name: /^Locked apps/ }).check();
+  await shot('setup-1-features');
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  // Then the invite, with the link ready to send; it doesn't expire.
+  await expect(page.getByRole('heading', { name: 'Invite your partner' })).toBeVisible();
+  await page.getByRole('button', { name: 'Create invite link' }).click();
+  await expect(page.getByLabel('Invite link')).toHaveValue(/\/join\/[\w-]+$/);
+  await expect(page.getByText('Works once.')).toBeVisible();
+  await shot('setup-2-invite');
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  // The tabs are the ones picked; a hidden one's address shows Places.
+  await expect(page.getByRole('heading', { name: 'Our places' })).toBeVisible();
+  const tabs = page.getByRole('navigation', { name: 'Sections' });
+  await expect(tabs.getByRole('link')).toHaveText(['Places', 'Ride', 'Us']);
+  await page.goto('/app/#/shifts');
+  await expect(page.getByRole('heading', { name: 'Our places' })).toBeVisible();
+
+  // Later: Us › Features. Turning Shifts on brings its tab back, and the history says who did it.
+  await tabs.getByRole('link', { name: 'Us', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Features' })).toContainText('Places, Ride alarm, Locked apps');
+  await shot('us-features-row');
+  await page.getByRole('link', { name: 'Features' }).click();
+  await page.getByRole('switch', { name: /^Shifts/ }).check();
+  await expect(tabs.getByRole('link')).toHaveText(['Places', 'Shifts', 'Ride', 'Us']);
+  await shot('features');
+  await page.reload();
+  await expect(page.getByRole('switch', { name: /^Shifts/ })).toBeChecked();
+  await page.getByRole('link', { name: 'Us' }).first().click();
+  await expect(page.getByRole('list', { name: 'Recent changes' })).toContainText('You turned on Shifts');
+});

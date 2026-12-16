@@ -14,6 +14,7 @@ func TestActivity(t *testing.T) {
 	ts := newTestServer(t, closed)
 	fran, sam := newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")
+	fran.do("PUT", "/api/space/features", map[string]bool{"shifts": true}, nil) // for Claude's shift tools
 	fran.do("PUT", "/api/space/me", map[string]string{"name": "Fran"}, nil)
 	fran.do("POST", "/api/space/invites", map[string]string{"email": "sam@example.com"}, nil)
 	sam.signup("sam@example.com")
@@ -40,7 +41,7 @@ func TestActivity(t *testing.T) {
 	for _, e := range list {
 		kinds = append(kinds, e.Kind)
 	}
-	want := []string{"shift_settings", "rated", "place_added", "shifts_saved", "shift_settings", "invited"}
+	want := []string{"shift_settings", "rated", "place_added", "shifts_saved", "shift_settings", "invited", "features"}
 	if len(list) != len(want) {
 		t.Fatalf("kinds %v, want %v", kinds, want)
 	}

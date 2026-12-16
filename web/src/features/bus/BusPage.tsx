@@ -11,6 +11,7 @@
 // "Try it now" is a practice run: a pretend ride of a few seconds that ends
 // the way a real one does. It vibrates where the browser can, so anyone can
 // see what it does before relying on it.
+import { useSpace } from '../../space';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, errorMessage, type BusStops, type Buzz, type FoundStop, type SavedStop, type ShiftDay, type ShiftLabel, type StopKind } from '../../api';
 import { PLAY_STORE_URL } from '../../playStore';
@@ -699,6 +700,7 @@ function StopPage(p: {
   onRemove?: () => void;
 }) {
   const { stop } = p;
+  const shifts = useSpace().space?.features.shifts ?? false;
   const [open, setOpen] = useState<Open>(null);
   const [busy, setBusy] = useState(false);
   const name = stop.name || t('Unnamed stop');
@@ -718,13 +720,15 @@ function StopPage(p: {
         <Row icon={<BellIcon />} label={t('How it buzzes')} value={t(buzzOf(stop.buzz).label)} onClick={() => setOpen('buzz')} />
         <Row icon={<SoundIcon />} label={t('Sound if not stopped')} value={t(soundOf(stop).label)} onClick={() => setOpen('sound')} />
       </div>
-      <div className="card setting-list">
-        <Row icon={<CalendarIcon />} label={t('Use after')} value={stop.shifts.length ? stop.shifts.map(labelOf).join('・') : t('None')} onClick={() => setOpen('shifts')} />
-        <label className="switch setting-switch">
-          <span className="grow setting-label">{t('Ask when these end')}</span>
-          <input type="checkbox" role="switch" checked={stop.ask} onChange={(e) => p.onChange({ ask: e.target.checked })} />
-        </label>
-      </div>
+      {shifts && (
+        <div className="card setting-list">
+          <Row icon={<CalendarIcon />} label={t('Use after')} value={stop.shifts.length ? stop.shifts.map(labelOf).join('・') : t('None')} onClick={() => setOpen('shifts')} />
+          <label className="switch setting-switch">
+            <span className="grow setting-label">{t('Ask when these end')}</span>
+            <input type="checkbox" role="switch" checked={stop.ask} onChange={(e) => p.onChange({ ask: e.target.checked })} />
+          </label>
+        </div>
+      )}
       {p.onAdd ? (
         <button
           type="button"

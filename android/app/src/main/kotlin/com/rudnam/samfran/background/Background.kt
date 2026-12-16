@@ -20,6 +20,9 @@ import com.rudnam.samfran.MealPrompt
 import com.rudnam.samfran.RideDevices
 import com.rudnam.samfran.ShiftPrompt
 import com.rudnam.samfran.core.data.ActivityRepository
+import com.rudnam.samfran.core.data.SpaceRepository
+import com.rudnam.samfran.core.model.Features
+import kotlinx.coroutines.flow.first
 import com.rudnam.samfran.core.data.BusAlarm
 import com.rudnam.samfran.core.data.BusRepository
 import com.rudnam.samfran.core.data.Outcome
@@ -157,6 +160,7 @@ class AndroidReminders @Inject constructor(
     private val shifts: ShiftsRepository,
     private val bus: BusRepository,
     private val activity: ActivityRepository,
+    private val spaces: SpaceRepository,
     private val clock: Clock,
 ) : Reminders {
     private val prefs = ShiftPrompt.prefs(context)
@@ -257,13 +261,11 @@ class AndroidReminders @Inject constructor(
         if (!now && clock.millis() - last < 5 * 60 * 1000) return
         last = clock.millis()
         movePhoneSwitch()
-        if (allowed) {
-            sendShiftEnds()
-            sendMealReminders()
-        } else {
-            ShiftPrompt.save(context, emptyList(), 0)
-            MealPrompt.save(context, emptyList())
-        }
+        // What the space has turned off asks nothing: the shift-end question needs Shifts and
+        // the ride alarm, meal reminders follow the shifts.
+        val features = spaces.space.first()?.features ?: Features.All
+        if (allowed && features.shifts && features.ride) sendShiftEnds() else ShiftPrompt.save(context, emptyList(), 0)
+        if (allowed && features.shifts) sendMealReminders() else MealPrompt.save(context, emptyList())
         Widgets.update(context) // with the shifts and stops just fetched
         if (alerts.value) {
             ActivityJob.schedule(context, true)

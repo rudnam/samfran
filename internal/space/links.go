@@ -2,8 +2,8 @@ package space
 
 // Invite links: a member makes one (Us tab), sends it to the other person,
 // who opens /join/<secret>, signs up (with Google or a password, any email)
-// and lands in the space. A link works once and for seven days; making a new
-// one replaces the old. Opening it only stores the secret in a cookie: the
+// and lands in the space. A link works once, until it's used or cancelled;
+// making a new one replaces the old. Opening it only stores the secret in a cookie: the
 // sign-up checks it (SignupAllowedByLink) and spends it (JoinByLink).
 
 import (
@@ -22,9 +22,15 @@ import (
 )
 
 const (
-	linkTTL      = 7 * 24 * time.Hour
 	InviteCookie = "samfran_invite"
+	// cookieTTL is how long an opened link waits in the browser for the sign-up.
+	cookieTTL = 7 * 24 * time.Hour
 )
+
+// noExpiry is when an invite link "expires": never, until it's used or
+// cancelled. The column and the API's expires_at stay, because apps from
+// before links stopped expiring read the date.
+var noExpiry = time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
 
 func hashLink(secret string) []byte {
 	h := sha256.Sum256([]byte(secret))
@@ -33,6 +39,7 @@ func hashLink(secret string) []byte {
 
 // Link is the space's open invite link, without its secret.
 type Link struct {
+	// ExpiresAt is for older apps; links made now don't expire (noExpiry).
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
@@ -43,7 +50,7 @@ func (s *Store) createLink(ctx context.Context, spaceID, by int64) (string, time
 		return "", time.Time{}, err
 	}
 	secret := base64.RawURLEncoding.EncodeToString(b)
-	expires := time.Now().Add(linkTTL)
+	expires := noExpiry
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", time.Time{}, err
@@ -177,7 +184,7 @@ func (h *Handler) join(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/app/#/join?invalid=1", http.StatusFound)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: InviteCookie, Value: secret, Path: "/", MaxAge: int(linkTTL.Seconds()),
+	http.SetCookie(w, &http.Cookie{Name: InviteCookie, Value: secret, Path: "/", MaxAge: int(cookieTTL.Seconds()),
 		HttpOnly: true, Secure: h.SecureCookies, SameSite: http.SameSiteLaxMode})
 	http.Redirect(w, r, "/app/#/join?"+url.Values{"from": {inviter}}.Encode(), http.StatusFound)
 }

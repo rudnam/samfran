@@ -9,6 +9,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import com.rudnam.samfran.core.model.Features
 import com.rudnam.samfran.R
 import com.rudnam.samfran.core.designsystem.icon.SamFranIcons
 import com.rudnam.samfran.feature.bus.navigation.BusRoute
@@ -27,6 +28,13 @@ enum class TopLevelDestination(@StringRes val label: Int, val icon: String, val 
     Us(R.string.tab_us, SamFranIcons.us, UsRoute),
 }
 
+/** The tab is one the space uses: Shifts and Ride can be turned off (Us › Features). */
+fun TopLevelDestination.shownWith(features: Features) = when (this) {
+    TopLevelDestination.Shifts -> features.shifts
+    TopLevelDestination.Bus -> features.ride
+    else -> true
+}
+
 /** What opens a page from outside the app: its notifications and widgets, and a place shared from Google Maps. */
 sealed interface AppLink {
     /** The Bus tab; [start]: from "Start bus alarm?", which starts the trip. */
@@ -42,6 +50,13 @@ sealed interface AppLink {
 
     /** Add a place, filled in with text shared from Maps. */
     data class AddPlace(val shared: String) : AppLink
+}
+
+/** The link opens something the space uses (a widget can outlast its feature). */
+fun AppLink.shownWith(features: Features) = when (this) {
+    is AppLink.Bus -> features.ride
+    AppLink.Shifts -> features.shifts
+    else -> true
 }
 
 /** The app's navigation, in one place the app's UI reads. */

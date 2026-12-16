@@ -75,6 +75,13 @@ function describe(e: ActivityEntry): string {
       return t('invited {email}', { email: String(d.email) });
     case 'invite_link':
       return t('made an invite link');
+    case 'features': {
+      const names: Record<string, () => string> = { shifts: () => t('Shifts'), ride: () => t('Ride alarm'), locks: () => t('Locked apps') };
+      return Object.keys(names)
+        .filter((k) => typeof d[k] === 'boolean')
+        .map((k) => (d[k] ? t('turned on {what}', { what: names[k]() }) : t('turned off {what}', { what: names[k]() })))
+        .join(', ');
+    }
     case 'invite_cancelled':
       return t('cancelled the invitation for {email}', { email: String(d.email) });
   }

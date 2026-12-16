@@ -1,4 +1,4 @@
-// The two of you: names, inviting your partner, language and signing out.
+// The two of you: names, inviting your partner, what you use, language and signing out.
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, type Me } from '../../api';
 import { ActivityCard } from './ActivityCard';
@@ -7,6 +7,9 @@ import { ThemePicker } from '../../components/ThemePicker';
 import { t } from '../../i18n';
 import { Avatar, useSpace } from '../../space';
 import { ErrorText } from '../../components/ErrorText';
+import { Icon } from '../../components/Icon';
+import { href } from '../../router';
+import { featureSummary } from './Features';
 import { Skeleton } from '../../components/Overlay';
 
 export function UsPage({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
@@ -79,6 +82,17 @@ export function UsPage({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           </ul>
         )}
         {room && !me.demo && space && <InviteLink open={space.invite_link} onChange={() => api.space().then(setSpace, () => {})} />}
+        {space && (
+          <a className="setting-row features-row" href={href('features')} aria-label={t('Features')} aria-describedby="features-summary">
+            <span className="grow features-text">
+              <span className="setting-label">{t('Features')}</span>
+              <span className="muted" id="features-summary">{featureSummary(space.features)}</span>
+            </span>
+            <span className="muted row-chevron">
+              <Icon name="chevronRight" size={18} />
+            </span>
+          </a>
+        )}
       </div>
 
       <form className="card stack" onSubmit={saveName}>
@@ -125,12 +139,12 @@ export function UsPage({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   );
 }
 
-function InviteLink({ open, onChange }: { open: { expires_at: string } | null; onChange: () => void }) {
+/** Making and sharing the link that brings your partner in; titled: with "Invite your partner" above it. */
+export function InviteLink({ open, onChange, titled = true }: { open: { expires_at: string } | null; onChange: () => void; titled?: boolean }) {
   const [url, setUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const until = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   async function make() {
     setBusy(true);
@@ -168,7 +182,7 @@ function InviteLink({ open, onChange }: { open: { expires_at: string } | null; o
 
   return (
     <div className="stack tight">
-      <span className="field">{t('Invite your partner')}</span>
+      {titled && <span className="field">{t('Invite your partner')}</span>}
       {url ? (
         <>
           <div className="row">
@@ -187,11 +201,11 @@ function InviteLink({ open, onChange }: { open: { expires_at: string } | null; o
               {t('Cancel link')}
             </button>
           </div>
-          <span className="hint">{t('Works once, until {date}.', { date: until(open?.expires_at ?? new Date(Date.now() + 7 * 864e5).toISOString()) })}</span>
+          <span className="hint">{t('Works once.')}</span>
         </>
       ) : open ? (
         <>
-          <span className="hint">{t('An invite link is open until {date}. Make a new one to see its address again (the old one stops working).', { date: until(open.expires_at) })}</span>
+          <span className="hint">{t('An invite link is open. Make a new one to see its address again (the old one stops working).')}</span>
           <div className="row wrap">
             <button type="button" disabled={busy} onClick={make}>
               {t('Make a new link')}

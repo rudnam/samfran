@@ -41,6 +41,7 @@ import com.rudnam.samfran.core.model.ShiftCoworker
 import com.rudnam.samfran.core.model.ShiftDay
 import com.rudnam.samfran.core.model.ShiftMonth
 import com.rudnam.samfran.core.model.ShiftSettings
+import com.rudnam.samfran.core.model.Features
 import com.rudnam.samfran.core.model.Space
 import com.rudnam.samfran.core.model.TripStatus
 import com.rudnam.samfran.core.model.Visit
@@ -460,6 +461,14 @@ class FakeSpaceRepository(space: Space? = Samples.space) : SpaceRepository {
     override suspend fun setMyName(name: String): Outcome<Space> {
         next?.let { return it }
         val s = spaceFlow.value!!.let { s -> s.copy(members = s.members.map { if (it.me) it.copy(name = name) else it }) }
+        spaceFlow.value = s
+        return Outcome.Done(s)
+    }
+    override suspend fun setFeatures(shifts: Boolean?, ride: Boolean?, locks: Boolean?): Outcome<Space> {
+        next?.let { return it }
+        val s = spaceFlow.value!!.let { s ->
+            s.copy(features = Features(shifts ?: s.features.shifts, ride ?: s.features.ride, locks ?: s.features.locks), setUp = true)
+        }
         spaceFlow.value = s
         return Outcome.Done(s)
     }

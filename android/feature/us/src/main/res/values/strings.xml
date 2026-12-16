@@ -11,8 +11,8 @@
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
     <string name="cancel_link">Cancel link</string>
-    <string name="invite_made_hint">Works once, until %s.</string>
-    <string name="invite_open_hint">An invite link is open until %s. Make a new one to see its address again (the old one stops working).</string>
+    <string name="invite_made_hint">Works once.</string>
+    <string name="invite_open_hint">An invite link is open. Make a new one to see its address again (the old one stops working).</string>
     <string name="make_new_link">Make a new link</string>
     <string name="create_invite_link">Create invite link</string>
     <string name="join_me">Join me on SamFran</string>
@@ -159,4 +159,20 @@
     <string name="week_totals">This week %1$s · last week %2$s</string>
     <string name="today">Today</string>
     <string name="day_time">%1$s: %2$s</string>
+    <!-- Features: what the two of you use -->
+    <string name="features">Features</string>
+    <string name="places">Places</string>
+    <string name="feature_shifts">Shifts</string>
+    <string name="feature_ride">Ride alarm</string>
+    <string name="feature_places_hint">Where you’ve been and want to go, with ratings</string>
+    <string name="feature_shifts_hint">One person’s work schedule, from a photo of the sheet</string>
+    <string name="feature_ride_hint">Buzzes before your bus stop or station</string>
+    <string name="feature_locks_hint">Ask each other before opening some apps</string>
+    <string name="list_separator">", "</string>
+    <string name="features_setup_title">What will you two use?</string>
+    <string name="step_of">%1$d of %2$d</string>
+    <string name="next">Continue</string>
+    <string name="done">Done</string>
+    <string name="turned_on">turned on %s</string>
+    <string name="turned_off">turned off %s</string>
 </resources>

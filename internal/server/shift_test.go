@@ -199,8 +199,8 @@ func TestShifts(t *testing.T) {
 		t.Errorf("13F with F = 10 hours: %+v", saved.Days[0])
 	}
 
-	// 締め申請通知: the 15th and the last day until changed; tidied when saved.
-	if got := fmt.Sprint(saved.Settings.ClosingDays); got != "[15 31]" {
+	// 締め申請通知: none until set; tidied when saved.
+	if got := fmt.Sprint(saved.Settings.ClosingDays); got != "[]" {
 		t.Errorf("closing days by default: %s", got)
 	}
 	var st shift.Settings

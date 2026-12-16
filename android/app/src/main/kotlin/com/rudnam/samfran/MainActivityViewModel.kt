@@ -15,6 +15,7 @@ import com.rudnam.samfran.core.datastore.Appearance
 import com.rudnam.samfran.core.datastore.SessionStore
 import com.rudnam.samfran.core.datastore.UserPreferencesRepository
 import com.rudnam.samfran.core.model.AppUpdate
+import com.rudnam.samfran.core.model.Features
 import com.rudnam.samfran.ui.ShellActions
 import com.rudnam.samfran.ui.ShellState
 import dagger.hilt.android.HiltAndroidApp
@@ -87,8 +88,8 @@ class MainActivityViewModel @Inject constructor(
     private val confirmSent = MutableStateFlow(false)
     private var lastCheck: Long? = null
 
-    override val shell: StateFlow<ShellState> = combine(user.me, update, activity.unseen, confirmSent) { me, u, unseen, sent ->
-        ShellState(me = me, update = u, unseen = unseen, confirmSent = sent)
+    override val shell: StateFlow<ShellState> = combine(user.me, update, activity.unseen, confirmSent, spaces.space) { me, u, unseen, sent, space ->
+        ShellState(me = me, update = u, unseen = unseen, confirmSent = sent, features = space?.features ?: Features.All, setUp = space?.setUp ?: true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShellState())
 
     private val signedIn = session.token.map { it != null }.distinctUntilChanged()

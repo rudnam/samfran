@@ -10,7 +10,9 @@ import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -39,8 +41,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -61,6 +66,7 @@ import com.rudnam.samfran.core.designsystem.component.SecondaryButton
 import com.rudnam.samfran.core.designsystem.icon.LineIcon
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.model.AppUpdate
+import com.rudnam.samfran.core.model.Features
 import com.rudnam.samfran.core.model.Me
 import com.rudnam.samfran.core.ui.MaxContentWidth
 import com.rudnam.samfran.core.ui.openWeb
@@ -73,10 +79,12 @@ import com.rudnam.samfran.feature.places.navigation.placesScreens
 import com.rudnam.samfran.feature.shifts.navigation.ShiftsNavigation
 import com.rudnam.samfran.feature.shifts.navigation.shiftsScreens
 import com.rudnam.samfran.feature.signin.navigation.signInScreen
+import com.rudnam.samfran.feature.us.navigation.FeaturesRoute
 import com.rudnam.samfran.feature.us.navigation.LockAppRoute
 import com.rudnam.samfran.feature.us.navigation.LocksRoute
 import com.rudnam.samfran.feature.us.navigation.UsNavigation
 import com.rudnam.samfran.feature.us.navigation.usScreen
+import com.rudnam.samfran.feature.us.SetupScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.foundation.layout.widthIn
@@ -88,6 +96,10 @@ data class ShellState(
     /** The other person's changes not yet seen here: the Us tab's dot. */
     val unseen: Int = 0,
     val confirmSent: Boolean = false,
+    /** What the space uses: the tabs shown. */
+    val features: Features = Features.All,
+    /** False until the space has picked its features: the setup asks first. */
+    val setUp: Boolean = true,
 )
 
 interface ShellActions {
@@ -116,9 +128,20 @@ fun SamFranApp(
     LaunchedEffect(signedIn) {
         if (!signedIn) appState.showSignIn() else if (appState.onSignIn || appState.navController.currentBackStackEntry == null) appState.showHome()
     }
-    // Links into the app wait until someone is signed in.
+    // Links into the app wait until someone is signed in; one to a feature the space has off goes nowhere.
+    val features by rememberUpdatedState(state.features)
     LaunchedEffect(links, signedIn) {
-        if (signedIn) links.collect { appState.open(it) }
+        if (signedIn) links.collect { if (it.shownWith(features)) appState.open(it) }
+    }
+    // A tab turned off while it's showing (here or on the other phone): back to Places.
+    LaunchedEffect(tab, state.features) {
+        if (tab != null && !tab.shownWith(state.features)) appState.navigateToTab(TopLevelDestination.Places)
+    }
+    // A space that hasn't picked its features: the setup, until Done (it stays open for the invite after saving).
+    var setup by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(signedIn, state.setUp) {
+        if (signedIn && !state.setUp) setup = true
+        if (!signedIn) setup = false
     }
 
     Scaffold(
@@ -139,92 +162,102 @@ fun SamFranApp(
             }
         },
         bottomBar = {
-            AnimatedVisibility(visible = signedIn && tab != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                TabBar(tab ?: TopLevelDestination.Places, state.unseen, appState::navigateToTab)
+            AnimatedVisibility(visible = signedIn && tab != null && !setup, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                TabBar(TopLevelDestination.entries.filter { it.shownWith(state.features) }, tab ?: TopLevelDestination.Places, state.unseen, appState::navigateToTab)
             }
         },
     ) { padding ->
         // Where the app starts, fixed when it opens; after that it follows the session by navigating.
         val start = remember { if (signedIn) PlacesRoute else com.rudnam.samfran.feature.signin.navigation.SignInRoute() }
-        NavHost(
-            appState.navController,
-            startDestination = start,
-            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
-            // Tabs cross-fade; a page opened from one slides in a little from the right, and back out to it.
-            enterTransition = {
-                val fade = fadeIn(tween(220, delayMillis = 60))
-                if (targetState.destination.isTab()) fade else fade + slideInHorizontally(tween(320, easing = EaseOut)) { it / 12 }
-            },
-            exitTransition = { fadeOut(tween(120)) },
-            popEnterTransition = { fadeIn(tween(220, delayMillis = 60)) },
-            popExitTransition = {
-                val fade = fadeOut(tween(160))
-                if (initialState.destination.isTab()) fade else fade + slideOutHorizontally(tween(260, easing = EaseOut)) { it / 12 }
-            },
-            // The back gesture: the page follows the finger off to the right, over the one it goes back
-            // to, which slides in a little from the left (Navigation's own shrinks the page to the middle).
-            // These run as far as the gesture has got, so linear: the page moves with the finger.
-            predictivePopEnterTransition = {
-                if (targetState.destination.isTab() && initialState.destination.isTab()) {
-                    fadeIn(tween(220))
-                } else {
-                    slideInHorizontally(tween(300, easing = LinearEasing)) { -it / 4 } + fadeIn(tween(300, easing = LinearEasing), initialAlpha = 0.6f)
-                }
-            },
-            predictivePopExitTransition = {
-                if (targetState.destination.isTab() && initialState.destination.isTab()) {
-                    fadeOut(tween(160))
-                } else {
-                    slideOutHorizontally(tween(300, easing = LinearEasing)) { it }
-                }
-            },
-        ) {
-            signInScreen()
-            placesScreens(
-                navigation = object : PlacesNavigation {
-                    override fun openPlace(id: Long) = appState.navController.navigate(PlaceRoute(id))
-                    override fun addPlace(want: Boolean) = appState.navController.navigate(PlaceFormRoute(want = want))
-                    override fun editPlace(id: Long) = appState.navController.navigate(PlaceFormRoute(id = id))
-                    override fun openWrapped(year: Int) = appState.navController.navigate(com.rudnam.samfran.feature.places.navigation.WrappedRoute(year)) { launchSingleTop = true }
-                    override fun placeSaved(id: Long) {
-                        appState.navController.navigate(PlaceRoute(id)) {
-                            popUpTo<PlaceFormRoute> { inclusive = true }
-                            launchSingleTop = true
+        Box(Modifier.fillMaxSize()) {
+            NavHost(
+                appState.navController,
+                startDestination = start,
+                modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+                // Tabs cross-fade; a page opened from one slides in a little from the right, and back out to it.
+                enterTransition = {
+                    val fade = fadeIn(tween(220, delayMillis = 60))
+                    if (targetState.destination.isTab()) fade else fade + slideInHorizontally(tween(320, easing = EaseOut)) { it / 12 }
+                },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(220, delayMillis = 60)) },
+                popExitTransition = {
+                    val fade = fadeOut(tween(160))
+                    if (initialState.destination.isTab()) fade else fade + slideOutHorizontally(tween(260, easing = EaseOut)) { it / 12 }
+                },
+                // The back gesture: the page follows the finger off to the right, over the one it goes back
+                // to, which slides in a little from the left (Navigation's own shrinks the page to the middle).
+                // These run as far as the gesture has got, so linear: the page moves with the finger.
+                predictivePopEnterTransition = {
+                    if (targetState.destination.isTab() && initialState.destination.isTab()) {
+                        fadeIn(tween(220))
+                    } else {
+                        slideInHorizontally(tween(300, easing = LinearEasing)) { -it / 4 } + fadeIn(tween(300, easing = LinearEasing), initialAlpha = 0.6f)
+                    }
+                },
+                predictivePopExitTransition = {
+                    if (targetState.destination.isTab() && initialState.destination.isTab()) {
+                        fadeOut(tween(160))
+                    } else {
+                        slideOutHorizontally(tween(300, easing = LinearEasing)) { it }
+                    }
+                },
+            ) {
+                signInScreen()
+                placesScreens(
+                    navigation = object : PlacesNavigation {
+                        override fun openPlace(id: Long) = appState.navController.navigate(PlaceRoute(id))
+                        override fun addPlace(want: Boolean) = appState.navController.navigate(PlaceFormRoute(want = want))
+                        override fun editPlace(id: Long) = appState.navController.navigate(PlaceFormRoute(id = id))
+                        override fun openWrapped(year: Int) = appState.navController.navigate(com.rudnam.samfran.feature.places.navigation.WrappedRoute(year)) { launchSingleTop = true }
+                        override fun placeSaved(id: Long) {
+                            appState.navController.navigate(PlaceRoute(id)) {
+                                popUpTo<PlaceFormRoute> { inclusive = true }
+                                launchSingleTop = true
+                            }
                         }
-                    }
-                    override fun back() {
-                        appState.navController.popBackStack()
-                    }
-                },
-                snackbar = snackbar,
-            )
-            shiftsScreens(
-                navigation = object : ShiftsNavigation {
-                    override fun navigate(route: Any) = appState.navController.navigate(route)
-                    override fun replace(route: Any) {
-                        if (route is com.rudnam.samfran.feature.shifts.navigation.ShiftsRoute) appState.showMonth(route) else appState.navController.navigate(route)
-                    }
-                    override fun back() {
-                        appState.navController.popBackStack()
-                    }
-                },
-                snackbar = snackbar,
-            )
-            busScreen(snackbar = snackbar)
-            usScreen(
-                navigation = object : UsNavigation {
-                    override fun leaveDemo() {
-                        appState.signUpNext = true
-                        shell.leaveDemo()
-                    }
-                    override fun openLocks() = appState.navController.navigate(LocksRoute)
-                    override fun lockApp() = appState.navController.navigate(LockAppRoute)
-                    override fun back() {
-                        appState.navController.popBackStack()
-                    }
-                },
-                snackbar = snackbar,
-            )
+                        override fun back() {
+                            appState.navController.popBackStack()
+                        }
+                    },
+                    snackbar = snackbar,
+                )
+                shiftsScreens(
+                    navigation = object : ShiftsNavigation {
+                        override fun navigate(route: Any) = appState.navController.navigate(route)
+                        override fun replace(route: Any) {
+                            if (route is com.rudnam.samfran.feature.shifts.navigation.ShiftsRoute) appState.showMonth(route) else appState.navController.navigate(route)
+                        }
+                        override fun back() {
+                            appState.navController.popBackStack()
+                        }
+                    },
+                    snackbar = snackbar,
+                )
+                busScreen(snackbar = snackbar)
+                usScreen(
+                    navigation = object : UsNavigation {
+                        override fun leaveDemo() {
+                            appState.signUpNext = true
+                            shell.leaveDemo()
+                        }
+                        override fun openLocks() = appState.navController.navigate(LocksRoute)
+                        override fun lockApp() = appState.navController.navigate(LockAppRoute)
+                        override fun openFeatures() = appState.navController.navigate(FeaturesRoute)
+                        override fun back() {
+                            appState.navController.popBackStack()
+                        }
+                    },
+                    snackbar = snackbar,
+                )
+            }
+            if (signedIn && setup) {
+                SetupScreen(
+                    onDone = { setup = false },
+                    // Over the app: a tap anywhere on it stays here, never reaching the page beneath.
+                    modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }.padding(padding).consumeWindowInsets(padding),
+                )
+            }
         }
     }
 }
@@ -277,10 +310,10 @@ internal fun UpdateNotice(update: AppUpdate, onLater: () -> Unit, onUpdate: () -
 }
 
 @Composable
-private fun TabBar(current: TopLevelDestination, unseen: Int, onSelect: (TopLevelDestination) -> Unit) {
+private fun TabBar(tabs: List<TopLevelDestination>, current: TopLevelDestination, unseen: Int, onSelect: (TopLevelDestination) -> Unit) {
     val colors = SamFranTheme.colors
     NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
-        for (tab in TopLevelDestination.entries) {
+        for (tab in tabs) {
             val selected = tab == current
             NavigationBarItem(
                 selected = selected,
