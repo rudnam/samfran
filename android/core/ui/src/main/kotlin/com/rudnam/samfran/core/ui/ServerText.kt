@@ -57,6 +57,7 @@ object ServerText {
         "a name must be at most {max} characters" to "名前は{max}文字以内にしてください",
         "this email already has an account of its own" to "このメールアドレスはすでに別のアカウントで使われています",
         "this email is already invited by someone else" to "このメールアドレスはすでにほかの人から招待されています",
+        "unlock every app on both phones before turning off locked apps" to "ロック中のアプリをオフにするには、先にふたりのスマホのアプリをすべてロック解除してください",
         "no such invitation" to "招待が見つかりません",
         "no such place" to "場所が見つかりません",
         "no such comment" to "コメントが見つかりません",

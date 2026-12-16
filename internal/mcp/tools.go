@@ -37,6 +37,23 @@ func (c *call) space() (int64, error) {
 	return c.spaceID, nil
 }
 
+// shiftSpace is space for the shift tools: an error the model passes on
+// while the space has Shifts turned off.
+func (c *call) shiftSpace() (int64, error) {
+	sp, err := c.space()
+	if err != nil {
+		return 0, err
+	}
+	f, _, err := c.h.spaces.Features(c.r.Context(), sp)
+	if err != nil {
+		return 0, err
+	}
+	if !f.Shifts {
+		return 0, toolErrorf("Shifts are turned off in SamFran. Either of you can turn them on in the app: Us › Features.")
+	}
+	return sp, nil
+}
+
 // log records a change made through Claude.
 func (c *call) log(kind string, details map[string]any) {
 	if c.h.Log != nil && c.spaceID != 0 {
@@ -128,7 +145,7 @@ var toolList = []*tool{
 		InputSchema: object(map[string]any{}),
 		Annotations: readOnly,
 		run: func(c *call, _ json.RawMessage) (any, error) {
-			sp, err := c.space()
+			sp, err := c.shiftSpace()
 			if err != nil {
 				return nil, err
 			}
@@ -155,7 +172,7 @@ var toolList = []*tool{
 			if err := decode(args, &in); err != nil {
 				return nil, err
 			}
-			sp, err := c.space()
+			sp, err := c.shiftSpace()
 			if err != nil {
 				return nil, err
 			}
@@ -188,7 +205,7 @@ var toolList = []*tool{
 			if err := decode(args, &in); err != nil {
 				return nil, err
 			}
-			sp, err := c.space()
+			sp, err := c.shiftSpace()
 			if err != nil {
 				return nil, err
 			}
@@ -225,7 +242,7 @@ var toolList = []*tool{
 			if err := decode(args, &in); err != nil {
 				return nil, err
 			}
-			sp, err := c.space()
+			sp, err := c.shiftSpace()
 			if err != nil {
 				return nil, err
 			}

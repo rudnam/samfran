@@ -48,6 +48,15 @@ fun describe(e: ActivityEntry): String {
                 add(stringResource(R.string.change_meal_reminders))
             }
         }.joinToString(", ")
+        "features" -> listOf("shifts", "ride", "locks").mapNotNull { key ->
+            val on = d.features[key] ?: return@mapNotNull null
+            val what = when (key) {
+                "shifts" -> stringResource(R.string.feature_shifts)
+                "ride" -> stringResource(R.string.feature_ride)
+                else -> stringResource(R.string.locks)
+            }
+            stringResource(if (on) R.string.turned_on else R.string.turned_off, what)
+        }.joinToString(", ")
         "calendar_link_new" -> stringResource(R.string.change_calendar_new)
         "calendar_link_off" -> stringResource(R.string.change_calendar_off)
         "place_added" -> stringResource(if (d.been) R.string.change_added_been else R.string.change_added_want, d.name)

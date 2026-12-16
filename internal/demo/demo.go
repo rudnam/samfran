@@ -55,6 +55,10 @@ func Filler(spaces *space.Store, places *place.Store) func(ctx context.Context, 
 		if err != nil {
 			return err
 		}
+		// A demo shows everything, without asking what to use first.
+		if err := spaces.SetFeatures(ctx, sp, space.All); err != nil {
+			return err
+		}
 		today := time.Now().In(zone)
 		for _, s := range list {
 			id, err := places.Create(ctx, sp, userID, s.Fields)

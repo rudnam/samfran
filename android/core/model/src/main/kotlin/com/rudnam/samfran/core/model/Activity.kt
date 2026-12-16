@@ -30,6 +30,8 @@ data class ActivityDetails(
     /** Shift settings changed: person_name, name_on_sheet or time_zone, to (from, to). */
     val settings: Map<String, Pair<String, String>> = emptyMap(),
     val mealRemindersChanged: Boolean = false,
+    /** Features turned on (true) or off (false): shifts, ride, locks. */
+    val features: Map<String, Boolean> = emptyMap(),
 )
 
 /** The newest change's id, 0 if there are none. */

@@ -2,6 +2,7 @@ package com.rudnam.samfran.core.network
 
 import com.rudnam.samfran.core.network.model.NetworkActivity
 import com.rudnam.samfran.core.network.model.NetworkAppCode
+import com.rudnam.samfran.core.network.model.NetworkFeatures
 import com.rudnam.samfran.core.network.model.NetworkAuthOptions
 import com.rudnam.samfran.core.network.model.NetworkBusStops
 import com.rudnam.samfran.core.network.model.NetworkBusStopInput
@@ -122,6 +123,7 @@ internal interface SamFranApi {
 
     @GET("api/space") suspend fun space(): NetworkSpace
     @PUT("api/space/me") suspend fun setMyName(@Body body: NetworkName): NetworkSpace
+    @PUT("api/space/features") suspend fun setFeatures(@Body body: NetworkFeatures): NetworkSpace
     @POST("api/space/invite-link") suspend fun createInviteLink(): NetworkInviteLink
     @DELETE("api/space/invite-link") suspend fun cancelInviteLink(): NetworkSpace
     @DELETE("api/space/invites/{email}") suspend fun uninvite(@Path("email") email: String): NetworkSpace
@@ -217,6 +219,7 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
 
     suspend fun space() = call { api.space() }
     suspend fun setMyName(name: String) = call { api.setMyName(NetworkName(name)) }
+    suspend fun setFeatures(shifts: Boolean? = null, ride: Boolean? = null, locks: Boolean? = null) = call { api.setFeatures(NetworkFeatures(shifts, ride, locks)) }
     suspend fun createInviteLink() = call { api.createInviteLink() }
     suspend fun cancelInviteLink() = call { api.cancelInviteLink() }
     suspend fun uninvite(email: String) = call { api.uninvite(email) }

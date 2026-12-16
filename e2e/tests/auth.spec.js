@@ -7,6 +7,9 @@ test('sign up, sign out and sign in again', async ({ page }) => {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
+  // A new space first picks what it uses, then invites (us.spec.js has more).
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('heading', { name: 'Our places' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Us', exact: true }).click();

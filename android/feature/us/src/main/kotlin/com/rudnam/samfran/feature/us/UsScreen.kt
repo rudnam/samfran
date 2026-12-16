@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.samfran.core.data.InviteLinkMade
 import com.rudnam.samfran.core.datastore.Appearance
 import com.rudnam.samfran.core.designsystem.component.CardTitle
 import com.rudnam.samfran.core.designsystem.component.ErrorText
@@ -84,6 +85,7 @@ internal fun UsDestination(navigation: UsNavigation, viewModel: UsViewModel = hi
         onShare = { context.shareText("$join\n$it", "SamFran") },
         onLeaveDemo = navigation::leaveDemo,
         onLocks = navigation::openLocks,
+        onFeatures = navigation::openFeatures,
         languagePicker = { LanguagePicker() },
     )
 }
@@ -98,6 +100,7 @@ fun UsScreen(
     onShare: (String) -> Unit,
     onLeaveDemo: () -> Unit,
     onLocks: () -> Unit = {},
+    onFeatures: () -> Unit = {},
     languagePicker: @Composable () -> Unit = {},
 ) {
     val colors = SamFranTheme.colors
@@ -139,7 +142,21 @@ fun UsScreen(
                             LinkButton(stringResource(R.string.cancel), { actions.uninvite(inv.email) }, enabled = !state.busy, quiet = true)
                         }
                     }
-                    if (space.hasRoom && !demo) InviteLink(state, actions, onCopy, onShare)
+                    if (space.hasRoom && !demo) {
+                        InviteLinkPanel(
+                            made = state.invite,
+                            open = space.inviteLinkExpires != null,
+                            busy = state.busy,
+                            onCreate = actions::createInviteLink,
+                            onCancel = actions::cancelInviteLink,
+                            onCopy = onCopy,
+                            onShare = onShare,
+                        )
+                    }
+                    HorizontalDivider(color = colors.divider)
+                    SettingRow(stringResource(R.string.features), detail = featureSummary(space.features), onClick = onFeatures) {
+                        LineIcon(SamFranIcons.chevronRight, null, tint = colors.muted, size = 20.dp)
+                    }
                 }
             }
         }
@@ -205,7 +222,7 @@ fun UsScreen(
                     }
                     if (state.alertsBlocked) ErrorText(stringResource(R.string.allow_notifications))
                 }
-                if (!demo) {
+                if (!demo && state.space?.features?.locks != false) {
                     SettingRow(
                         stringResource(R.string.locks),
                         detail = state.lockedHere?.let { n ->
@@ -244,14 +261,22 @@ fun UsScreen(
     }
 }
 
-/** Inviting your partner: a link to send them, which works once, for seven days. */
+/** Inviting your partner: a link to send them, which works once, until it's used or cancelled. */
 @Composable
-private fun InviteLink(state: UsUiState, actions: UsActions, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
-    val locale = currentLocale
+internal fun InviteLinkPanel(
+    made: InviteLinkMade?,
+    /** A link is open whose address isn't shown any more. */
+    open: Boolean,
+    busy: Boolean,
+    onCreate: () -> Unit,
+    onCancel: () -> Unit,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+    /** With "Invite your partner" above it (the setup has it as its title). */
+    titled: Boolean = true,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.invite_partner), style = MaterialTheme.typography.labelLarge)
-        val made = state.invite
-        val open = state.space?.inviteLinkExpires
+        if (titled) Text(stringResource(R.string.invite_partner), style = MaterialTheme.typography.labelLarge)
         when {
             made != null -> {
                 OutlinedTextField(value = made.url, onValueChange = {}, readOnly = true, singleLine = true, label = { Text(stringResource(R.string.invite_link)) }, modifier = Modifier.fillMaxWidth())
@@ -262,19 +287,19 @@ private fun InviteLink(state: UsUiState, actions: UsActions, onCopy: (String) ->
                         onCopy(made.url)
                         copied = true
                     })
-                    LinkButton(stringResource(R.string.cancel_link), actions::cancelInviteLink, enabled = !state.busy, quiet = true)
+                    LinkButton(stringResource(R.string.cancel_link), onCancel, enabled = !busy, quiet = true)
                 }
-                Hint(stringResource(R.string.invite_made_hint, Dates.medium(made.expires, locale)))
+                Hint(stringResource(R.string.invite_made_hint))
             }
-            open != null -> {
-                Hint(stringResource(R.string.invite_open_hint, Dates.medium(open, locale)))
+            open -> {
+                Hint(stringResource(R.string.invite_open_hint))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PrimaryButton(stringResource(R.string.make_new_link), actions::createInviteLink, enabled = !state.busy)
-                    LinkButton(stringResource(R.string.cancel_link), actions::cancelInviteLink, enabled = !state.busy, quiet = true)
+                    PrimaryButton(stringResource(R.string.make_new_link), onCreate, enabled = !busy)
+                    LinkButton(stringResource(R.string.cancel_link), onCancel, enabled = !busy, quiet = true)
                 }
             }
             else -> {
-                PrimaryButton(stringResource(R.string.create_invite_link), actions::createInviteLink, enabled = !state.busy)
+                PrimaryButton(stringResource(R.string.create_invite_link), onCreate, enabled = !busy)
             }
         }
     }

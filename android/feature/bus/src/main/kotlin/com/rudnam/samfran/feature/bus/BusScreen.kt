@@ -748,7 +748,7 @@ private fun StopPage(state: BusUiState, all: BusStops, actions: BusActions, onAs
             HorizontalDivider(color = colors.divider)
             SettingRow(SamFranIcons.sound, stringResource(R.string.sound_row), stringResource(soundName(stop.sound))) { actions.openSheet(StopSheet.Sound) }
         }
-        SamFranCard(spacing = 0, padding = PaddingValues(horizontal = 18.dp, vertical = 2.dp)) {
+        if (state.shiftsOn) SamFranCard(spacing = 0, padding = PaddingValues(horizontal = 18.dp, vertical = 2.dp)) {
             SettingRow(
                 SamFranIcons.calendar,
                 stringResource(R.string.use_after_short),

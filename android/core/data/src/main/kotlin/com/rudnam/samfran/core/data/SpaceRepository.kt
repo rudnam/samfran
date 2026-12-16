@@ -31,6 +31,9 @@ interface SpaceRepository {
 
     suspend fun setMyName(name: String): Outcome<Space>
 
+    /** Turns features on or off (null: unchanged) and marks the space set up. */
+    suspend fun setFeatures(shifts: Boolean? = null, ride: Boolean? = null, locks: Boolean? = null): Outcome<Space>
+
     /** Makes an invite link, replacing an unused one. */
     suspend fun createInviteLink(): Outcome<InviteLinkMade>
 
@@ -54,6 +57,8 @@ internal class OfflineFirstSpaceRepository @Inject constructor(
     override suspend fun refresh() = kept { network.space() }
 
     override suspend fun setMyName(name: String) = kept { network.setMyName(name.trim()) }
+
+    override suspend fun setFeatures(shifts: Boolean?, ride: Boolean?, locks: Boolean?) = kept { network.setFeatures(shifts, ride, locks) }
 
     override suspend fun createInviteLink() = outcome(io) {
         val link = network.createInviteLink()

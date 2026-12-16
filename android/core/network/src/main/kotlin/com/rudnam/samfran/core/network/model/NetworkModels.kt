@@ -10,6 +10,7 @@ import com.rudnam.samfran.core.model.ChangelogEntry
 import com.rudnam.samfran.core.model.SoundAfter
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.FoundStop
+import com.rudnam.samfran.core.model.Features
 import com.rudnam.samfran.core.model.Invite
 import com.rudnam.samfran.core.model.McpToken
 import com.rudnam.samfran.core.model.Me
@@ -96,17 +97,26 @@ data class NetworkInvite(val email: String, @SerialName("created_at") val create
 @Serializable
 data class NetworkInviteLinkInfo(@SerialName("expires_at") val expiresAt: String)
 
+/** A space's features; in a change, those left null stay as they are. */
+@Serializable
+data class NetworkFeatures(val shifts: Boolean? = null, val ride: Boolean? = null, val locks: Boolean? = null)
+
 @Serializable
 data class NetworkSpace(
     val members: List<NetworkMember> = emptyList(),
     val invites: List<NetworkInvite> = emptyList(),
     @SerialName("invite_link") val inviteLink: NetworkInviteLinkInfo? = null,
+    // Missing from a server before features, and from the phone's older copy: everything on.
+    val features: NetworkFeatures? = null,
+    @SerialName("set_up") val setUp: Boolean = true,
 )
 
 fun NetworkSpace.asModel() = Space(
     members = members.map { Member(it.name, it.email, it.me) },
     invites = invites.map { Invite(it.email, Instant.parse(it.createdAt)) },
     inviteLinkExpires = inviteLink?.let { Instant.parse(it.expiresAt) },
+    features = features?.let { Features(shifts = it.shifts ?: true, ride = it.ride ?: true, locks = it.locks ?: true) } ?: Features.All,
+    setUp = setUp,
 )
 
 @Serializable
@@ -579,6 +589,9 @@ private fun JsonObject.asDetails(): ActivityDetails {
         lengths = lengths,
         settings = settings,
         mealRemindersChanged = (this["meal_reminders"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        features = listOf("shifts", "ride", "locks").mapNotNull { key ->
+            (this[key] as? JsonPrimitive)?.booleanOrNull?.let { key to it }
+        }.toMap(),
     )
 }
 

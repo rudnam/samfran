@@ -10,6 +10,7 @@ import com.rudnam.samfran.core.data.PlacesRepository
 import com.rudnam.samfran.core.data.Outcome
 import com.rudnam.samfran.core.data.Reminders
 import com.rudnam.samfran.core.data.ShiftsRepository
+import com.rudnam.samfran.core.data.SpaceRepository
 import com.rudnam.samfran.core.data.StopInput
 import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.BusStop
@@ -133,6 +134,8 @@ data class BusUiState(
     val issues: List<RideIssue> = emptyList(),
     /** The paired Bluetooth audio devices for the "Earphones" sound; null without the Nearby devices permission. */
     val devices: List<AudioDevice>? = null,
+    /** The space uses Shifts: a stop can be the one for some kinds of shift, and ask when they end. */
+    val shiftsOn: Boolean = true,
 ) {
     /** Where to get off: the one picked, or the shift's, or the one used last. */
     val stop: BusStop? get() = stops?.let { all -> picked?.let(all::byId) ?: all.pick(shift) }
@@ -220,13 +223,14 @@ class BusViewModel @Inject constructor(
     private val reminders: Reminders,
     private val shifts: ShiftsRepository,
     private val clock: Clock,
+    spaces: SpaceRepository,
 ) : ViewModel(), BusActions {
     private val local = savedState.toRoute<BusRoute>().let { route ->
         MutableStateFlow(BusUiState(autoStart = route.start, picked = route.stop.takeIf { it > 0 }, choosing = route.pick))
     }
 
-    val state: StateFlow<BusUiState> = combine(local, bus.stops, alarm.status, alarm.devices) { s, stops, trip, devices ->
-        s.copy(stops = stops ?: s.stops, trip = trip, devices = devices)
+    val state: StateFlow<BusUiState> = combine(local, bus.stops, alarm.status, alarm.devices, spaces.space) { s, stops, trip, devices, space ->
+        s.copy(stops = stops ?: s.stops, trip = trip, devices = devices, shiftsOn = space?.features?.shifts ?: true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
     init {

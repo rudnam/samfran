@@ -11,8 +11,8 @@
     <string name="copy">コピー</string>
     <string name="copied">コピーしました</string>
     <string name="cancel_link">リンクを取り消す</string>
-    <string name="invite_made_hint">%sまで、1回だけ使えます。</string>
-    <string name="invite_open_hint">%sまで有効な招待リンクがあります。アドレスをもう一度見るには新しく作ってください（古いリンクは使えなくなります）。</string>
+    <string name="invite_made_hint">1回だけ使えます。</string>
+    <string name="invite_open_hint">招待リンクがあります。アドレスをもう一度見るには新しく作ってください（古いリンクは使えなくなります）。</string>
     <string name="make_new_link">新しいリンクを作る</string>
     <string name="create_invite_link">招待リンクを作成</string>
     <string name="join_me">SamFranで一緒に使おう</string>
@@ -159,4 +159,20 @@
     <string name="week_totals">今週 %1$s · 先週 %2$s</string>
     <string name="today">今日</string>
     <string name="day_time">%1$s：%2$s</string>
+    <!-- Features: what the two of you use -->
+    <string name="features">使う機能</string>
+    <string name="places">おでかけ</string>
+    <string name="feature_shifts">シフト</string>
+    <string name="feature_ride">乗り過ごしアラーム</string>
+    <string name="feature_places_hint">行った場所と行きたい場所を、評価つきで</string>
+    <string name="feature_shifts_hint">ひとりの勤務表を、写真から読み取り</string>
+    <string name="feature_ride_hint">降りるバス停や駅の手前で振動</string>
+    <string name="feature_locks_hint">一部のアプリを開く前に相手に聞く</string>
+    <string name="list_separator">、</string>
+    <string name="setup_title">ふたりで何を使いますか？</string>
+    <string name="step_of">%1$d/%2$d</string>
+    <string name="next">次へ</string>
+    <string name="done">完了</string>
+    <string name="turned_on">%sをオンにしました</string>
+    <string name="turned_off">%sをオフにしました</string>
 </resources>

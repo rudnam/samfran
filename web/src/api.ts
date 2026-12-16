@@ -35,8 +35,19 @@ export interface Space {
   members: Member[];
   /** Addresses invited to join, who haven't yet. */
   invites: { email: string; created_at: string }[];
-  /** The open invite link, if any (its address is shown only when made). */
+  /** The open invite link, if any (its address is shown only when made). It works until used or cancelled. */
   invite_link: { expires_at: string } | null;
+  /** What the space uses besides Places. */
+  features: Features;
+  /** The features have been picked; until then the app asks first. */
+  set_up: boolean;
+}
+
+/** The parts of the app a space has turned on. */
+export interface Features {
+  shifts: boolean;
+  ride: boolean;
+  locks: boolean;
 }
 
 export interface Rating {
@@ -185,9 +196,11 @@ export const api = {
 
   space: () => request<Space>('GET', '/api/space'),
   setMyName: (name: string) => request<Space>('PUT', '/api/space/me', { name }),
+  /** Turns features on or off (only those given) and marks the space set up. */
+  setFeatures: (f: Partial<Features>) => request<Space>('PUT', '/api/space/features', f),
   invite: (email: string) => request<Space>('POST', '/api/space/invites', { email }),
   /** Makes an invite link (replacing an unused one): its path, e.g. /join/…, shown once. */
-  createInviteLink: () => request<{ path: string; expires_at: string }>('POST', '/api/space/invite-link'),
+  createInviteLink: () => request<{ path: string }>('POST', '/api/space/invite-link'),
   cancelInviteLink: () => request<Space>('DELETE', '/api/space/invite-link'),
   uninvite: (email: string) => request<Space>('DELETE', `/api/space/invites/${encodeURIComponent(email)}`),
 

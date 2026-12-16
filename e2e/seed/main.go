@@ -45,6 +45,7 @@ func main() {
 	me := newClient(*base)
 	me.must("POST", "/api/login", map[string]string{"email": *email, "password": *password}, nil)
 	me.must("PUT", "/api/space/me", map[string]string{"name": "Fran"}, nil)
+	me.must("PUT", "/api/space/features", map[string]bool{"shifts": true, "ride": true, "locks": true}, nil)
 
 	// A partner, invited and signed up, so ratings show both of you.
 	partner := newClient(*base)

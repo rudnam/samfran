@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, errorMessage, type Me } from './api';
+import { api, ApiError, errorMessage, type Features, type Me } from './api';
 import { AuthForm } from './components/AuthForm';
 import { LanguagePicker } from './components/LanguagePicker';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
@@ -21,7 +21,8 @@ import { t, tn, tx, useLanguage } from './i18n';
 import { initialNotice, type Notice } from './notice';
 import { takeSharedFromUrl } from './share';
 import { href, navigate, replaceRoute, useRoute, type Route } from './router';
-import { SpaceProvider } from './space';
+import { SpaceProvider, useSpace } from './space';
+import { FeaturesPage, Setup } from './features/us/Features';
 import { ErrorText } from './components/ErrorText';
 
 /**
@@ -128,54 +129,9 @@ export function App() {
   const resetting = route.page === 'reset' && (session.status === 'signed-in' || session.status === 'signed-out');
 
   if (!resetting && session.status === 'signed-in') {
-    const { me, notice } = session;
-    const tab = route.page === 'us' ? 'us' : route.page === 'bus' ? 'bus' : route.page.startsWith('shifts') ? 'shifts' : 'food';
     return (
       <SpaceProvider>
-        <Overlays />
-        <div className="app">
-          <header className="appbar">
-            <a className="brand" href={href('home')}>
-              <img className="logo" src="/icon.svg" alt="" width="30" height="30" />
-              SamFran
-            </a>
-            <nav className="tabbar" aria-label={t('Sections')}>
-              <a href={href('home')} className={tab === 'food' ? 'active' : ''} aria-current={tab === 'food' ? 'page' : undefined}>
-                <PlacesIcon />
-                {t('Places')}
-              </a>
-              <a href={href('shifts')} className={tab === 'shifts' ? 'active' : ''} aria-current={tab === 'shifts' ? 'page' : undefined}>
-                <ShiftsIcon />
-                {t('Shifts')}
-              </a>
-              <a href={href('bus')} className={tab === 'bus' ? 'active' : ''} aria-current={tab === 'bus' ? 'page' : undefined}>
-                <RideIcon />
-                {t('Ride')}
-              </a>
-              {/* Named by hand, so the dot's own label isn't read as part of the tab's name. */}
-              <a href={href('us')} aria-label={t('Us')} className={tab === 'us' ? 'active' : ''} aria-current={tab === 'us' ? 'page' : undefined}>
-                <UsIcon />
-                {t('Us')}
-                <UnseenDot />
-              </a>
-            </nav>
-          </header>
-          <main className="page with-tabs">
-            <div className="stack">
-              {notice && (
-                <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'notice error'}>
-                  {notice.message}
-                </p>
-              )}
-              {me.demo && <DemoBanner onCreateAccount={leaveDemo} />}
-              {me.confirm_email && <ConfirmEmail email={me.email} />}
-              {/* A new page fades up into place; switching between the two lists doesn't. */}
-              <div className="enter" key={enterKey(route)}>
-                <Page route={route} me={me} onSignOut={signOut} />
-              </div>
-            </div>
-          </main>
-        </div>
+        <SignedIn session={session} route={route} onLeaveDemo={leaveDemo} onSignOut={signOut} />
       </SpaceProvider>
     );
   }
@@ -221,6 +177,112 @@ export function App() {
   );
 }
 
+/**
+ * The app once signed in: the tabs the space uses and the page, or, for a
+ * space that hasn't picked its features yet, the setup that asks.
+ */
+function SignedIn({ session, route, onLeaveDemo, onSignOut }: {
+  session: Extract<Session, { status: 'signed-in' }>;
+  route: Route;
+  onLeaveDemo: () => void;
+  onSignOut: () => void;
+}) {
+  const { me, notice } = session;
+  const { space } = useSpace();
+  // Open from when the space turns out not to be set up until Done, so the
+  // invite step stays after the features are saved.
+  const [setup, setSetup] = useState(false);
+  useEffect(() => {
+    if (space && !space.set_up) setSetup(true);
+  }, [space?.set_up]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The last answer, kept on this device, so the tabs don't jump while the space loads.
+  const [known] = useState(() => lastFeatures(me.email));
+  useEffect(() => {
+    if (space) localStorage.setItem(featuresKey + me.email, JSON.stringify(space.features));
+  }, [space, me.email]);
+  const features = space?.features ?? known;
+  const page = route.page.startsWith('shifts') && features && !features.shifts ? 'home' : route.page === 'bus' && features && !features.ride ? 'home' : route.page;
+  const shown = page === route.page ? route : { ...route, page };
+  const tab = page === 'us' || page === 'features' ? 'us' : page === 'bus' ? 'bus' : page.startsWith('shifts') ? 'shifts' : 'food';
+  return (
+    <>
+      <Overlays />
+      <div className="app">
+        <header className="appbar">
+          <a className="brand" href={href('home')}>
+            <img className="logo" src="/icon.svg" alt="" width="30" height="30" />
+            SamFran
+          </a>
+          {!setup && (
+            <nav className="tabbar" aria-label={t('Sections')}>
+              <a href={href('home')} className={tab === 'food' ? 'active' : ''} aria-current={tab === 'food' ? 'page' : undefined}>
+                <PlacesIcon />
+                {t('Places')}
+              </a>
+              {features?.shifts && (
+                <a href={href('shifts')} className={tab === 'shifts' ? 'active' : ''} aria-current={tab === 'shifts' ? 'page' : undefined}>
+                  <ShiftsIcon />
+                  {t('Shifts')}
+                </a>
+              )}
+              {features?.ride && (
+                <a href={href('bus')} className={tab === 'bus' ? 'active' : ''} aria-current={tab === 'bus' ? 'page' : undefined}>
+                  <RideIcon />
+                  {t('Ride')}
+                </a>
+              )}
+              {/* Named by hand, so the dot's own label isn't read as part of the tab's name. */}
+              <a href={href('us')} aria-label={t('Us')} className={tab === 'us' ? 'active' : ''} aria-current={tab === 'us' ? 'page' : undefined}>
+                <UsIcon />
+                {t('Us')}
+                <UnseenDot />
+              </a>
+            </nav>
+          )}
+        </header>
+        <main className={setup ? 'page narrow' : 'page with-tabs'}>
+          <div className="stack">
+            {notice && (
+              <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'notice error'}>
+                {notice.message}
+              </p>
+            )}
+            {me.demo && <DemoBanner onCreateAccount={onLeaveDemo} />}
+            {me.confirm_email && <ConfirmEmail email={me.email} />}
+            {!features ? null : setup ? (
+              <div className="enter">
+                <Setup
+                  onDone={() => {
+                    setSetup(false);
+                    replaceRoute('home');
+                  }}
+                />
+              </div>
+            ) : (
+              /* A new page fades up into place; switching between the two lists doesn't. */
+              <div className="enter" key={enterKey(shown)}>
+                <Page route={shown} me={me} onSignOut={onSignOut} />
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+    </>
+  );
+}
+
+const featuresKey = 'samfran.features:';
+
+/** The space's features as this device last saw them for this account, if it has. */
+function lastFeatures(email: string): Features | undefined {
+  try {
+    return JSON.parse(localStorage.getItem(featuresKey + email) ?? 'null') ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The signed-in page for the address. */
 function Page({ route, me, onSignOut }: { route: Route; me: Me; onSignOut: () => void }) {
   const id = Number(route.params.get('id'));
@@ -258,6 +320,8 @@ function Page({ route, me, onSignOut }: { route: Route; me: Me; onSignOut: () =>
       return <ConnectPage route={route} email={me.email} />;
     case 'us':
       return <UsPage me={me} onSignOut={onSignOut} />;
+    case 'features':
+      return <FeaturesPage />;
     default:
       return <PlacesPage tab="been" />;
   }

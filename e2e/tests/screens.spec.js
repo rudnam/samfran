@@ -273,6 +273,11 @@ for (const [name, viewport] of [
     await page.getByRole('link', { name: 'Us', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'The two of you' })).toBeVisible();
     await shot('8-us');
+    await page.getByRole('link', { name: /^Features/ }).click();
+    await expect(page.getByRole('heading', { name: 'Features' })).toBeVisible();
+    await shot('8a-features');
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Us', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'The two of you' })).toBeVisible();
 
     // The same screens in dark, picked on Us.
     await page.getByLabel('Appearance').selectOption('dark');
