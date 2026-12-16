@@ -84,8 +84,10 @@ export function UsPage({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         {room && !me.demo && space && <InviteLink open={space.invite_link} onChange={() => api.space().then(setSpace, () => {})} />}
         {space && (
           <a className="setting-row features-row" href={href('features')} aria-label={t('Features')} aria-describedby="features-summary">
-            <span className="grow setting-label">{t('Features')}</span>
-            <span className="setting-value" id="features-summary">{featureSummary(space.features)}</span>
+            <span className="grow features-text">
+              <span className="setting-label">{t('Features')}</span>
+              <span className="muted" id="features-summary">{featureSummary(space.features)}</span>
+            </span>
             <span className="muted row-chevron">
               <Icon name="chevronRight" size={18} />
             </span>
