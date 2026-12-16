@@ -7,6 +7,8 @@ function thisMonth() {
 
 test('enter a month of shifts by hand, see them, and turn on the calendar link', async ({ page }) => {
   await signUp(page);
+  // Sam's sheet is due on the 15th and the last day; a new space starts with none.
+  await page.request.put('/api/shifts/settings', { data: { closing_days: [15, 31] } });
   await page.getByRole('link', { name: 'Shifts', exact: true }).click();
   await expect(page.getByText('No shifts for this month')).toBeVisible();
 
@@ -152,7 +154,7 @@ test('change the 締め申請通知 days for one month, next to its shifts', asy
   const month = thisMonth();
   const [y, m] = month.split('-').map(Number);
   const last = new Date(y, m, 0).getDate();
-  await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ' } });
+  await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ', closing_days: [15, 31] } });
   await page.getByRole('link', { name: 'Shifts', exact: true }).click();
   await page.getByRole('link', { name: 'Enter by hand' }).click();
 
@@ -202,7 +204,7 @@ test('change the 締め申請通知 days for one month, next to its shifts', asy
 test('see who else is on the same shift, fix them, and keep them when the shift changes', async ({ page }) => {
   await signUp(page);
   const month = thisMonth();
-  await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ' } });
+  await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ', closing_days: [15, 31] } });
   const res = await page.request.put('/api/shifts/month', {
     data: {
       month,
@@ -276,7 +278,7 @@ test('see who else is on the same shift, fix them, and keep them when the shift 
 test('read a photo of the sheet: the page waits for the read, then opens the month to check', async ({ page }) => {
   await signUp(page);
   const month = thisMonth();
-  await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ' } });
+  await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ', closing_days: [15, 31] } });
 
   // This server has no Claude key, so stand in for it: photos can be read,
   // and the read takes a few askings to finish (like the minute Claude takes).
@@ -364,7 +366,7 @@ test('read a photo of the sheet: the page waits for the read, then opens the mon
 test('see everyone there during a shift, not only those on the same one', async ({ page }) => {
   await signUp(page);
   const month = thisMonth();
-  await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ' } });
+  await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ', closing_days: [15, 31] } });
   const others = [
     { name: 'ヤマダ ハナ', code: '9F' }, // 9–18: there
     { name: 'コバヤシ リク', code: '7B' }, // 7–12: gone as Sam starts

@@ -169,7 +169,7 @@
     <string name="feature_ride_hint">Buzzes before your bus stop or station</string>
     <string name="feature_locks_hint">Ask each other before opening some apps</string>
     <string name="list_separator">", "</string>
-    <string name="setup_title">What will you two use?</string>
+    <string name="features_setup_title">What will you two use?</string>
     <string name="step_of">%1$d of %2$d</string>
     <string name="next">Continue</string>
     <string name="done">Done</string>

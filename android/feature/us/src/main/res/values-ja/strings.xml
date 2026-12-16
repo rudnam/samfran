@@ -169,7 +169,7 @@
     <string name="feature_ride_hint">降りるバス停や駅の手前で振動</string>
     <string name="feature_locks_hint">一部のアプリを開く前に相手に聞く</string>
     <string name="list_separator">、</string>
-    <string name="setup_title">ふたりで何を使いますか？</string>
+    <string name="features_setup_title">ふたりで何を使いますか？</string>
     <string name="step_of">%1$d/%2$d</string>
     <string name="next">次へ</string>
     <string name="done">完了</string>

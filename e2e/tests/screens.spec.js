@@ -175,7 +175,7 @@ for (const [name, viewport] of [
     // Shifts, with a few days of this month.
     const d = new Date();
     const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ' } });
+    await page.request.put('/api/shifts/settings', { data: { person_name: 'Sam', name_on_sheet: 'オトル サマンタ', closing_days: [15, 31] } });
     // The whole month, so the calendar is full and there's a next shift whatever today is.
     const codes = ['7F', '9F', '13F', '22F', '普', '13F', '法', '有休', '13F', '22F'];
     const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();

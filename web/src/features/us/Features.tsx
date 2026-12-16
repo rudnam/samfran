@@ -52,11 +52,15 @@ export function FeaturesPage() {
   const [error, setError] = useState('');
 
   async function change(f: Partial<Features>) {
+    if (!space) return;
+    const before = space;
     setBusy(true);
     setError('');
+    setSpace({ ...space, features: { ...space.features, ...f } }); // the switch moves at once
     try {
       setSpace(await api.setFeatures(f));
     } catch (err) {
+      setSpace(before);
       setError(errorMessage(err));
     } finally {
       setBusy(false);

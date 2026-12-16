@@ -80,9 +80,9 @@ test('a new space picks what it uses, invites, and changes it later from Us', as
 
   // Later: Us › Features. Turning Shifts on brings its tab back, and the history says who did it.
   await tabs.getByRole('link', { name: 'Us', exact: true }).click();
-  await expect(page.getByRole('link', { name: /^Features/ })).toContainText('Places, Ride alarm, Locked apps');
+  await expect(page.getByRole('link', { name: 'Features' })).toContainText('Places, Ride alarm, Locked apps');
   await shot('us-features-row');
-  await page.getByRole('link', { name: /^Features/ }).click();
+  await page.getByRole('link', { name: 'Features' }).click();
   await page.getByRole('switch', { name: /^Shifts/ }).check();
   await expect(tabs.getByRole('link')).toHaveText(['Places', 'Shifts', 'Ride', 'Us']);
   await shot('features');

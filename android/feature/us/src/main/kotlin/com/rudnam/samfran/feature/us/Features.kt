@@ -218,7 +218,7 @@ fun SetupContent(
     TabPage(modifier) {
         item(key = "step") { Hint(stringResource(R.string.step_of, if (inviting) 2 else 1, 2)) }
         if (!inviting) {
-            item(key = "title") { PageTitle(stringResource(R.string.setup_title)) }
+            item(key = "title") { PageTitle(stringResource(R.string.features_setup_title)) }
             item(key = "switches") {
                 FeatureSwitches(Features(shifts, ride, locks), enabled = true) { s, r, l ->
                     s?.let { shifts = it }
