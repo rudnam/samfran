@@ -16,6 +16,7 @@ import { ShiftSettingsPage } from './features/shifts/ShiftSettingsPage';
 import { ShiftCalendarLinkPage } from './features/shifts/ShiftCalendarLinkPage';
 import { ShiftsPage } from './features/shifts/ShiftsPage';
 import { UsPage } from './features/us/UsPage';
+import { WrappedMusicPage } from './features/wrapped/WrappedMusicPage';
 import { useUnseen } from './features/us/unseen';
 import { t, tn, tx, useLanguage } from './i18n';
 import { initialNotice, type Notice } from './notice';
@@ -258,6 +259,8 @@ function Page({ route, me, onSignOut }: { route: Route; me: Me; onSignOut: () =>
       return <ConnectPage route={route} email={me.email} />;
     case 'us':
       return <UsPage me={me} onSignOut={onSignOut} />;
+    case 'wrapped/music':
+      return <WrappedMusicPage />;
     default:
       return <PlacesPage tab="been" />;
   }

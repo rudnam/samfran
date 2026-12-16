@@ -185,4 +185,86 @@
     <string name="been_times">Been %1$d times · last %2$s</string>
     <string name="times_short">%d×</string>
     <string name="photo_unreadable">That photo can’t be opened here. Choose a JPEG, PNG or WebP picture.</string>
+    <!-- The year's recap (wrapped/), shown in January. -->
+    <string name="wr_card_title">Our %d</string>
+    <string name="wr_card_body">Our year in places, photos and a map. Tap to watch.</string>
+    <string name="wr_failed">Our year couldn’t be loaded. Check the connection and try again.</string>
+    <string name="wr_retry">Try again</string>
+    <string name="wr_mute">Sound off</string>
+    <string name="wr_unmute">Sound on</string>
+    <string name="wr_our_year">Our\n%d</string>
+    <string name="wr_cover_body">Every place we went, every photo, every star. Let’s look back.</string>
+    <string name="wr_tap_to_start">Tap to start</string>
+    <string name="wr_we_went_to">This year we went to</string>
+    <plurals name="wr_places_together">
+        <item quantity="one">place together</item>
+        <item quantity="other">places together</item>
+    </plurals>
+    <plurals name="wr_across_cities">
+        <item quantity="one">Across %d city</item>
+        <item quantity="other">Across %d cities</item>
+    </plurals>
+    <plurals name="wr_on_days">
+        <item quantity="one">on %d day out</item>
+        <item quantity="other">on %d days out</item>
+    </plurals>
+    <string name="wr_across">%1$s, %2$s.</string>
+    <string name="wr_where_we_went">Where we went</string>
+    <string name="wr_from_to">From %1$s to %2$s</string>
+    <string name="wr_km">\u0020km</string>
+    <string name="wr_farthest_two">between our farthest two</string>
+    <plurals name="wr_cities_label">
+        <item quantity="one">city</item>
+        <item quantity="other">cities</item>
+    </plurals>
+    <plurals name="wr_days_label">
+        <item quantity="one">day out together</item>
+        <item quantity="other">days out together</item>
+    </plurals>
+    <string name="wr_map_described">A map of our year: a line through every place, in the order we went</string>
+    <string name="wr_busiest_month">Busiest month</string>
+    <string name="wr_busiest_months">Busiest months</string>
+    <plurals name="wr_month_one">
+        <item quantity="one">%1$s, with %2$d place</item>
+        <item quantity="other">%1$s, with %2$d places</item>
+    </plurals>
+    <plurals name="wr_month_two">
+        <item quantity="one">%1$s and %2$s, %3$d place each</item>
+        <item quantity="other">%1$s and %2$s, %3$d places each</item>
+    </plurals>
+    <string name="wr_where_in_month">%1$s in %2$s.</string>
+    <string name="wr_and">and</string>
+    <string name="wr_biggest_day">Our biggest day · %s</string>
+    <plurals name="wr_in_one_day">
+        <item quantity="one">%d place in one day</item>
+        <item quantity="other">%d places in one day</item>
+    </plurals>
+    <plurals name="wr_in_one_day_in">
+        <item quantity="one">%1$d place in one day in %2$s</item>
+        <item quantity="other">%1$d places in one day in %2$s</item>
+    </plurals>
+    <string name="wr_photos">Photos</string>
+    <plurals name="wr_photos_saved">
+        <item quantity="one">photo saved.</item>
+        <item quantity="other">photos saved.</item>
+    </plurals>
+    <string name="wr_most_photos">%1$s has the most: %2$d.</string>
+    <string name="wr_both_five">Five stars, both of us</string>
+    <plurals name="wr_loved">
+        <item quantity="one">place we both\nloved the most</item>
+        <item quantity="other">places we both\nloved the most</item>
+    </plurals>
+    <string name="wr_in_our_words">In our words</string>
+    <string name="wr_what_we_wrote">What we wrote down</string>
+    <string name="wr_quote">“%s”</string>
+    <string name="wr_next_up">Next up</string>
+    <string name="wr_heres_to">Here’s to %d</string>
+    <plurals name="wr_on_list">
+        <item quantity="one">%d place still on our list. Starting with:</item>
+        <item quantity="other">%d places still on our list. Starting with:</item>
+    </plurals>
+    <string name="wr_nothing_on_list">Where to next? Our list is waiting.</string>
+    <string name="wr_share">Share our year</string>
+    <string name="wr_watch_again">Watch again</string>
+    <string name="wr_places_label">places</string>
 </resources>

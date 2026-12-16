@@ -367,7 +367,33 @@ export const api = {
   addComment: (id: number, body: string) => request<Place>('POST', `/api/places/${id}/comments`, { body }),
   addVisitComment: (id: number, visit: number, body: string) => request<Place>('POST', `/api/places/${id}/visits/${visit}/comments`, { body }),
   deleteComment: (id: number, comment: number) => request<Place>('DELETE', `/api/places/${id}/comments/${comment}`),
+
+  /** The year's recap of places; only its music is used here (the recap itself is the Android app's). */
+  wrapped: (year: number) => request<{ music: WrappedMusic | null }>('GET', `/api/wrapped/${year}`),
+  /** Uploads the recap's song, played from start ("m:ss" or seconds). */
+  uploadWrappedMusic: async (year: number, file: File, start: string): Promise<WrappedMusic> => {
+    clearCache();
+    const res = await fetch(`/api/wrapped/${year}/music?start=${encodeURIComponent(start)}`, {
+      method: 'PUT',
+      headers: { 'Accept-Language': language(), 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
+    return data as WrappedMusic;
+  },
+  setWrappedMusicStart: (year: number, start: string) => {
+    const [m, s] = start.includes(':') ? start.split(':') : ['0', start];
+    return request<WrappedMusic>('PATCH', `/api/wrapped/${year}/music`, { start_ms: Math.round((Number(m) * 60 + Number(s)) * 1000) });
+  },
 };
+
+/** The song under a year's recap. */
+export interface WrappedMusic {
+  url: string;
+  start_ms: number;
+  version: number;
+}
 
 export type ShiftKind = 'work' | 'off' | 'leave' | 'training' | 'other';
 
