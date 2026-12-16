@@ -160,6 +160,8 @@ internal interface SamFranApi {
     @GET("api/places/suggest") suspend fun suggestPlaces(@Query("q") q: String, @Query("lat") lat: Double?, @Query("lng") lng: Double?, @Query("session") session: String): List<com.rudnam.samfran.core.network.model.NetworkFoundPlace>
     @GET("api/places/google/{id}") suspend fun placeDetails(@Path("id") id: String, @Query("session") session: String): com.rudnam.samfran.core.network.model.NetworkFoundPlace
 
+    @GET("api/wrapped/{year}") suspend fun wrapped(@Path("year") year: Int): com.rudnam.samfran.core.network.model.NetworkWrapped
+
     @GET("api/shifts") suspend fun shifts(@Query("month") month: String? = null): NetworkShiftMonth
     @PUT("api/shifts/month") suspend fun saveShifts(@Body body: NetworkSaveShifts): NetworkShiftMonth
     @GET("api/shifts/settings") suspend fun shiftSettings(): NetworkShiftSettings
@@ -267,6 +269,15 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     suspend fun searchPlaces(q: String, lat: Double?, lng: Double?) = call { api.searchPlaces(q, lat, lng) }
     suspend fun suggestPlaces(q: String, lat: Double?, lng: Double?, session: String) = call { api.suggestPlaces(q, lat, lng, session) }
     suspend fun placeDetails(id: String, session: String) = call { api.placeDetails(id, session) }
+
+    suspend fun wrapped(year: Int) = call { api.wrapped(year) }
+
+    /** Downloads [url] (a full address on the server, such as the year's song) into [to], whole or not at all. */
+    suspend fun download(url: String, to: java.io.File) = call {
+        val part = java.io.File(to.path + ".part")
+        api.photo(url).use { body -> part.outputStream().use { body.byteStream().copyTo(it) } }
+        if (!part.renameTo(to)) throw IOException("couldn't keep the download")
+    }
 
     suspend fun shifts(month: String?) = call { api.shifts(month) }
     suspend fun saveShifts(body: NetworkSaveShifts) = call { api.saveShifts(body) }

@@ -556,6 +556,12 @@ export const ja = {
   'Ask each other before opening some apps. On the Android app.': '一部のアプリを開く前に相手に聞く。Androidアプリで使えます。',
   'turned on {what}': '{what}をオンにしました',
   'turned off {what}': '{what}をオフにしました',
+  // The recap’s music (#/wrapped/music)
+  'Music for {year}': '{year}年の音楽',
+  'A song is uploaded. It starts at {start}.': '曲はアップロード済みです。{start}から流れます。',
+  'No song yet.': 'まだ曲はありません。',
+  'Song (MP3 or M4A)': '曲（MP3またはM4A）',
+  'Start from (minutes:seconds)': '開始位置（分:秒）',
 } as const;
 
 // The server's messages, which are written in English (internal/, the
@@ -654,4 +660,13 @@ export const jaServer = {
   "a thumbnail must be at most {max} KB": 'サムネイルは{max}KBまでです',
   "the thumbnail must be a JPEG, PNG or WebP picture": 'サムネイルはJPEG・PNG・WebPの画像にしてください',
   'invalid meal reminder time': '食事リマインダーの時刻が正しくありません',
+  'a song must be at most {max} MB': '曲は{max}MBまでです',
+  'no song for that year': 'その年の曲はありません',
+  'send an MP3, M4A, OGG, WAV or FLAC file': 'MP3・M4A・OGG・WAV・FLACのファイルを送ってください',
+  "the song didn't arrive whole; try again": '曲が途中で切れました。もう一度お試しください',
+  'start must be seconds, or minutes:seconds': '開始位置は秒数か「分:秒」で入力してください',
+  'start must be within the first hour': '開始位置は最初の1時間以内にしてください',
+  'start_ms must be within the first hour': '開始位置は最初の1時間以内にしてください',
+  'no song was sent': '曲が送られていません',
+  'no such year': 'その年はありません',
 } as const;

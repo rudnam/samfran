@@ -2,6 +2,8 @@ package com.rudnam.samfran.feature.places
 
 import android.Manifest
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
@@ -87,13 +89,47 @@ import com.rudnam.samfran.feature.places.navigation.PlacesNavigation
 @Composable
 internal fun PlacesListDestination(navigation: PlacesNavigation, viewModel: PlacesListViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    PlacesListScreen(state, viewModel, onOpen = navigation::openPlace, onAdd = { navigation.addPlace(want = state.tab == PlacesTab.Want) })
+    val recap: com.rudnam.samfran.feature.places.wrapped.WrappedCardViewModel = hiltViewModel()
+    val card by recap.state.collectAsStateWithLifecycle()
+    // January: the year's recap opens by itself once, then waits on its card.
+    LaunchedEffect(card.year, card.opensItself) {
+        val year = card.year
+        if (year != null && card.opensItself) {
+            recap.opened()
+            navigation.openWrapped(year)
+        }
+    }
+    LaunchedEffect(recap) { recap.peek.collect { navigation.openWrapped(it) } }
+    PlacesListScreen(
+        state,
+        viewModel,
+        onOpen = navigation::openPlace,
+        onAdd = { navigation.addPlace(want = state.tab == PlacesTab.Want) },
+        recap = card.year?.let { year ->
+            @Composable {
+                com.rudnam.samfran.feature.places.wrapped.WrappedCard(year, card.photos) {
+                    recap.opened()
+                    navigation.openWrapped(year)
+                }
+            }
+        },
+        // Held, the title opens this year's recap so far, for the one who uploaded its song: a look before New Year's Day.
+        onTitleHeld = { recap.peek(com.rudnam.samfran.feature.places.wrapped.yearSoFar(state.today)) },
+    )
 }
 
 /** The Places tab (web/src/features/places/PlacesPage.tsx): been there and want to go, all or one category's. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlacesListScreen(state: PlacesListUiState, actions: PlacesListActions, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
+fun PlacesListScreen(
+    state: PlacesListUiState,
+    actions: PlacesListActions,
+    onOpen: (Long) -> Unit,
+    onAdd: () -> Unit,
+    /** The year's recap's card, in January. */
+    recap: (@Composable () -> Unit)? = null,
+    onTitleHeld: (() -> Unit)? = null,
+) {
     val locale = currentLocale
     val context = LocalContext.current
     // The map needs this build's Google Maps key; without one, it's a list.
@@ -116,7 +152,13 @@ fun PlacesListScreen(state: PlacesListUiState, actions: PlacesListActions, onOpe
     Box(Modifier.fillMaxSize()) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions::refresh, modifier = Modifier.fillMaxSize()) {
             TabPage(bottomSpace = 96, userScrollEnabled = !mapHeld) {
-                item(key = "head") { PageTitle(stringResource(R.string.our_places)) }
+                item(key = "head") {
+                    PageTitle(
+                        stringResource(R.string.our_places),
+                        Modifier.pointerInput(onTitleHeld) { if (onTitleHeld != null) detectTapGestures(onLongPress = { onTitleHeld() }) },
+                    )
+                }
+                if (recap != null) item(key = "recap") { recap() }
                 item(key = "tabs") {
                     Segmented(
                         options = listOf(stringResource(R.string.been_there), stringResource(R.string.want_to_go)),

@@ -372,8 +372,15 @@ func TestScreenTimeInLockedApps(t *testing.T) {
 	sam.do("POST", "/api/locks", map[string]string{"package": "com.instagram.android", "label": "Instagram"}, nil)
 	sam.do("POST", "/api/locks", map[string]string{"package": "com.zhiliaoapp.musically", "label": "TikTok"}, nil)
 
-	today := time.Now().Format(time.DateOnly)
-	yesterday := time.Now().AddDate(0, 0, -1).Format(time.DateOnly)
+	// The phones' days, in the space's zone (Japan by default), as the
+	// screen-time tool counts them; UTC's date differs in Japan's morning.
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().In(tokyo)
+	today := now.Format(time.DateOnly)
+	yesterday := now.AddDate(0, 0, -1).Format(time.DateOnly)
 	checkIn := func(usage []map[string]any) int {
 		return sam.do("PUT", "/api/locks/check-in", map[string]any{"usage_access": true, "overlay": true, "watching": true, "usage": usage}, nil)
 	}

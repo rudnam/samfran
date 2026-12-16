@@ -209,6 +209,7 @@ fun SamFranApp(
                         override fun openPlace(id: Long) = appState.navController.navigate(PlaceRoute(id))
                         override fun addPlace(want: Boolean) = appState.navController.navigate(PlaceFormRoute(want = want))
                         override fun editPlace(id: Long) = appState.navController.navigate(PlaceFormRoute(id = id))
+                        override fun openWrapped(year: Int) = appState.navController.navigate(com.rudnam.samfran.feature.places.navigation.WrappedRoute(year)) { launchSingleTop = true }
                         override fun placeSaved(id: Long) {
                             appState.navController.navigate(PlaceRoute(id)) {
                                 popUpTo<PlaceFormRoute> { inclusive = true }

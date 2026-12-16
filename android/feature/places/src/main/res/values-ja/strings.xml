@@ -178,4 +178,74 @@
     <string name="been_times">%1$d回行った · 最後は%2$s</string>
     <string name="times_short">%d回</string>
     <string name="photo_unreadable">この写真はここでは開けません。JPEG・PNG・WebPの画像を選んでください。</string>
+    <!-- ふたりの1年（wrapped/）、1月に。 -->
+    <string name="wr_card_title">ふたりの%d年</string>
+    <string name="wr_card_body">行った場所、写真、地図でふり返る1年。タップして見る。</string>
+    <string name="wr_failed">ふたりの1年を読み込めませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="wr_retry">もう一度</string>
+    <string name="wr_mute">音を消す</string>
+    <string name="wr_unmute">音を出す</string>
+    <string name="wr_our_year">ふたりの\n%d年</string>
+    <string name="wr_cover_body">行った場所、撮った写真、つけた星。いっしょにふり返ろう。</string>
+    <string name="wr_tap_to_start">タップしてはじめる</string>
+    <string name="wr_we_went_to">今年ふたりで行ったのは</string>
+    <plurals name="wr_places_together">
+        <item quantity="other">か所</item>
+    </plurals>
+    <plurals name="wr_across_cities">
+        <item quantity="other">%dの街で</item>
+    </plurals>
+    <plurals name="wr_on_days">
+        <item quantity="other">%d日間のおでかけ</item>
+    </plurals>
+    <string name="wr_across">%1$s、%2$s。</string>
+    <string name="wr_where_we_went">行った場所</string>
+    <string name="wr_from_to">%1$sから%2$sまで</string>
+    <string name="wr_km">km</string>
+    <string name="wr_farthest_two">いちばん遠い2か所の距離</string>
+    <plurals name="wr_cities_label">
+        <item quantity="other">の街</item>
+    </plurals>
+    <plurals name="wr_days_label">
+        <item quantity="other">日のおでかけ</item>
+    </plurals>
+    <string name="wr_map_described">ふたりの1年の地図：行った順に、すべての場所を線でつなぐ</string>
+    <string name="wr_busiest_month">いちばん出かけた月</string>
+    <string name="wr_busiest_months">いちばん出かけた月</string>
+    <plurals name="wr_month_one">
+        <item quantity="other">%1$s、%2$dか所</item>
+    </plurals>
+    <plurals name="wr_month_two">
+        <item quantity="other">%1$sと%2$s、それぞれ%3$dか所</item>
+    </plurals>
+    <string name="wr_where_in_month">%2$sは%1$s。</string>
+    <string name="wr_and">、</string>
+    <string name="wr_biggest_day">いちばん濃い日・%s</string>
+    <plurals name="wr_in_one_day">
+        <item quantity="other">1日で%dか所</item>
+    </plurals>
+    <plurals name="wr_in_one_day_in">
+        <item quantity="other">%2$sで、1日に%1$dか所</item>
+    </plurals>
+    <string name="wr_photos">写真</string>
+    <plurals name="wr_photos_saved">
+        <item quantity="other">枚の写真を残した。</item>
+    </plurals>
+    <string name="wr_most_photos">いちばん多いのは%1$s（%2$d枚）。</string>
+    <string name="wr_both_five">ふたりとも星5つ</string>
+    <plurals name="wr_loved">
+        <item quantity="other">か所が、ふたりの\nいちばんのお気に入り</item>
+    </plurals>
+    <string name="wr_in_our_words">ふたりの言葉</string>
+    <string name="wr_what_we_wrote">書き残したこと</string>
+    <string name="wr_quote">「%s」</string>
+    <string name="wr_next_up">次は</string>
+    <string name="wr_heres_to">%d年も、いっしょに</string>
+    <plurals name="wr_on_list">
+        <item quantity="other">行きたいリストに、まだ%dか所。まずは：</item>
+    </plurals>
+    <string name="wr_nothing_on_list">次はどこへ行こう？</string>
+    <string name="wr_share">ふたりの1年をシェア</string>
+    <string name="wr_watch_again">もう一度見る</string>
+    <string name="wr_places_label">か所</string>
 </resources>
