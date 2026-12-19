@@ -21,7 +21,7 @@ type Config struct {
 	// DatabasePath is the SQLite database file. Production keeps it on the
 	// app's /data volume, where Litestream on the host replicates it.
 	DatabasePath string
-	LogLevel    slog.Level
+	LogLevel     slog.Level
 	// SecureCookies sets the Secure flag on the session cookie. Turn it off
 	// only for local development over plain http.
 	SecureCookies bool
