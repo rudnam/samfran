@@ -6,8 +6,8 @@
 #   ./verify.sh e2e [args...]    browser tests only; args go to `playwright test`,
 #                                e.g. ./verify.sh e2e -g notes
 #
-# Needs only Docker. Uses its own Compose project (<folder>-verify) with the
-# database in tmpfs, so it never touches the local stack or its data, and it
+# Needs only Docker. Uses its own Compose project (<folder>-verify) with its
+# own database, so it never touches the local stack or its data, and it
 # tears everything down when it exits, except the Go module and build caches,
 # which every checkout shares so a run compiles only what changed. A run that was
 # killed outright (or whose Docker crashed) can't tear down; the next run
@@ -39,8 +39,8 @@ unset COMPOSE_FILE COMPOSE_PROJECT_NAME
 
 project=${PWD##*/}; project=${project,,}-verify
 dc() { docker compose -p "$project" -f e2e/compose.yml "$@"; }
-# No --volumes: the database is in tmpfs, and the Go caches should stay.
-down() { dc --profile go --profile e2e down --remove-orphans --timeout 1 >/dev/null 2>&1 || true; }
+# --volumes deletes the app's database; the Go caches are external, so they stay.
+down() { dc --profile go --profile e2e down --volumes --remove-orphans --timeout 1 >/dev/null 2>&1 || true; }
 down   # whatever an earlier run left behind
 docker volume create samfran-gomod >/dev/null
 docker volume create samfran-gobuild >/dev/null
@@ -60,6 +60,14 @@ fi
 
 status=0
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+
+# What rudnam-infra relies on, and generated code (sqlc, tygo) matching
+# what it's made from.
+if [[ $mode == all || $mode == go ]]; then
+  step "Infra contract and generated code"
+  scripts/contract.sh || status=1
+  scripts/gen.sh check || status=1
+fi
 gostep="Go: vet and tests (with integration tests)"
 
 if [[ $mode == go ]]; then
@@ -71,10 +79,10 @@ else
   # is shown only if it fails.
   step "Build and start the app"
   dc build server >"$buildlog" 2>&1 & buildpid=$!
-  dc up -d --wait db mail >/dev/null 2>&1 || true   # if this failed, the up below says why
+  dc up -d --wait mail >/dev/null 2>&1 || true   # if this failed, the up below says why
   if [[ $mode == all ]]; then
-    # The Go tests use their own database (app_test), so they run while the
-    # app builds and the browser tests run. Their output is shown when they finish.
+    # The Go tests make their own databases, so they run while the app
+    # builds and the browser tests run. Their output is shown when they finish.
     dc --profile go run --rm gotest >"$golog" 2>&1 & gopid=$!
   fi
   [[ -z $pullpid ]] || wait "$pullpid" || true   # if the pull failed, the up below pulls again
@@ -89,7 +97,7 @@ else
     cat "$buildlog"
     status=1
   elif ! dc up -d --wait server; then
-    dc logs server db | tail -40
+    dc logs server | tail -40
     status=1
   elif [[ $status == 0 ]]; then
     step "Browser tests (Playwright $PW_VERSION)"

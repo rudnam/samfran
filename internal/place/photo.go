@@ -142,8 +142,9 @@ var errTooBig = httpx.Errorf(http.StatusRequestEntityTooLarge, "a photo must be 
 // DeletePhoto removes one of the space's place's photos.
 func (s *Store) DeletePhoto(ctx context.Context, spaceID, id, photoID int64) error {
 	res, err := s.db.ExecContext(ctx, `
-		DELETE FROM place_photos p USING places r
-		WHERE p.id = $3 AND p.place_id = r.id AND r.id = $1 AND r.space_id = $2`, id, spaceID, photoID)
+		DELETE FROM place_photos
+		WHERE id = $3 AND place_id = $1 AND EXISTS (SELECT 1 FROM places r WHERE r.id = $1 AND r.space_id = $2)`,
+		id, spaceID, photoID)
 	return oneRow(res, err)
 }
 
@@ -160,18 +161,18 @@ func (s *Store) SetCover(ctx context.Context, spaceID, id int64, photoID *int64,
 			cy = *y
 		}
 		res, err := s.db.ExecContext(ctx, `
-			UPDATE places r SET cover_photo_id = p.id, cover_x = $4, cover_y = $5
-			FROM place_photos p
-			WHERE p.id = $3 AND p.place_id = r.id AND r.id = $1 AND r.space_id = $2`, id, spaceID, *photoID, cx, cy)
+			UPDATE places SET cover_photo_id = $3, cover_x = $4, cover_y = $5
+			WHERE id = $1 AND space_id = $2 AND EXISTS (SELECT 1 FROM place_photos p WHERE p.id = $3 AND p.place_id = $1)`,
+			id, spaceID, *photoID, cx, cy)
 		return oneRow(res, err)
 	}
 	res, err := s.db.ExecContext(ctx, `
-		UPDATE places r
-		SET cover_photo_id = coalesce(r.cover_photo_id, (SELECT max(p.id) FROM place_photos p WHERE p.place_id = r.id)),
-			cover_x = coalesce($3, r.cover_x),
-			cover_y = coalesce($4, r.cover_y)
-		WHERE r.id = $1 AND r.space_id = $2
-			AND EXISTS (SELECT 1 FROM place_photos p WHERE p.place_id = r.id)`, id, spaceID, x, y)
+		UPDATE places
+		SET cover_photo_id = coalesce(cover_photo_id, (SELECT max(p.id) FROM place_photos p WHERE p.place_id = places.id)),
+			cover_x = coalesce($3, cover_x),
+			cover_y = coalesce($4, cover_y)
+		WHERE id = $1 AND space_id = $2
+			AND EXISTS (SELECT 1 FROM place_photos p WHERE p.place_id = places.id)`, id, spaceID, x, y)
 	return oneRow(res, err)
 }
 
@@ -186,7 +187,7 @@ type photoInfo struct {
 func (s *Store) photo(ctx context.Context, spaceID, photoID int64, withThumb bool) (photoInfo, error) {
 	var p photoInfo
 	err := s.db.QueryRowContext(ctx, `
-		SELECT p.content_type, p.thumb_type, p.size, CASE WHEN $3 THEN p.thumb ELSE ''::bytea END
+		SELECT p.content_type, p.thumb_type, p.size, CASE WHEN $3 THEN p.thumb ELSE X'' END
 		FROM place_photos p JOIN places r ON r.id = p.place_id
 		WHERE p.id = $1 AND r.space_id = $2`, photoID, spaceID, withThumb).Scan(&p.contentType, &p.thumbType, &p.size, &p.thumb)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -221,7 +222,7 @@ func (s *Store) recentPhotoBy(ctx context.Context, userID, visitID, photoID int6
 	var yes bool
 	err := s.db.QueryRowContext(ctx, `
 		SELECT EXISTS (SELECT 1 FROM place_photos WHERE visit_id = $1 AND added_by = $2 AND id <> $3
-			AND created_at > now() - interval '15 minutes')`, visitID, userID, photoID).Scan(&yes)
+			AND created_at > $4)`, visitID, userID, photoID, db.Now().Add(-15*time.Minute)).Scan(&yes)
 	return err == nil && yes
 }
 

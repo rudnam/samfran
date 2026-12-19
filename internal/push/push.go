@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/rudnam/samfran/internal/account"
+	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
 )
 
@@ -112,7 +113,7 @@ func (h *Handler) save(w http.ResponseWriter, r *http.Request) error {
 	}
 	if _, err := h.db.ExecContext(r.Context(), `
 		INSERT INTO push_tokens (token, user_id) VALUES ($1, $2)
-		ON CONFLICT (token) DO UPDATE SET user_id = $2, updated_at = now()`, token, account.UserFrom(r).ID); err != nil {
+		ON CONFLICT (token) DO UPDATE SET user_id = $2, updated_at = $3`, token, account.UserFrom(r).ID, db.Now()); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

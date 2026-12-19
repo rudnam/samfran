@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/rudnam/samfran/internal/db"
 )
 
 // Coworkers' names come off a photo, so they are often a character off. Two
@@ -156,12 +158,12 @@ func (s *Store) nameFixes(ctx context.Context, spaceID int64) (map[string]string
 func (s *Store) knownNames(ctx context.Context, spaceID int64) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT name FROM (
-			SELECT unnest(coworkers) AS name, max(day)::timestamptz AS at FROM shifts WHERE space_id = $1 GROUP BY 1
+			SELECT c.value AS name, s.day AS at FROM shifts s, json_each(s.coworkers) c WHERE s.space_id = $1
 			UNION ALL
-			SELECT o->>'name', max(day)::timestamptz FROM shifts, jsonb_array_elements(others) o WHERE space_id = $1 GROUP BY 1
+			SELECT json_extract(o.value, '$.name'), s.day FROM shifts s, json_each(s.others) o WHERE s.space_id = $1
 			UNION ALL
 			SELECT name, updated_at FROM shift_name_fixes WHERE space_id = $1
-		) n GROUP BY name ORDER BY max(at) DESC LIMIT $2`, spaceID, maxKnown)
+		) n WHERE name IS NOT NULL GROUP BY name ORDER BY max(at) DESC LIMIT $2`, spaceID, maxKnown)
 	if err != nil {
 		return nil, err
 	}
@@ -182,8 +184,8 @@ func (s *Store) saveNameFixes(ctx context.Context, spaceID int64, fixes []NameFi
 	for _, f := range fixes {
 		if _, err := s.db.ExecContext(ctx, `
 			INSERT INTO shift_name_fixes (space_id, misread, name) VALUES ($1, $2, $3)
-			ON CONFLICT (space_id, misread) DO UPDATE SET name = $3, updated_at = now()`,
-			spaceID, f.From, f.To); err != nil {
+			ON CONFLICT (space_id, misread) DO UPDATE SET name = $3, updated_at = $4`,
+			spaceID, f.From, f.To, db.Now()); err != nil {
 			return err
 		}
 	}

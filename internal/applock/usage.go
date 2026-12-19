@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
 	"github.com/rudnam/samfran/internal/space"
 )
@@ -70,12 +71,12 @@ func (s *Store) saveUsage(ctx context.Context, spaceID, userID int64, in []usage
 		if _, err := s.db.ExecContext(ctx, `
 			INSERT INTO lock_usage (user_id, space_id, package, day, minutes)
 			SELECT $1, $2, $3, $4, $5 WHERE EXISTS (SELECT 1 FROM app_locks WHERE user_id = $1 AND package = $3)
-			ON CONFLICT (user_id, package, day) DO UPDATE SET space_id = $2, minutes = $5, updated_at = now()`,
-			userID, spaceID, u.Package, u.Day, u.Minutes); err != nil {
+			ON CONFLICT (user_id, package, day) DO UPDATE SET space_id = $2, minutes = $5, updated_at = $6`,
+			userID, spaceID, u.Package, u.Day, u.Minutes, db.Now()); err != nil {
 			return err
 		}
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM lock_usage WHERE user_id = $1 AND day < current_date - $2::int`, userID, keepUsage)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM lock_usage WHERE user_id = $1 AND day < $2`, userID, db.Day(db.Now().AddDate(0, 0, -keepUsage)))
 	return err
 }
 
@@ -84,11 +85,11 @@ func (s *Store) saveUsage(ctx context.Context, spaceID, userID int64, in []usage
 // than a minute are left out.
 func (s *Store) Usage(ctx context.Context, spaceID, me int64, since string) ([]Usage, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT g.user_id, coalesce(m.display_name, ''), u.email, g.package, l.label, to_char(g.day, 'YYYY-MM-DD'), g.minutes
+		SELECT g.user_id, coalesce(m.display_name, ''), u.email, g.package, l.label, g.day, g.minutes
 		FROM lock_usage g
 		JOIN app_locks l ON l.user_id = g.user_id AND l.package = g.package AND l.space_id = g.space_id
 		JOIN users u ON u.id = g.user_id LEFT JOIN space_members m ON m.user_id = g.user_id
-		WHERE g.space_id = $1 AND g.day >= $3::date AND g.minutes > 0
+		WHERE g.space_id = $1 AND g.day >= $3 AND g.minutes > 0
 		ORDER BY g.day, g.user_id <> $2, lower(l.label)`, spaceID, me, since)
 	if err != nil {
 		return nil, err

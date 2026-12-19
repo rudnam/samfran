@@ -19,8 +19,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/lib/pq"
-
 	"github.com/rudnam/samfran/internal/account"
 	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
@@ -136,13 +134,13 @@ func NewStore(conn *sql.DB) *Store { return &Store{db: conn} }
 const selectPlaces = `
 	SELECT r.id, r.name, r.area, r.cuisine, r.category, r.lat, r.lng, r.map_url, r.notes, coalesce(m.display_name, ''), coalesce(u.email, ''), r.created_at,
 		(SELECT count(*) FROM place_visits v WHERE v.place_id = r.id),
-		(SELECT to_char(max(v.visited_on), 'YYYY-MM-DD') FROM place_visits v WHERE v.place_id = r.id),
+		(SELECT max(v.visited_on) FROM place_visits v WHERE v.place_id = r.id),
 		coalesce(r.cover_photo_id, (SELECT max(p.id) FROM place_photos p WHERE p.place_id = r.id)),
 		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_x END,
 		CASE WHEN r.cover_photo_id IS NULL THEN 50 ELSE r.cover_y END,
 		(SELECT count(*) FROM place_photos p WHERE p.place_id = r.id),
-		CASE WHEN r.english_of = r.name || E'\n' || r.area THEN r.name_en ELSE '' END,
-		CASE WHEN r.english_of = r.name || E'\n' || r.area THEN r.area_en ELSE '' END
+		CASE WHEN r.english_of = r.name || char(10) || r.area THEN r.name_en ELSE '' END,
+		CASE WHEN r.english_of = r.name || char(10) || r.area THEN r.area_en ELSE '' END
 	FROM places r
 	LEFT JOIN users u ON u.id = r.added_by
 	LEFT JOIN space_members m ON m.user_id = r.added_by`
@@ -184,11 +182,12 @@ func (s *Store) query(ctx context.Context, me int64, where string, args ...any) 
 	for _, r := range out {
 		ids = append(ids, r.ID)
 	}
+	in, idArgs := db.In(2, ids)
 	ratings, err := s.db.QueryContext(ctx, `
 		SELECT x.place_id, x.user_id, x.stars, coalesce(m.display_name, ''), u.email
 		FROM place_ratings x JOIN users u ON u.id = x.user_id LEFT JOIN space_members m ON m.user_id = x.user_id
-		WHERE x.place_id = ANY($1)
-		ORDER BY x.user_id <> $2, m.joined_at, x.user_id`, pq.Array(ids), me)
+		WHERE x.place_id IN (`+in+`)
+		ORDER BY x.user_id <> $1, m.joined_at, x.user_id`, append([]any{me}, idArgs...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -206,11 +205,12 @@ func (s *Store) query(ctx context.Context, me int64, where string, args ...any) 
 	if err := ratings.Err(); err != nil {
 		return nil, err
 	}
+	notesIn, _ := db.In(1, ids)
 	notes, err := s.db.QueryContext(ctx, `
-		SELECT v.place_id, to_char(v.visited_on, 'YYYY-MM-DD'), v.note
+		SELECT v.place_id, v.visited_on, v.note
 		FROM place_visits v
-		WHERE v.place_id = ANY($1) AND v.note <> ''
-		ORDER BY v.visited_on DESC, v.id DESC`, pq.Array(ids))
+		WHERE v.place_id IN (`+notesIn+`) AND v.note <> ''
+		ORDER BY v.visited_on DESC, v.id DESC`, idArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +247,7 @@ func (s *Store) Get(ctx context.Context, spaceID, me, id int64) (Place, error) {
 		return r, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT v.id, to_char(v.visited_on, 'YYYY-MM-DD'), v.note, coalesce(m.display_name, ''), coalesce(u.email, '')
+		SELECT v.id, v.visited_on, v.note, coalesce(m.display_name, ''), coalesce(u.email, '')
 		FROM place_visits v LEFT JOIN users u ON u.id = v.added_by LEFT JOIN space_members m ON m.user_id = v.added_by
 		WHERE v.place_id = $1 ORDER BY v.visited_on DESC, v.id DESC`, id)
 	if err != nil {
@@ -344,8 +344,9 @@ func (s *Store) AddVisitComment(ctx context.Context, spaceID, by, id, visitID in
 // places; another's, or one not there, is db.ErrNotFound.
 func (s *Store) DeleteComment(ctx context.Context, spaceID, userID, id, commentID int64) error {
 	res, err := s.db.ExecContext(ctx, `
-		DELETE FROM place_comments c USING places r
-		WHERE c.id = $4 AND c.user_id = $3 AND c.place_id = r.id AND r.id = $1 AND r.space_id = $2`, id, spaceID, userID, commentID)
+		DELETE FROM place_comments
+		WHERE id = $4 AND user_id = $3 AND place_id = $1 AND EXISTS (SELECT 1 FROM places r WHERE r.id = $1 AND r.space_id = $2)`,
+		id, spaceID, userID, commentID)
 	return oneRow(res, err)
 }
 
@@ -356,7 +357,7 @@ func (s *Store) Create(ctx context.Context, spaceID, by int64, f Fields) (int64,
 	var id int64
 	err := s.db.QueryRowContext(ctx, `
 		INSERT INTO places (space_id, name, area, cuisine, category, map_url, notes, added_by, lat, lng, located)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::float8, $10::float8, $9::float8 IS NOT NULL) RETURNING id`,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $9 IS NOT NULL) RETURNING id`,
 		spaceID, f.Name, f.Area, f.Cuisine, f.Category, f.MapURL, f.Notes, by, f.Lat, f.Lng).Scan(&id)
 	return id, err
 }
@@ -365,12 +366,12 @@ func (s *Store) Create(ctx context.Context, spaceID, by int64, f Fields) (int64,
 // changed map link clears it, to be looked up again from the new link.
 func (s *Store) Update(ctx context.Context, spaceID, id int64, f Fields) error {
 	res, err := s.db.ExecContext(ctx, `
-		UPDATE places SET name = $3, area = $4, cuisine = $5, category = $6, notes = $8, updated_at = now(),
-			lat = CASE WHEN $9::float8 IS NOT NULL THEN $9 WHEN map_url <> $7 THEN NULL ELSE lat END,
-			lng = CASE WHEN $10::float8 IS NOT NULL THEN $10 WHEN map_url <> $7 THEN NULL ELSE lng END,
-			located = CASE WHEN $9::float8 IS NOT NULL THEN true WHEN map_url <> $7 THEN false ELSE located END,
+		UPDATE places SET name = $3, area = $4, cuisine = $5, category = $6, notes = $8, updated_at = $11,
+			lat = CASE WHEN $9 IS NOT NULL THEN $9 WHEN map_url <> $7 THEN NULL ELSE lat END,
+			lng = CASE WHEN $10 IS NOT NULL THEN $10 WHEN map_url <> $7 THEN NULL ELSE lng END,
+			located = CASE WHEN $9 IS NOT NULL THEN TRUE WHEN map_url <> $7 THEN FALSE ELSE located END,
 			map_url = $7
-		WHERE id = $1 AND space_id = $2`, id, spaceID, f.Name, f.Area, f.Cuisine, f.Category, f.MapURL, f.Notes, f.Lat, f.Lng)
+		WHERE id = $1 AND space_id = $2`, id, spaceID, f.Name, f.Area, f.Cuisine, f.Category, f.MapURL, f.Notes, f.Lat, f.Lng, db.Now())
 	return oneRow(res, err)
 }
 
@@ -421,15 +422,17 @@ func (s *Store) AddVisit(ctx context.Context, spaceID, by, id int64, on, note st
 // UpdateVisit changes a visit's date and note.
 func (s *Store) UpdateVisit(ctx context.Context, spaceID, id, visitID int64, on, note string) error {
 	res, err := s.db.ExecContext(ctx, `
-		UPDATE place_visits v SET visited_on = $4, note = $5 FROM places r
-		WHERE v.id = $3 AND v.place_id = r.id AND r.id = $1 AND r.space_id = $2`, id, spaceID, visitID, on, note)
+		UPDATE place_visits SET visited_on = $4, note = $5
+		WHERE id = $3 AND place_id = $1 AND EXISTS (SELECT 1 FROM places r WHERE r.id = $1 AND r.space_id = $2)`,
+		id, spaceID, visitID, on, note)
 	return oneRow(res, err)
 }
 
 func (s *Store) DeleteVisit(ctx context.Context, spaceID, id, visitID int64) error {
 	res, err := s.db.ExecContext(ctx, `
-		DELETE FROM place_visits v USING places r
-		WHERE v.id = $3 AND v.place_id = r.id AND r.id = $1 AND r.space_id = $2`, id, spaceID, visitID)
+		DELETE FROM place_visits
+		WHERE id = $3 AND place_id = $1 AND EXISTS (SELECT 1 FROM places r WHERE r.id = $1 AND r.space_id = $2)`,
+		id, spaceID, visitID)
 	return oneRow(res, err)
 }
 
@@ -455,16 +458,14 @@ func (s *Store) SetBeen(ctx context.Context, spaceID, by, id int64, on string) (
 // its visits go.
 func (s *Store) ClearBeen(ctx context.Context, spaceID, id int64) error {
 	var exists bool
-	if err := s.db.QueryRowContext(ctx, `
-		WITH r AS (SELECT id FROM places WHERE id = $1 AND space_id = $2),
-		gone AS (DELETE FROM place_visits WHERE place_id IN (SELECT id FROM r))
-		SELECT EXISTS (SELECT 1 FROM r)`, id, spaceID).Scan(&exists); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM places WHERE id = $1 AND space_id = $2)`, id, spaceID).Scan(&exists); err != nil {
 		return err
 	}
 	if !exists {
 		return db.ErrNotFound
 	}
-	return nil
+	_, err := s.db.ExecContext(ctx, `DELETE FROM place_visits WHERE place_id = $1`, id)
+	return err
 }
 
 // Rate sets the user's rating of one of the space's places; 0 clears it.
@@ -483,7 +484,7 @@ func (s *Store) Rate(ctx context.Context, spaceID, userID, id int64, stars int) 
 	}
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO place_ratings (place_id, user_id, stars) VALUES ($1, $2, $3)
-		ON CONFLICT (place_id, user_id) DO UPDATE SET stars = $3, updated_at = now()`, id, userID, stars)
+		ON CONFLICT (place_id, user_id) DO UPDATE SET stars = $3, updated_at = $4`, id, userID, stars, db.Now())
 	return err
 }
 

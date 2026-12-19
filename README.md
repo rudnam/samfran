@@ -2,11 +2,11 @@
 
 An app for two.
 
-A Go API, a React frontend, and PostgreSQL, shipped as one Docker image.
+A Go API, a React frontend, and SQLite, shipped as one Docker image.
 
-- **Backend:** Go, standard library plus one PostgreSQL driver (`github.com/lib/pq`).
+- **Backend:** Go, standard library plus one SQLite driver (`modernc.org/sqlite`, pure Go, so the binary stays static). The account and MCP tables' queries are plain SQL in `queries.sql`, turned into typed Go by [sqlc](https://sqlc.dev); the other features keep their SQL in their stores.
 - **Frontend:** React + TypeScript, bundled by Vite and embedded in the Go binary. An introduction page at `/` and the app at `/app/`, both in English and Japanese. Installable as a PWA.
-- **Database:** PostgreSQL. Migrations are embedded SQL files, applied on startup.
+- **Database:** SQLite, in WAL mode, in the file `/data/app.db` on the app's volume; in production, Litestream on the host streams every change to S3. Migrations are embedded SQL files, applied on startup.
 - **Packaging:** one small, non-root Docker image (under 20 MB) with no shell.
 - **Android:** a native app (Kotlin, Jetpack Compose, Material 3) on the same API, with the bus-stop alarm, notifications and sharing from Google Maps (see [android/README.md](android/README.md)). The website stays for browsers; nothing of it is inside the app.
 
@@ -59,7 +59,7 @@ Production runs on AWS: one EC2 instance behind CloudFront, shared with the othe
 - **Deploy:** push to `main`. CI (`.github/workflows/ci.yml`) runs `./verify.sh`, builds the image, pushes it to ECR and starts it on the instance with `deploy/aws.yml`. A failed check stops the deploy.
 - **Roll back:** Actions → CI → **Run workflow** on `main`, with the full SHA of an earlier commit. It reuses that commit's image, or rebuilds it.
 - **Settings and secrets:** the production `.env` is the SSM parameter `/rudnam/samfran/env`, not a file in this repo.
-- **Backups:** nightly database dumps (kept 30 days) and daily disk snapshots (7 days). `./preview.sh --restore <dump>.sql.gz` runs a change against one.
+- **Backups:** Litestream on the host streams the database to S3 as it changes (30 days of history, restore-tested every night), and the disk is snapshotted daily (7 days). `litestream restore` gives an `app.db` (rudnam-infra README), and `./preview.sh --restore app.db` runs a change against it.
 - **Migrations** run on startup and only go forward, and a deploy briefly runs the old and new versions side by side. So every migration must keep the previous release working: adding a table, a nullable column or a column with a default is safe; renaming or dropping a column takes two releases (stop using it, then drop it). Don't roll back past a commit that changed the schema.
 
 ### Put a new app on AWS
@@ -67,7 +67,7 @@ Production runs on AWS: one EC2 instance behind CloudFront, shared with the othe
 Until these steps are done, CI only verifies: the deploy job waits for the repository's `AWS_DEPLOY_ROLE_ARN` variable.
 
 1. In rudnam-infra, add the app to `apps` in `terraform/variables.tf` with `live = false`, then `terraform plan` and `apply`. That creates its ECR repository and lets the deploy role and the server use it.
-2. Store its production settings: `.env.example`'s variables with real values, as the SecureString `/rudnam/samfran/env` (rudnam-infra README, "App secrets"). Give it a new `POSTGRES_PASSWORD` (`openssl rand -base64 32`).
+2. Store its production settings: `.env.example`'s variables with real values, as the SecureString `/rudnam/samfran/env` (rudnam-infra README, "App secrets").
 3. Give the repository the deploy credentials: `scripts/rotate-github-key.sh` in rudnam-infra (it covers every app in `apps`), then set the variables `AWS_DEPLOY_ROLE_ARN` and `DEPLOY_BUCKET` from `terraform output`.
 4. Push to `main` and check the deploy job.
 5. Set `live = true`, plan and apply. That points the app's DNS name at CloudFront and adds it to Caddy.
@@ -87,7 +87,7 @@ All settings are environment variables (read in `internal/config`).
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | required | PostgreSQL connection URL |
+| `DATABASE_PATH` | `/data/app.db` | The SQLite database file. Keep the default in production: the host's backups expect it there. |
 | `ADDR` | `:8080` | Listen address |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. Logs are JSON on stdout. |
 | `COOKIE_SECURE` | `true` | Send the session cookie over HTTPS only. Set `false` only for local http. |
@@ -140,7 +140,7 @@ The code is split by **feature**: each one owns its SQL, HTTP handlers and page.
 | `internal/push/` | Push notifications to the Android app through Firebase Cloud Messaging's HTTP v1 API (`fcm.go`, signed in as a service account with the standard library), and the phones' tokens. |
 | `internal/geo/` | Distances between positions on the map. |
 | `internal/config/` | Reads and validates every setting from the environment. |
-| `internal/db/` | Connection pool, migrations (`migrations/*.sql`, embedded), shared errors. |
+| `internal/db/` | Opens the SQLite database, migrations (`migrations/*.sql`, embedded), shared errors, and helpers for SQL that SQLite and PostgreSQL share: `db.Now()` (timestamps are stored as UTC), `db.Day()`, `db.In()` and `db.NullTime` (see [Writing SQL](#writing-sql)). |
 | `internal/httpx/` | HTTP plumbing every feature shares: handlers that return errors, JSON in and out, middleware (security headers, CSRF origin check, logging, panic recovery), rate limiting. |
 | `internal/account/` | Feature: sign-up, sign-in, sessions and the `RequireUser` middleware; also Sign in with Google (`google.go`), confirming emails (`verify.go`), password reset (`reset.go`), demo accounts (`demo.go`) and an Android app's bearer-token sign-in (`app.go`). |
 | `internal/mailer/` | Sends the app's emails over SMTP (`SMTP_*`). |
@@ -148,9 +148,9 @@ The code is split by **feature**: each one owns its SQL, HTTP handlers and page.
 | `internal/space/` | The space the two of you share: members, display names, invitations, what it uses (`features.go`), and `Require`, the middleware that gives every other feature the space to scope its queries by. A new account joins its space at sign-up (`account.Config.Created`). |
 | `internal/shift/` | Feature: one person's shifts. `codes.go` turns a sheet's codes (`13F` or `HPA 13LE`, `普`, `有休`) into times with an editable table of shift lengths (by the letters after the hour), `reader.go` reads a person's row from a photo with Claude, streamed so the apps can show the days as they're read, and, in a second call alongside, who else is at work around each shift, added if it arrives in time (the photo is never stored), `others.go` keeps, for each saved working day, those on the same shift and those whose hours overlap it (including a night shift from the day before), and works out which is which each time a day is shown, `names.go` remembers corrected coworker names and matches close misreadings to known ones, `ics.go` writes the calendar feed, with the 締め申請通知 days. |
 | `internal/mcp/` | Feature: Claude as a connector, as in RudWallet: the MCP server at `/mcp` and its OAuth 2.1 sign-in (`oauth.go`). Its tools (`tools.go`) let Claude read a shift-sheet photo on the person's own Claude plan and save the month after they confirm, and list places, add them and log visits (ratings and comments stay in the apps). |
-| `internal/place/` | Feature: places to go, their visits, each member's rating, and the comments you both write about places you've been to. Each place has a category, by why you'd go (`category.go`: eat, nature, culture, fun, relax, shopping, other). A place with no visits is on the want-to-go list. Each visit has its date, a note and photos (`photo.go`), kept in PostgreSQL exactly as they were taken, in 1 MB parts so the server never holds a whole one in memory; the apps send a thumbnail with each. What's missing about a place is looked up in the background (`locate.go`): where it is, and with Google, its name and area in English (`english.go`), for the list's search. Adding one finds it by name as it's typed (`google.go`, Google Places, when it has a key; else `search.go`, Photon over OpenStreetMap), or reads a Google Maps link (`maps.go`). A year's places told as a story, and its song (`wrapped.go`). |
-| `internal/server/` | Wires the features into one handler; serves the web app, and the places' map page with its own Content-Security-Policy (`mappage.go`). Its tests run the whole API against a real database. |
-| `internal/testdb/` | Gives integration tests an empty, migrated database. |
+| `internal/place/` | Feature: places to go, their visits, each member's rating, and the comments you both write about places you've been to. Each place has a category, by why you'd go (`category.go`: eat, nature, culture, fun, relax, shopping, other). A place with no visits is on the want-to-go list. Each visit has its date, a note and photos (`photo.go`), kept in the database exactly as they were taken, in 1 MB parts so the server never holds a whole one in memory; the apps send a thumbnail with each. What's missing about a place is looked up in the background (`locate.go`): where it is, and with Google, its name and area in English (`english.go`), for the list's search. Adding one finds it by name as it's typed (`google.go`, Google Places, when it has a key; else `search.go`, Photon over OpenStreetMap), or reads a Google Maps link (`maps.go`). A year's places told as a story, and its song (`wrapped.go`). |
+| `internal/server/` | Wires the features into one handler; serves the web app, and the places' map page with its own Content-Security-Policy (`mappage.go`). Its tests run the whole API against a real database (a fresh SQLite file per test). |
+| `internal/testdb/` | Gives each test an empty, migrated database file of its own, so plain `go test ./...` runs every test. |
 | `web/src/` | The React app: `api.ts` (typed API client), `App.tsx` (sign-in gate), `components/`, and `features/<name>/` pages. `i18n.tsx`, `language.ts` and `locales/ja.ts` translate it (below); `theme.ts` keeps the light or dark pick (Us → This device → Appearance). |
 | `web/src/features/places/kana.ts`, `kanji/` | The Places list's search, in kanji, kana or romaji, through each place's name and area (each also in English, `name_en`/`area_en`), kind and notes: "matsuya", "まつや" and "マツヤ" find 松屋, by each kanji's readings in `kanji/kanji-readings.txt` (from [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), © EDRDG, CC BY-SA 4.0; remade by `web/scripts/kanji-readings.py`), loaded when search is opened. All on the device. The Android app packs the same file and does the same (`android/core/model/…/Kana.kt`). |
 | `web/landing.html`, `web/src/landing.*` | The introduction page at `/`. Its Japanese is in each element's `data-ja`. |
@@ -164,12 +164,22 @@ The code is split by **feature**: each one owns its SQL, HTTP handlers and page.
 Follow `internal/place`; a feature is about five files:
 
 1. `internal/db/migrations/00N_<name>.sql`: the tables, numbered one above the highest. Never edit a migration that has been deployed, and never reuse a number, even a deleted one's: a database that ran it would skip the new file.
-2. `internal/<name>/<name>.go`: a `Store` (all the SQL, every query scoped by the space) and a `Handler` with `Register(mux, requireSpace)`, its routes behind `space.Handler.Require`. Handlers return errors: `httpx.Errorf(404, "...")` reaches the user, and anything else becomes a logged 500.
+2. `internal/<name>/<name>.go`: a `Store` (all the SQL, every query scoped by the space, written as in [Writing SQL](#writing-sql)) and a `Handler` with `Register(mux, requireSpace)`, its routes behind `space.Handler.Require`. Handlers return errors: `httpx.Errorf(404, "...")` reaches the user, and anything else becomes a logged 500.
 3. One line in `internal/server/server.go` to register it.
 4. `internal/server/<name>_test.go`: API tests against the real database.
 5. `web/src/api.ts` (types and calls), `web/src/features/<name>/` (the page), and `e2e/tests/<name>.spec.js` (a browser test). Build the page from `web/src/components/` so it looks like the others: `BackLink` for the way back (named after where it goes), `Skeleton` while loading, `ErrorText` for what went wrong, and `Icon` (the paths Android draws too) rather than typed ‹ › × + ✓.
 6. Optionally, sample data for the preview in `e2e/seed/main.go`.
 7. In the Android app, if it should have it: the call in `android/core/network` (`SamFranNetwork`), a repository in `android/core/data`, and the screen in the tab's `android/feature/<tab>`, with its strings in English and Japanese (android/README.md, "Native app").
+
+### Writing SQL
+
+Queries stay in the SQL that SQLite and PostgreSQL share, so if an app ever outgrows one server it moves to PostgreSQL with new migrations and a data copy, not new queries:
+
+- **Parameters are numbered**, `$1`, `$2`, in the stores, and `sqlc.arg(name)` in `queries.sql`. A list becomes one parameter each with `db.In(first, values)`, never `= ANY($1)`.
+- **Times come from Go.** Pass `db.Now()` (UTC) or a time computed from it, instead of `now()`, intervals or time-zone math in SQL, and convert other times with `.UTC()` before storing them. Stored as UTC text, timestamps then sort and compare correctly. Days (a visit's or a shift's date) are `YYYY-MM-DD` text: compare them with `db.Day(t)`, not a `time.Time`. A time that SQL computes (`max(at)`) comes back as text; scan it into `db.NullTime`.
+- **Lists a query filters on get their own table**, not a JSON or array column: SQLite can't index inside JSON. JSON text (`json_each` to read it in SQL) is fine for short lists that are read whole or filtered in Go: a shift's coworkers, the closing days, a stop's shifts, `mcp_clients.redirect_uris`.
+- **No `UPDATE … FROM`, `DELETE … USING`, aliases on the updated table or data-modifying `WITH`**: use `WHERE EXISTS (…)` or a subquery, or two statements in one transaction.
+- **One writer at a time.** Each transaction starts with `BEGIN IMMEDIATE` (internal/db), so a write transaction holds the lock from its first statement; keep them short, and do slow work (calls to Google, Claude or Firebase) before opening one.
 
 ### Translating
 
@@ -228,7 +238,7 @@ The Android app has its own strings, in each module's `res/values/strings.xml` a
 | DELETE | `/api/places/{id}/comments/{comment}` | user | The place. Only your own (place or visit comment); anyone else's is a `404`. |
 | GET | `/api/wrapped/{year}` | user | The year's places as a story (`internal/place/wrapped.go`), from the visits that year: counts (`places`, `visits`, `days`, `cities`), `categories` most first, `months` (12), `stops` (the visits with a position, in the order they went), the farthest two places apart (`farthest`, `farthest_km`), the `biggest_day` (more than one place), `photos` and `most_photos`, a `collage` of up to 15, `loved` (places both gave five stars), up to 4 `words` (visit notes, place notes and comments, each with who wrote it), `first`, `last`, the want-to-go count and the newest 5 (`want`, `next`), and `music` (`{url, start_ms, version, mine}` or `null`; `mine`: you uploaded it). `404` for a year before 2000 or after 3000. The Android app shows it all January; before that, only to whoever uploaded the song (holding the Places title). |
 | GET | `/api/wrapped/{year}/music` | user | The year's song, as uploaded (`ETag`, `Cache-Control: private, no-cache`). `404` without one. |
-| PUT | `/api/wrapped/{year}/music?start=` | user | The body is the song itself (MP3, M4A, OGG, WAV or FLAC, at most 40 MB; `415` for anything else); `start` is where it starts playing, seconds or `m:ss`. `{url, start_ms, version, size, content_type}`. Kept in PostgreSQL in 1 MB parts, never in the repository or the app. Uploaded from the website's hidden `#/wrapped/music`. |
+| PUT | `/api/wrapped/{year}/music?start=` | user | The body is the song itself (MP3, M4A, OGG, WAV or FLAC, at most 40 MB; `415` for anything else); `start` is where it starts playing, seconds or `m:ss`. `{url, start_ms, version, size, content_type}`. Kept in the database in 1 MB parts, never in the repository or the app. Uploaded from the website's hidden `#/wrapped/music`. |
 | PATCH | `/api/wrapped/{year}/music` | user | Body `{start_ms}`: where the song starts. As PUT. |
 | DELETE | `/api/wrapped/{year}/music` | user | `204`. |
 | GET | `/api/shifts?month=YYYY-MM` | user | `{month, settings, days: [{date, code, kind, label, start, end, problem, with, others, people}], closing_days, closing_custom}`; the current month by default. `closing_days` are the month's 締め申請通知 days as dates in it: the usual ones from the settings, or its own (`closing_custom`). `with` (working days only, left out when empty) names the others on the same shift. `others` (left out when empty) are the others on other shifts whose hours overlap it, by start: `[{name, code, day_offset, start, end}]`, where `day_offset` is -1 for a night shift from the day before and 1 for an early shift the next day. `people` (working days only, left out when empty) is everyone kept for the day, `[{name, code, day_offset}]`: those on the same shift or whose hours overlap it (and anyone whose hours aren't known yet, from a letter with no length). `with` and `others` are worked out from them each time. Times are worked out from the codes when read. |

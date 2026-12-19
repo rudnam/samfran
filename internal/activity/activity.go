@@ -62,7 +62,7 @@ func (s *Store) Log(ctx context.Context, spaceID, userID int64, via, kind string
 	var id int64
 	if err := s.db.QueryRowContext(ctx,
 		`INSERT INTO activity (space_id, user_id, via, kind, details) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-		spaceID, userID, via, kind, b).Scan(&id); err != nil {
+		spaceID, userID, via, kind, string(b)).Scan(&id); err != nil {
 		slog.WarnContext(ctx, "log activity", "kind", kind, "err", err)
 		return
 	}

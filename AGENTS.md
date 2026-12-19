@@ -1,6 +1,6 @@
 # Notes for AI agents
 
-Go API (`internal/`, one package per feature), PostgreSQL, and a React + TypeScript frontend (`web/src/`, built by Vite into `web/dist/` and embedded in the binary). README.md explains the layout and how to add a feature; follow `internal/place`. Everything belongs to a **space** shared by two people (`internal/space`), not to one user.
+Go API (`internal/`, one package per feature), SQLite (README.md, "Writing SQL"), and a React + TypeScript frontend (`web/src/`, built by Vite into `web/dist/` and embedded in the binary). README.md explains the layout and how to add a feature; follow `internal/place`. Everything belongs to a **space** shared by two people (`internal/space`), not to one user.
 
 ## Before making changes
 
@@ -18,9 +18,9 @@ Go API (`internal/`, one package per feature), PostgreSQL, and a React + TypeScr
 
 ### Targeted local checks (fast host checks only)
 
-Run only fast, lightweight host checks while iterating, and let CI run `./verify.sh`, DB integration tests, and browser tests:
+Run only fast, lightweight host checks while iterating, and let CI run `./verify.sh` and the browser tests:
 
-- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Plain `go test` **skips** DB integration tests (they need `TEST_DATABASE_URL`); let CI run them.
+- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Every test, integration tests included, runs with plain `go test` (each makes its own SQLite file). After changing a `queries.sql` or an `api.go`, run `scripts/gen.sh` and commit what it writes.
 - **Web:** `cd web && npm run typecheck` (or `cd web && npm run build` to also verify the Vite bundle; the Docker build type-checks the frontend, so a TypeScript error fails verify).
 - **Android:** `cd android && ./gradlew :<module>:testDebugUnitTest --tests '*<TestName>'` (JDK 21 and the Android SDK). `verify.sh` doesn't cover the native Android app (`android/`, android/README.md). Let CI's `android` job run the full suite and keep screenshots as `native-screenshots`.
 
