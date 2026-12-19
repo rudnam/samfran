@@ -4,6 +4,7 @@ import { AuthForm } from './components/AuthForm';
 import { LanguagePicker } from './components/LanguagePicker';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
 import { clearCache } from './cache';
+import { kept } from './kept';
 import { Overlays } from './components/Overlay';
 import { BusPage } from './features/bus/BusPage';
 import { ConnectPage, rememberConnect, resumeConnect } from './features/connect/ConnectPage';
@@ -50,7 +51,12 @@ type Session =
   | { status: 'error'; message: string };
 
 export function App() {
-  const [session, setSession] = useState<Session>({ status: 'loading' });
+  // Whoever was signed in last time opens straight on the app (kept on this
+  // device, see kept.ts) while the server confirms the session.
+  const [session, setSession] = useState<Session>(() => {
+    const me = kept.me();
+    return me ? { status: 'signed-in', me, notice: initialNotice } : { status: 'loading' };
+  });
   const route = useRoute();
   useLanguage(); // redraw everything when the language changes
 
@@ -69,21 +75,39 @@ export function App() {
     }
   }, [shared, session.status]);
 
-  // What one person loaded isn't the next one's to see.
+  // What one person loaded isn't the next one's to see: forget it on signing
+  // out, and remember who is signed in for the next launch.
+  const signedInMe = session.status === 'signed-in' ? session.me : null;
   useEffect(() => {
-    clearCache();
+    if (signedInMe) kept.setMe(signedInMe);
+  }, [signedInMe]);
+  useEffect(() => {
+    if (session.status === 'signed-out') kept.setMe(null);
+    if (session.status !== 'signed-in') clearCache();
   }, [session.status]);
 
   useEffect(() => {
     api
       .me()
       // e.g. "Your email address is confirmed", after opening the emailed link.
-      .then((me) => setSession({ status: 'signed-in', me, notice: initialNotice }))
+      .then((me) => {
+        // Someone else's session (signed in elsewhere): not a glimpse of the last person's places.
+        if (kept.me() && kept.me()?.email !== me.email) {
+          kept.setMe(null);
+          clearCache();
+        }
+        setSession((s) => (s.status === 'signed-in' ? { ...s, me } : { status: 'signed-in', me, notice: initialNotice }));
+      })
       .catch((err) => {
         if (!(err instanceof ApiError && err.status === 401)) {
-          setSession({ status: 'error', message: errorMessage(err) });
+          // Offline, say: an app opened from what was kept stays open. A
+          // connection failure already says so; a server error gets "Could not reach the server: …".
+          const message = err instanceof ApiError ? t('Could not reach the server: {error}', { error: errorMessage(err) }) : errorMessage(err);
+          setSession((s) => (s.status === 'signed-in' ? s : { status: 'error', message }));
           return;
         }
+        kept.setMe(null);
+        clearCache();
         // Claude asking to connect waits for the person to sign in.
         rememberConnect();
         const connecting = location.hash.startsWith('#/connect?');
@@ -151,7 +175,7 @@ export function App() {
           <p className="muted">{session.demo ? t('Setting up your demo…') : t('Loading…')}</p>
         )}
         {session.status === 'error' && (
-          <ErrorText message={t('Could not reach the server: {error}', { error: session.message })} />
+          <ErrorText message={session.message} />
         )}
         {resetting && (
           <ResetPasswordForm

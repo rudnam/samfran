@@ -62,6 +62,25 @@ export function PlaceDetail({ id }: { id: number }) {
     }
   }
 
+  // Your stars change on the tap and are saved behind it; if that fails they
+  // go back, and say why under them. Only the latest tap's answer counts.
+  const [stars, setStars] = useState<number | null>(null);
+  const [rateError, setRateError] = useState('');
+  const rating = useRef(0);
+  async function rate(n: number) {
+    const mine = ++rating.current;
+    setStars(n);
+    setRateError('');
+    try {
+      const place = await api.rate(id, n);
+      if (mine === rating.current) setR(place);
+    } catch (err) {
+      if (mine === rating.current) setRateError(errorMessage(err));
+    } finally {
+      if (mine === rating.current) setStars(null);
+    }
+  }
+
   async function saveBeen(e: FormEvent) {
     e.preventDefault();
     if (picking && (await change(() => api.setBeen(id, picking)))) setPicking(null);
@@ -316,8 +335,9 @@ export function PlaceDetail({ id }: { id: number }) {
         <h2>{t('Ratings')}</h2>
         <div className="rating-row">
           <span className="who">{t('You')}</span>
-          <StarPicker value={mine} disabled={busy} onChange={(n) => change(() => api.rate(id, n))} />
+          <StarPicker value={stars ?? mine} disabled={busy} onChange={rate} />
         </div>
+        <ErrorText message={rateError} />
         {(partner || theirs) && (
           <div className="rating-row">
             <span className="who">
