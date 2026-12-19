@@ -2,6 +2,11 @@
 
 Go API (`internal/`, one package per feature), PostgreSQL, and a React + TypeScript frontend (`web/src/`, built by Vite into `web/dist/` and embedded in the binary). README.md explains the layout and how to add a feature; follow `internal/place`. Everything belongs to a **space** shared by two people (`internal/space`), not to one user.
 
+## Before making changes
+
+- **State your plan and confirm first.** Before editing files, running state-changing commands (git, PRs, deploys, browser actions), or installing tools, briefly explain what you plan to do and wait for the user to confirm—unless the user explicitly tells you to go ahead without asking.
+- **Preview UI changes before implementing.** For any visible UI change (web or Android), render a visual preview/mockup of what it will look like first (e.g., an inline interactive HTML mockup or rendered preview) and get the user's sign-off before changing the actual UI code.
+
 ## Verify your work before calling it done
 
 **Use GitHub CI whenever possible instead of local scripts (`./verify.sh`, Docker, or heavy local test suites).** Do not run `./verify.sh`, `./verify.sh go`, or `./verify.sh e2e` locally unless the user explicitly asks or you can't push. CI's `verify` job runs `./verify.sh` (go vet, all Go tests, browser tests) on every pull request, and the `android` job runs the Android tests:
@@ -34,11 +39,13 @@ Run `./verify.sh` (full, `go`, or `e2e`) locally **only** when the user explicit
 
 ## Show the user what changed
 
-The user reviews changes by looking at them, not by deploying them. When you change anything visible:
+The user reviews changes in the pull request—not by deploying them, and not in long chat recaps.
 
-1. Extend a browser test in `e2e/tests/` (one file per feature; import `{ test, expect }` from `./fixtures`, which fails on any console error or CSP violation). For new screens, add a step to `e2e/tests/screens.spec.js`, which saves phone and desktop screenshots.
-2. Verify on CI, then **Read the screenshots** from `./ci-results.sh` (or `e2e/test-results/` after a local run) and check the change looks right at both widths.
-3. **Do not run `./preview.sh` unless the user explicitly asks for it.** Only when the user asks for a local preview, run `./preview.sh` and tell the user: "Preview at http://localhost:8081, sign in as preview@example.com / preview-password", plus what to click to see the change. In a cloud session the user can't open that address, so send them the screenshots instead. When started, it stops by itself after two hours (`PREVIEW_MINUTES`), when the PR from its branch is merged, and when this session ends (`.claude/hooks/session-end.sh`, which also clears anything a killed `verify.sh` left).
+- **Present changes in the PR first, chat second.** Put the full summary of what changed, why, verification results, and any visual walkthroughs/reports in the **PR description** and **PR Artifacts tab** (`gh pr-artifact publish` for custom reports/walkthroughs, plus the CI-published `web-screenshots` / `android-screenshots`). Keep the chat reply brief: link to the PR (and its Artifacts tab when relevant), highlight only key decisions or open questions, and avoid repeating the full PR write-up in chat.
+- When you change anything visible:
+  1. Extend a browser test in `e2e/tests/` (one file per feature; import `{ test, expect }` from `./fixtures`, which fails on any console error or CSP violation). For new screens, add a step to `e2e/tests/screens.spec.js`, which saves phone and desktop screenshots.
+  2. Verify on CI, then **Read the screenshots** from `./ci-results.sh` (or `e2e/test-results/` after a local run) and check the change looks right at both widths. On pull requests, CI also publishes `web-screenshots` (and `web-screenshots-2`, etc. if over 50 images) and `android-screenshots` to the PR's **Artifacts** tab alongside the `e2e-results` and `native-screenshots` workflow artifacts.
+  3. **Do not run `./preview.sh` unless the user explicitly asks for it.** Only when the user asks for a local preview, run `./preview.sh` and tell the user: "Preview at http://localhost:8081, sign in as preview@example.com / preview-password", plus what to click to see the change. In a cloud session the user can't open that address, so send them the screenshots instead. When started, it stops by itself after two hours (`PREVIEW_MINUTES`), when the PR from its branch is merged, and when this session ends (`.claude/hooks/session-end.sh`, which also clears anything a killed `verify.sh` left).
 
 ## Rules
 
