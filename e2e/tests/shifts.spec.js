@@ -532,3 +532,32 @@ test('customize meal reminders per shift', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status').getByText('Saved.')).toBeVisible();
 });
+
+test('picking a day on the first visit to Shifts does not reload the calendar', async ({ page }) => {
+  await signUp(page);
+  const month = thisMonth();
+  await page.request.put('/api/shifts/month', {
+    data: { month, days: [{ date: `${month}-01`, code: '13F', people: [] }] },
+  });
+
+  await page.getByRole('link', { name: 'Shifts', exact: true }).click();
+  const cal = page.getByRole('group', { name: 'Calendar' });
+  await expect(cal).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Edit / })).toBeVisible();
+
+  let refetches = 0;
+  await page.route('**/api/shifts**', async (route) => {
+    refetches += 1;
+    await route.continue();
+  });
+
+  await cal.getByRole('button', { name: /^1 \S+:/ }).click();
+  await expect(page).toHaveURL(new RegExp(`month=${month}&day=${month}-01`));
+  await expect(cal).toBeVisible();
+  await expect(page.locator('.skeleton')).toHaveCount(0);
+  await expect(page.locator('.cal-detail .code-chip')).toHaveText('13F');
+  await expect(page.getByRole('link', { name: /^Edit / })).toBeVisible();
+  expect(refetches).toBe(0);
+
+  await page.unroute('**/api/shifts**');
+});
