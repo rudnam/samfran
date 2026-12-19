@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # the ci-pr pre-release with the screenshots
+      pull-requests: write # PR artifact publishing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The Go tests' module and build caches, kept between runs so they
@@ -64,6 +65,20 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: .github/pr-results.sh e2e-results e2e/test-results
+      - name: Publish screenshots as PR artifact
+        if: always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-pr-artifact --pin v0.5.1
+          python3 .github/scripts/publish-pr-screenshots.py \
+            --pr "${{ github.event.pull_request.number }}" \
+            --sha "${{ github.event.pull_request.head.sha }}" \
+            --name web-screenshots \
+            --title "Web screenshots" \
+            --mode web \
+            --root e2e/test-results
 
   # Signs in as the github-deploy IAM user (secrets AWS_ACCESS_KEY_ID and
   # AWS_SECRET_ACCESS_KEY), which can do nothing but assume the deploy role
@@ -218,6 +233,20 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: .github/pr-results.sh native-screenshots $(find android -path '*/build/outputs/roborazzi' -type d)
+      - name: Publish screenshots as PR artifact
+        if: always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-pr-artifact --pin v0.5.1
+          python3 .github/scripts/publish-pr-screenshots.py \
+            --pr "${{ github.event.pull_request.number }}" \
+            --sha "${{ github.event.pull_request.head.sha }}" \
+            --name android-screenshots \
+            --title "Android screenshots" \
+            --mode android \
+            --root android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && hashFiles('android/app/build/outputs/apk/release/app-release-unsigned.apk') != '' }}
         with:
