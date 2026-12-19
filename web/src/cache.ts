@@ -11,6 +11,11 @@ export function clearCache() {
   store.clear();
 }
 
+/** Remembers a value under key, e.g. under a canonical key once a default route resolves. */
+export function setCache(key: string, value: unknown) {
+  store.set(key, value);
+}
+
 /**
  * What load answers for key: the last answer straight away if there is one,
  * then the fresh one. set replaces it, e.g. with the answer to a change.

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage, type ReadProgress, type ShiftDay, type ShiftMonth } from '../../api';
 import { t } from '../../i18n';
 import { href, navigate, replaceRoute } from '../../router';
-import { useCached } from '../../cache';
+import { setCache, useCached } from '../../cache';
 import { Icon } from '../../components/Icon';
 import { Skeleton } from '../../components/Overlay';
 import { addMonths, dayName, labelOf, monthName, shownCode, shrinkPhoto, timesOf } from './codes';
@@ -47,7 +47,22 @@ async function loadNext(): Promise<{ day: ShiftDay | null }> {
 }
 
 export function ShiftsPage({ month, day }: { month?: string; day?: string }) {
-  const { data, error: loadError } = useCached(`shifts:${month ?? ''}`, () => api.shifts(month), errorMessage);
+  // The Shifts tab opens #/shifts without a month; tapping a day fills in
+  // ?month=YYYY-MM&day=... for the month already on screen. Keep the same
+  // cache key for that transition so picking a day neither flashes a
+  // skeleton nor refetches the same month.
+  const [defaultMonth, setDefaultMonth] = useState<string | null>(null);
+  const cacheKey = month && month !== defaultMonth ? `shifts:${month}` : 'shifts:';
+  const { data, error: loadError } = useCached(
+    cacheKey,
+    async () => {
+      const m = await api.shifts(month);
+      if (!month) setCache(`shifts:${m.month}`, m);
+      return m;
+    },
+    errorMessage,
+  );
+  if (!month && data && defaultMonth !== data.month) setDefaultMonth(data.month);
   // The next shift, above every month: tapping it opens its day. Cached, and
   // the month waits for it, so its card never drops in above a calendar
   // that's already showing.
