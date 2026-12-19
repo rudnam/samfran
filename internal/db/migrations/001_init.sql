@@ -15,7 +15,7 @@
 -- leaves is deleted with everything in it (the trigger at the end).
 
 CREATE TABLE activity (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     space_id INTEGER NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
     user_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
     via TEXT DEFAULT 'app' NOT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE app_codes (
 CREATE INDEX app_codes_user_id_idx ON app_codes (user_id);
 
 CREATE TABLE app_lock_requests (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     space_id INTEGER NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     lock_id INTEGER REFERENCES app_locks (id) ON DELETE SET NULL,
@@ -58,7 +58,7 @@ CREATE INDEX app_lock_requests_space_id_idx ON app_lock_requests (space_id, crea
 CREATE INDEX app_lock_requests_user_id_idx ON app_lock_requests (user_id);
 
 CREATE TABLE app_locks (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     space_id INTEGER NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     package TEXT NOT NULL,
@@ -69,7 +69,7 @@ CREATE TABLE app_locks (
 CREATE INDEX app_locks_space_id_idx ON app_locks (space_id);
 
 CREATE TABLE bus_saved_stops (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     name TEXT DEFAULT '' NOT NULL,
     lat REAL NOT NULL,
@@ -162,7 +162,7 @@ CREATE TABLE mcp_auth_codes (
 );
 
 CREATE TABLE mcp_clients (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     client_id TEXT NOT NULL,
     name TEXT NOT NULL,
     redirect_uris TEXT NOT NULL,
@@ -171,7 +171,7 @@ CREATE TABLE mcp_clients (
 );
 
 CREATE TABLE mcp_tokens (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     token_hash BLOB NOT NULL,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     name TEXT DEFAULT '' NOT NULL,
@@ -196,7 +196,7 @@ CREATE TABLE password_tokens (
 CREATE INDEX password_tokens_user_id_idx ON password_tokens (user_id);
 
 CREATE TABLE place_comments (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     place_id INTEGER NOT NULL REFERENCES places (id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     body TEXT NOT NULL,
@@ -215,7 +215,7 @@ CREATE TABLE place_photo_parts (
 );
 
 CREATE TABLE place_photos (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     place_id INTEGER NOT NULL REFERENCES places (id) ON DELETE CASCADE,
     visit_id INTEGER NOT NULL REFERENCES place_visits (id) ON DELETE CASCADE,
     content_type TEXT NOT NULL,
@@ -241,7 +241,7 @@ CREATE TABLE place_ratings (
 CREATE INDEX place_ratings_user_id_idx ON place_ratings (user_id);
 
 CREATE TABLE place_visits (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     place_id INTEGER NOT NULL REFERENCES places (id) ON DELETE CASCADE,
     visited_on TEXT NOT NULL,
     note TEXT DEFAULT '' NOT NULL,
@@ -251,7 +251,7 @@ CREATE TABLE place_visits (
 CREATE INDEX place_visits_place_id_idx ON place_visits (place_id, visited_on DESC);
 
 CREATE TABLE places (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     space_id INTEGER NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     area TEXT DEFAULT '' NOT NULL,
@@ -365,7 +365,7 @@ CREATE TABLE space_members (
 CREATE INDEX space_members_space_id_idx ON space_members (space_id);
 
 CREATE TABLE spaces (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at DATETIME DEFAULT (strftime('%Y-%m-%d %H:%M:%f+00:00', 'now')) NOT NULL,
     shifts BOOLEAN DEFAULT false NOT NULL,
     ride BOOLEAN DEFAULT true NOT NULL,
@@ -374,7 +374,7 @@ CREATE TABLE spaces (
 );
 
 CREATE TABLE users (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT NOT NULL,
     password_hash TEXT NOT NULL,
     created_at DATETIME DEFAULT (strftime('%Y-%m-%d %H:%M:%f+00:00', 'now')) NOT NULL,

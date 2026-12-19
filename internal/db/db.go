@@ -65,7 +65,10 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 		// Times as '2006-01-02 15:04:05.999999999+00:00' (UTC from db.Now()),
 		// the form SQLite's own date functions and rudnam-pg2sqlite write,
 		// so stored times compare correctly as text.
-		"&_time_format=sqlite"
+		"&_time_format=sqlite" +
+		// Every time is written as UTC, whatever its zone, so stored times
+		// compare as text even when one came in with an offset.
+		"&_timezone=UTC"
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
