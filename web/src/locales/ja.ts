@@ -5,6 +5,7 @@ export const ja = {
   // The shell and signing in
   'Loading…': '読み込み中…',
   'Could not reach the server: {error}': 'サーバーに接続できませんでした: {error}',
+  'Can’t reach the server. Check your connection.': 'サーバーに接続できません。接続を確認してください。',
   'Sign out': 'ログアウト',
   Language: '言語',
   // The language picker's choice to follow the device's language.

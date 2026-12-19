@@ -2,6 +2,7 @@
 // person keeps everywhere (the first to join is red, the second orange).
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type Space } from './api';
+import { kept } from './kept';
 
 interface SpaceState {
   space: Space | null;
@@ -11,10 +12,15 @@ interface SpaceState {
 const SpaceContext = createContext<SpaceState>({ space: null, setSpace: () => {} });
 
 export function SpaceProvider({ children }: { children: ReactNode }) {
-  const [space, setSpace] = useState<Space | null>(null);
+  // The names last seen at once (kept.ts), then the server's.
+  const [space, setShown] = useState<Space | null>(() => (kept.answers().space as Space | undefined) ?? null);
+  const setSpace = (s: Space) => {
+    setShown(s);
+    kept.setAnswer('space', s);
+  };
   useEffect(() => {
     api.space().then(setSpace, () => {}); // pages still work without names
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <SpaceContext.Provider value={{ space, setSpace }}>{children}</SpaceContext.Provider>;
 }
 

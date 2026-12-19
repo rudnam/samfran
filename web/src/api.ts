@@ -1,6 +1,6 @@
 // Typed client for the Go API. Shapes mirror the Go handlers' JSON.
 import { clearCache } from './cache';
-import { serverText } from './i18n';
+import { serverText, t } from './i18n';
 import { language } from './language';
 
 // The account types come from the Go server (internal/account/api.go),
@@ -628,5 +628,7 @@ export interface ActivityEntry {
 /** A message to show for any thrown value, in the language in use. */
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) return serverText(err.message);
+  // fetch's own wording ("Failed to fetch", "Load failed") differs by browser and says little.
+  if (err instanceof TypeError) return t('Can’t reach the server. Check your connection.');
   return err instanceof Error ? err.message : String(err);
 }
