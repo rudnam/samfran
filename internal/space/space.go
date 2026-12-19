@@ -79,11 +79,10 @@ func (s *Store) join(ctx context.Context, userID int64) (int64, error) {
 	defer tx.Rollback()
 	var id int64
 	err = tx.QueryRowContext(ctx, `
-		DELETE FROM space_invites i USING users u
-		WHERE u.id = $1 AND i.email = u.email
-		RETURNING i.space_id`, userID).Scan(&id)
+		DELETE FROM space_invites WHERE email = (SELECT email FROM users WHERE id = $1)
+		RETURNING space_id`, userID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		err = tx.QueryRowContext(ctx, `INSERT INTO spaces DEFAULT VALUES RETURNING id`).Scan(&id)
+		err = tx.QueryRowContext(ctx, `INSERT INTO spaces (created_at) VALUES ($1) RETURNING id`, db.Now()).Scan(&id)
 	}
 	if err != nil {
 		return 0, err
@@ -170,8 +169,8 @@ func (s *Store) Invite(ctx context.Context, spaceID, by int64, email string) err
 	}
 	res, err := s.db.ExecContext(ctx, `
 		INSERT INTO space_invites (email, space_id, invited_by) VALUES ($1, $2, $3)
-		ON CONFLICT (email) DO UPDATE SET created_at = now() WHERE space_invites.space_id = $2`,
-		email, spaceID, by)
+		ON CONFLICT (email) DO UPDATE SET created_at = $4 WHERE space_invites.space_id = $2`,
+		email, spaceID, by, db.Now())
 	if err != nil {
 		return err
 	}

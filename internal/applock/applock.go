@@ -130,14 +130,19 @@ func (s *Store) name(ctx context.Context, userID int64) string {
 	return space.DisplayName(name, email)
 }
 
-const lockColumns = `l.id, l.package, l.label, l.user_id, coalesce(m.display_name, ''), u.email, l.created_at,
-	(SELECT max(r.open_until) FROM app_lock_requests r WHERE r.lock_id = l.id AND r.status = 'allowed' AND r.open_until > now())`
+// lockColumns are a lock's columns, with when it's open until if it is.
+func lockColumns() string {
+	return `l.id, l.package, l.label, l.user_id, coalesce(m.display_name, ''), u.email, l.created_at,
+	(SELECT max(r.open_until) FROM app_lock_requests r WHERE r.lock_id = l.id AND r.status = 'allowed' AND r.open_until > ` + db.TimeSQL(db.Now()) + `)`
+}
 
 func scanLock(row interface{ Scan(...any) error }, me int64) (Lock, error) {
 	var l Lock
 	var owner int64
 	var name, email string
-	err := row.Scan(&l.ID, &l.Package, &l.Label, &owner, &name, &email, &l.CreatedAt, &l.OpenUntil)
+	var open db.NullTime // a max(): SQLite returns it as text
+	err := row.Scan(&l.ID, &l.Package, &l.Label, &owner, &name, &email, &l.CreatedAt, &open)
+	l.OpenUntil = open.Ptr()
 	l.Mine = owner == me
 	l.Owner = space.DisplayName(name, email)
 	return l, err
@@ -145,7 +150,7 @@ func scanLock(row interface{ Scan(...any) error }, me int64) (Lock, error) {
 
 func (s *Store) Locks(ctx context.Context, spaceID, me int64) ([]Lock, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT `+lockColumns+`
+		SELECT `+lockColumns()+`
 		FROM app_locks l JOIN users u ON u.id = l.user_id LEFT JOIN space_members m ON m.user_id = l.user_id
 		WHERE l.space_id = $1 ORDER BY l.user_id <> $2, lower(l.label), l.id`, spaceID, me)
 	if err != nil {
@@ -165,11 +170,11 @@ func (s *Store) Locks(ctx context.Context, spaceID, me int64) ([]Lock, error) {
 
 // requestColumns words an old pending request as expired.
 const requestColumns = `r.id, r.lock_id, r.package, r.label, r.kind, r.minutes, r.message,
-	CASE WHEN r.status = 'pending' AND r.created_at < now() - $INTERVAL::interval THEN 'expired' ELSE r.status END,
+	CASE WHEN r.status = 'pending' AND r.created_at < $EXPIRED THEN 'expired' ELSE r.status END,
 	r.reply, r.open_until, r.user_id, coalesce(m.display_name, ''), coalesce(u.email, ''), r.created_at, r.answered_at`
 
 func requestSelect(where string) string {
-	return `SELECT ` + strings.Replace(requestColumns, "$INTERVAL", "'"+strconv.Itoa(int(PendingFor.Seconds()))+" seconds'", 1) + `
+	return `SELECT ` + strings.Replace(requestColumns, "$EXPIRED", db.TimeSQL(db.Now().Add(-PendingFor)), 1) + `
 		FROM app_lock_requests r LEFT JOIN users u ON u.id = r.user_id LEFT JOIN space_members m ON m.user_id = r.user_id
 		WHERE ` + where
 }
@@ -362,7 +367,7 @@ func checkText(s string) (string, error) {
 // ownLock is one of the asking person's own locks.
 func (h *Handler) ownLock(r *http.Request, id int64) (Lock, error) {
 	l, err := scanLock(h.store.db.QueryRowContext(r.Context(), `
-		SELECT `+lockColumns+`
+		SELECT `+lockColumns()+`
 		FROM app_locks l JOIN users u ON u.id = l.user_id LEFT JOIN space_members m ON m.user_id = l.user_id
 		WHERE l.space_id = $1 AND l.user_id = $2 AND l.id = $3`, space.SpaceFrom(r), me(r), id), me(r))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -479,12 +484,12 @@ func (h *Handler) override(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	ctx, sp, user := r.Context(), space.SpaceFrom(r), me(r)
+	ctx, sp, user, now := r.Context(), space.SpaceFrom(r), me(r), db.Now()
 	var rid int64
 	if err := h.store.db.QueryRowContext(ctx, `
 		INSERT INTO app_lock_requests (space_id, user_id, lock_id, package, label, kind, minutes, message, status, open_until, answered_at)
-		VALUES ($1, $2, $3, $4, $5, 'override', $6, $7, 'allowed', now() + make_interval(mins => $6), now()) RETURNING id`,
-		sp, user, l.ID, l.Package, l.Label, in.Minutes, in.Message).Scan(&rid); err != nil {
+		VALUES ($1, $2, $3, $4, $5, 'override', $6, $7, 'allowed', $8, $9) RETURNING id`,
+		sp, user, l.ID, l.Package, l.Label, in.Minutes, in.Message, now.Add(time.Duration(in.Minutes)*time.Minute), now).Scan(&rid); err != nil {
 		return err
 	}
 	q, err := h.store.Request(ctx, sp, user, rid)
@@ -574,11 +579,11 @@ func (h *Handler) answer(w http.ResponseWriter, r *http.Request) error {
 	}
 	var requester int64
 	res := tx.QueryRowContext(ctx, `
-		UPDATE app_lock_requests SET status = $3, reply = $4, answered_by = $5, answered_at = now(),
+		UPDATE app_lock_requests SET status = $3, reply = $4, answered_by = $5, answered_at = $7,
 			minutes = CASE WHEN $3 = 'allowed' AND kind = 'open' THEN $6 ELSE minutes END,
-			open_until = CASE WHEN $3 = 'allowed' AND kind = 'open' THEN now() + make_interval(mins => $6) END
+			open_until = CASE WHEN $3 = 'allowed' AND kind = 'open' THEN $8 END
 		WHERE space_id = $1 AND id = $2 AND status = 'pending' RETURNING user_id`,
-		sp, id, status, in.Reply, user, minutes)
+		sp, id, status, in.Reply, user, minutes, db.Now(), db.Now().Add(time.Duration(minutes)*time.Minute))
 	if err := res.Scan(&requester); errors.Is(err, sql.ErrNoRows) {
 		return httpx.Errorf(http.StatusConflict, "this request was already answered or cancelled")
 	} else if err != nil {

@@ -22,8 +22,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lib/pq"
-
 	"github.com/rudnam/samfran/internal/account"
 	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
@@ -155,7 +153,7 @@ func (s *Store) Wrapped(ctx context.Context, spaceID int64, year int) (Wrapped, 
 	w := Wrapped{Year: year, Categories: []CategoryCount{}, Stops: []Stop{}, Farthest: []string{}, Collage: []Shot{}, Loved: []Stop{}, Words: []Words{}, Next: []string{}}
 	from, to := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(year+1, 1, 1, 0, 0, 0, 0, time.UTC)
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT v.id, r.id, to_char(v.visited_on, 'YYYY-MM-DD'), v.note,
+		SELECT v.id, r.id, v.visited_on, v.note,
 			coalesce(vm.display_name, ''), coalesce(vu.email, ''),
 			r.name, r.area, r.category, r.notes, coalesce(pm.display_name, ''), coalesce(pu.email, ''), r.lat, r.lng,
 			coalesce(r.cover_photo_id, (SELECT max(p.id) FROM place_photos p WHERE p.place_id = r.id)),
@@ -165,7 +163,7 @@ func (s *Store) Wrapped(ctx context.Context, spaceID int64, year int) (Wrapped, 
 		LEFT JOIN users vu ON vu.id = v.added_by LEFT JOIN space_members vm ON vm.user_id = v.added_by
 		LEFT JOIN users pu ON pu.id = r.added_by LEFT JOIN space_members pm ON pm.user_id = r.added_by
 		WHERE r.space_id = $1 AND v.visited_on >= $2 AND v.visited_on < $3
-		ORDER BY v.visited_on, v.id`, spaceID, from, to)
+		ORDER BY v.visited_on, v.id`, spaceID, db.Day(from), db.Day(to))
 	if err != nil {
 		return w, err
 	}
@@ -290,13 +288,24 @@ func (s *Store) Wrapped(ctx context.Context, spaceID int64, year int) (Wrapped, 
 	if err := s.wrappedWords(ctx, &w, spaceID, visits, places, from, to); err != nil {
 		return w, err
 	}
-	err = s.db.QueryRowContext(ctx, `
-		SELECT count(*), coalesce((SELECT array_agg(name) FROM (
-			SELECT name FROM places r WHERE r.space_id = $1 AND NOT EXISTS (SELECT 1 FROM place_visits v WHERE v.place_id = r.id)
-			ORDER BY created_at DESC, id DESC LIMIT $2) n), '{}')
-		FROM places r WHERE r.space_id = $1 AND NOT EXISTS (SELECT 1 FROM place_visits v WHERE v.place_id = r.id)`,
-		spaceID, maxWantShow).Scan(&w.Want, pq.Array(&w.Next))
+	// Places not been to yet: how many, and the newest few by name.
+	want, err := s.db.QueryContext(ctx, `
+		SELECT name FROM places r WHERE r.space_id = $1 AND NOT EXISTS (SELECT 1 FROM place_visits v WHERE v.place_id = r.id)
+		ORDER BY created_at DESC, id DESC`, spaceID)
 	if err != nil {
+		return w, err
+	}
+	defer want.Close()
+	for want.Next() {
+		var name string
+		if err := want.Scan(&name); err != nil {
+			return w, err
+		}
+		if w.Want++; len(w.Next) < maxWantShow {
+			w.Next = append(w.Next, name)
+		}
+	}
+	if err := want.Err(); err != nil {
 		return w, err
 	}
 	m, err := s.music(ctx, spaceID, year)
@@ -318,9 +327,10 @@ func (s *Store) wrappedRatings(ctx context.Context, w *Wrapped, places map[int64
 	for id := range places {
 		ids = append(ids, id)
 	}
+	in, args := db.In(1, ids)
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT place_id FROM place_ratings WHERE place_id = ANY($1)
-		GROUP BY place_id HAVING count(*) >= 2 AND min(stars) = 5`, pq.Array(ids))
+		SELECT place_id FROM place_ratings WHERE place_id IN (`+in+`)
+		GROUP BY place_id HAVING count(*) >= 2 AND min(stars) = 5`, args...)
 	if err != nil {
 		return err
 	}
@@ -339,6 +349,15 @@ func (s *Store) wrappedRatings(ctx context.Context, w *Wrapped, places map[int64
 // wrappedWords fills Words: visits' notes, comments from the year on the
 // year's places, and those places' own notes; short ones, a place each,
 // spread over the year.
+// tokyo is Japan's time (no daylight saving), where the year's comments are
+// dated.
+var tokyo = time.FixedZone("JST", 9*60*60)
+
+// tokyoMidnight is the start of date d (a UTC midnight) in Japan.
+func tokyoMidnight(d time.Time) time.Time {
+	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, tokyo).UTC()
+}
+
 func (s *Store) wrappedWords(ctx context.Context, w *Wrapped, spaceID int64, visits []yearVisit, places map[int64]yearVisit, from, to time.Time) error {
 	var all []Words
 	add := func(text, by, place, on string) {
@@ -355,21 +374,27 @@ func (s *Store) wrappedWords(ctx context.Context, w *Wrapped, spaceID int64, vis
 		add(v.notes, v.placeBy, v.name, v.on)
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT c.body, coalesce(m.display_name, ''), u.email, r.name,
-			coalesce(to_char(v.visited_on, 'YYYY-MM-DD'), to_char(c.created_at AT TIME ZONE 'Asia/Tokyo', 'YYYY-MM-DD'))
+		SELECT c.body, coalesce(m.display_name, ''), u.email, r.name, v.visited_on, c.created_at
 		FROM place_comments c JOIN places r ON r.id = c.place_id JOIN users u ON u.id = c.user_id
 		LEFT JOIN space_members m ON m.user_id = c.user_id LEFT JOIN place_visits v ON v.id = c.visit_id
-		WHERE r.space_id = $1 AND coalesce(v.visited_on, (c.created_at AT TIME ZONE 'Asia/Tokyo')::date) >= $2
-			AND coalesce(v.visited_on, (c.created_at AT TIME ZONE 'Asia/Tokyo')::date) < $3
-		ORDER BY c.created_at, c.id`, spaceID, from, to)
+		WHERE r.space_id = $1 AND (v.visited_on >= $2 AND v.visited_on < $3
+			OR v.visited_on IS NULL AND c.created_at >= $4 AND c.created_at < $5)
+		ORDER BY c.created_at, c.id`, spaceID, db.Day(from), db.Day(to), tokyoMidnight(from), tokyoMidnight(to))
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var body, name, email, place, on string
-		if err := rows.Scan(&body, &name, &email, &place, &on); err != nil {
+		var body, name, email, place string
+		var visited sql.NullString
+		var at time.Time
+		if err := rows.Scan(&body, &name, &email, &place, &visited, &at); err != nil {
 			return err
+		}
+		// A comment on the place itself counts on the day it was written, in Japan.
+		on := visited.String
+		if !visited.Valid {
+			on = at.In(tokyo).Format("2006-01-02")
 		}
 		add(body, space.DisplayName(name, email), place, on)
 	}
@@ -471,7 +496,7 @@ func (s *Store) SetMusic(ctx context.Context, spaceID, by int64, year int, conte
 
 // SetMusicStart moves where in the song the recap starts it.
 func (s *Store) SetMusicStart(ctx context.Context, spaceID int64, year, startMs int) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE wrapped_music SET start_ms = $3, updated_at = now() WHERE space_id = $1 AND year = $2`, spaceID, year, startMs)
+	res, err := s.db.ExecContext(ctx, `UPDATE wrapped_music SET start_ms = $3, updated_at = $4 WHERE space_id = $1 AND year = $2`, spaceID, year, startMs, db.Now())
 	return oneRow(res, err)
 }
 

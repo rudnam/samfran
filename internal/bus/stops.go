@@ -4,18 +4,19 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
-
-	"github.com/lib/pq"
 
 	"github.com/rudnam/samfran/internal/account"
 	"github.com/rudnam/samfran/internal/activity"
+	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
 )
 
@@ -108,7 +109,11 @@ func (h *Handler) load(ctx context.Context, q querier, user int64) (Stops, error
 	defer rows.Close()
 	for rows.Next() {
 		var x SavedStop
-		if err := rows.Scan(&x.ID, &x.Name, &x.Lat, &x.Lng, &x.AlertMeters, &x.Kind, &x.Buzz, &x.SoundAfter, &x.SoundAloud, (*pq.StringArray)(&x.Shifts), &x.Ask); err != nil {
+		var shifts string
+		if err := rows.Scan(&x.ID, &x.Name, &x.Lat, &x.Lng, &x.AlertMeters, &x.Kind, &x.Buzz, &x.SoundAfter, &x.SoundAloud, &shifts, &x.Ask); err != nil {
+			return all, err
+		}
+		if err := json.Unmarshal([]byte(shifts), &x.Shifts); err != nil {
 			return all, err
 		}
 		if all.LastID == 0 {
@@ -150,10 +155,8 @@ func (h *Handler) change(ctx context.Context, user int64, f func(*sql.Tx, Stops)
 		return Stops{}, err
 	}
 	defer tx.Rollback()
-	// One change at a time for each person.
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext('bus_saved_stops'), $1::int)`, user); err != nil {
-		return Stops{}, err
-	}
+	// One change at a time: the transaction holds the database's write lock
+	// from its start (internal/db).
 	before, err := h.load(ctx, tx, user)
 	if err != nil {
 		return Stops{}, err
@@ -177,8 +180,8 @@ func (h *Handler) change(ctx context.Context, user int64, f func(*sql.Tx, Stops)
 	if last := after.legacy(); last.Set {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO bus_stops (user_id, name, lat, lng, alert_meters, buzz) VALUES ($1, $2, $3, $4, $5, $6)
-			ON CONFLICT (user_id) DO UPDATE SET name = $2, lat = $3, lng = $4, alert_meters = $5, buzz = $6, updated_at = now()`,
-			user, last.Name, last.Lat, last.Lng, last.AlertMeters, after.Buzz); err != nil {
+			ON CONFLICT (user_id) DO UPDATE SET name = $2, lat = $3, lng = $4, alert_meters = $5, buzz = $6, updated_at = $7`,
+			user, last.Name, last.Lat, last.Lng, last.AlertMeters, after.Buzz, db.Now()); err != nil {
 			return Stops{}, err
 		}
 	} else if set.Buzz != nil {
@@ -263,9 +266,48 @@ func takeShifts(ctx context.Context, tx *sql.Tx, user, id int64, kinds *[]string
 	if kinds == nil || len(*kinds) == 0 {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE bus_saved_stops SET shifts = ARRAY(SELECT unnest(shifts) EXCEPT SELECT unnest($3::text[]))
-		WHERE user_id = $1 AND id <> $2 AND shifts && $3::text[]`, user, id, pq.Array(*kinds))
-	return err
+	// A person has a few stops: they're read and changed here, not in SQL.
+	rows, err := tx.QueryContext(ctx, `SELECT id, shifts FROM bus_saved_stops WHERE user_id = $1 AND id <> $2`, user, id)
+	if err != nil {
+		return err
+	}
+	changed := map[int64][]string{}
+	for rows.Next() {
+		var other int64
+		var raw string
+		var shifts []string
+		if err := rows.Scan(&other, &raw); err != nil {
+			rows.Close()
+			return err
+		}
+		if err := json.Unmarshal([]byte(raw), &shifts); err != nil {
+			rows.Close()
+			return err
+		}
+		kept := slices.DeleteFunc(slices.Clone(shifts), func(k string) bool { return slices.Contains(*kinds, k) })
+		if len(kept) != len(shifts) {
+			changed[other] = kept
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for other, kept := range changed {
+		if _, err := tx.ExecContext(ctx, `UPDATE bus_saved_stops SET shifts = $2 WHERE id = $1`, other, jsonList(kept)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// jsonList is a list as a JSON array, [] for none.
+func jsonList(l []string) string {
+	if l == nil {
+		l = []string{}
+	}
+	b, _ := json.Marshal(l)
+	return string(b)
 }
 
 func (h *Handler) listStops(w http.ResponseWriter, r *http.Request) error {
@@ -291,12 +333,17 @@ func (h *Handler) addStop(w http.ResponseWriter, r *http.Request) error {
 		if len(before.Stops) >= MaxStops {
 			return httpx.Errorf(http.StatusBadRequest, "you can keep up to %d stops", MaxStops)
 		}
-		// A new stop isn't the one used last, unless it's the first.
+		// A new stop isn't the one used last, unless it's the first: the
+		// others start at Go's zero time, before any use.
+		var usedAt time.Time
+		if len(before.Stops) == 0 {
+			usedAt = db.Now()
+		}
 		var id int64
 		if err := tx.QueryRowContext(r.Context(), `
 			INSERT INTO bus_saved_stops (user_id, name, lat, lng, alert_meters, shifts, used_at, ask, kind, buzz, sound_after, sound_aloud)
-			VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN now() ELSE '-infinity' END, COALESCE($8, false), COALESCE($9, 'bus'), COALESCE($10, 'strong'), COALESCE($11::int, $12::int), COALESCE($13, false)) RETURNING id`,
-			user, in.Name, *in.Lat, *in.Lng, in.AlertMeters, pq.Array(kinds), len(before.Stops) == 0, in.Ask, in.Kind, in.Buzz, in.SoundAfter, defaultSoundAfter, in.SoundAloud).Scan(&id); err != nil {
+			VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, FALSE), COALESCE($9, 'bus'), COALESCE($10, 'strong'), COALESCE($11, $12), COALESCE($13, FALSE)) RETURNING id`,
+			user, in.Name, *in.Lat, *in.Lng, in.AlertMeters, jsonList(kinds), usedAt, in.Ask, in.Kind, in.Buzz, in.SoundAfter, defaultSoundAfter, in.SoundAloud).Scan(&id); err != nil {
 			return err
 		}
 		return takeShifts(r.Context(), tx, user, id, &kinds)
@@ -356,7 +403,7 @@ func nullArray(kinds *[]string) any {
 	if kinds == nil {
 		return nil
 	}
-	return pq.Array(*kinds)
+	return jsonList(*kinds)
 }
 
 func (h *Handler) deleteStop(w http.ResponseWriter, r *http.Request) error {
@@ -371,7 +418,7 @@ func (h *Handler) deleteStop(w http.ResponseWriter, r *http.Request) error {
 func (h *Handler) useStop(w http.ResponseWriter, r *http.Request) error {
 	var name string
 	err := h.changeOne(w, r, func(tx *sql.Tx, user, id int64) error {
-		if err := tx.QueryRowContext(r.Context(), `UPDATE bus_saved_stops SET used_at = now() WHERE user_id = $1 AND id = $2 RETURNING name`, user, id).Scan(&name); err != nil {
+		if err := tx.QueryRowContext(r.Context(), `UPDATE bus_saved_stops SET used_at = $3 WHERE user_id = $1 AND id = $2 RETURNING name`, user, id, db.Now()).Scan(&name); err != nil {
 			return err
 		}
 		return nil

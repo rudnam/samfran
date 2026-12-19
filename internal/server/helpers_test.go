@@ -1,8 +1,7 @@
 package server_test
 
 // Integration tests: they run the real HTTP handler against a real
-// PostgreSQL database (see internal/testdb). `./verify.sh go` runs them;
-// a plain `go test ./...` skips them.
+// SQLite database, a new file for each test (see internal/testdb).
 
 import (
 	"bytes"

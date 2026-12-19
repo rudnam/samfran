@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
 	"github.com/rudnam/samfran/internal/space"
 )
@@ -123,8 +124,8 @@ func (h *Handler) checkIn(w http.ResponseWriter, r *http.Request) error {
 		INSERT INTO lock_checkins (user_id, space_id, usage_access, overlay, watching, reason, watching_since)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT (user_id) DO UPDATE SET space_id = $2, usage_access = $3, overlay = $4, watching = $5, reason = $6,
-			watching_since = $7, checked_at = now(), quiet_told = false`,
-		user, sp, in.UsageAccess, in.Overlay, in.Watching, in.Reason, in.WatchingSince); err != nil {
+			watching_since = $7, checked_at = $8, quiet_told = FALSE`,
+		user, sp, in.UsageAccess, in.Overlay, in.Watching, in.Reason, utc(in.WatchingSince), db.Now()); err != nil {
 		return err
 	}
 	if err := h.store.saveUsage(ctx, sp, user, in.Usage); err != nil {
@@ -187,16 +188,25 @@ func (h *Handler) tellPartner(ctx context.Context, spaceID, user int64, data map
 	h.notify(ctx, partner.id, data)
 }
 
+// utc is t in UTC, as times are stored, or nil.
+func utc(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	u := t.UTC()
+	return &u
+}
+
 // sweepQuiet tells the other person about phones with locks that were
 // covering but haven't checked in for QuietAfter, once each. It runs as
 // the phones check in (every 15 minutes each), so it needs no timer.
 func (h *Handler) sweepQuiet(ctx context.Context) {
 	rows, err := h.store.db.QueryContext(ctx, `
-		UPDATE lock_checkins c SET quiet_told = true
-		WHERE NOT quiet_told AND checked_at < now() - make_interval(secs => $1)
+		UPDATE lock_checkins SET quiet_told = TRUE
+		WHERE NOT quiet_told AND checked_at < $1
 			AND usage_access AND overlay AND watching
-			AND EXISTS (SELECT 1 FROM app_locks l WHERE l.user_id = c.user_id)
-		RETURNING user_id, space_id, checked_at`, QuietAfter.Seconds())
+			AND EXISTS (SELECT 1 FROM app_locks l WHERE l.user_id = lock_checkins.user_id)
+		RETURNING user_id, space_id, checked_at`, db.Now().Add(-QuietAfter))
 	if err != nil {
 		slog.WarnContext(ctx, "lock check-ins: quiet", "err", err)
 		return

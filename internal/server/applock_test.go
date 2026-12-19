@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/rudnam/samfran/internal/config"
+	"github.com/rudnam/samfran/internal/db"
 )
 
 // fakePush records what would have gone to each phone.
@@ -227,7 +228,7 @@ func TestOpeningWithoutAskingAndUnlocking(t *testing.T) {
 	// A request nobody answers expires.
 	sam.do("POST", "/api/locks/requests", map[string]any{"lock_id": lock, "minutes": 5}, &q)
 	fake.waitFor(t, "fran-phone", "lock_request")
-	conn.Exec(`UPDATE app_lock_requests SET created_at = now() - interval '16 minutes' WHERE id = $1`, q.ID)
+	conn.Exec(`UPDATE app_lock_requests SET created_at = $2 WHERE id = $1`, q.ID, db.Now().Add(-16*time.Minute))
 	if code := fran.do("POST", "/api/locks/requests/"+itoa(q.ID)+"/answer", map[string]any{"allow": true}, nil); code != 409 {
 		t.Errorf("answering an expired request: %d, want 409", code)
 	}
@@ -316,7 +317,7 @@ func TestCheckInsTellThePartner(t *testing.T) {
 	}
 
 	// The watcher started after the last check-in: it was stopped in between.
-	conn.Exec(`UPDATE lock_checkins SET checked_at = now() - interval '40 minutes'`)
+	conn.Exec(`UPDATE lock_checkins SET checked_at = $1`, db.Now().Add(-40*time.Minute))
 	restarted := time.Now().Add(-10 * time.Minute).UTC().Format(time.RFC3339)
 	checkIn(sam, map[string]any{"usage_access": true, "overlay": true, "watching": true, "watching_since": restarted,
 		"booted_at": time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339)})
@@ -324,13 +325,13 @@ func TestCheckInsTellThePartner(t *testing.T) {
 		t.Errorf("restarted: %v", got)
 	}
 	// ... but not when the phone itself had just started.
-	conn.Exec(`UPDATE lock_checkins SET checked_at = now() - interval '40 minutes'`)
+	conn.Exec(`UPDATE lock_checkins SET checked_at = $1`, db.Now().Add(-40*time.Minute))
 	checkIn(sam, map[string]any{"usage_access": true, "overlay": true, "watching": true,
 		"watching_since": time.Now().Add(-9 * time.Minute).UTC().Format(time.RFC3339),
 		"booted_at":      time.Now().Add(-10 * time.Minute).UTC().Format(time.RFC3339)})
 
 	// A day without a check-in: Fran hears once, when her own phone checks in.
-	conn.Exec(`UPDATE lock_checkins SET checked_at = now() - interval '25 hours'`)
+	conn.Exec(`UPDATE lock_checkins SET checked_at = $1`, db.Now().Add(-25*time.Hour))
 	checkIn(fran, map[string]any{"usage_access": true, "overlay": true, "watching": false})
 	if got := fake.waitFor(t, "fran-phone", "lock_check"); got["state"] != "quiet" || got["since"] == "" {
 		t.Errorf("quiet: %v", got)

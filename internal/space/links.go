@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/rudnam/samfran/internal/account"
+	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
 )
 
@@ -74,7 +75,7 @@ func (s *Store) cancelLinks(ctx context.Context, spaceID int64) error {
 func (s *Store) openLink(ctx context.Context, spaceID int64) (*Link, error) {
 	var l Link
 	err := s.db.QueryRowContext(ctx, `SELECT expires_at FROM space_invite_links
-		WHERE space_id = $1 AND used_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1`, spaceID).Scan(&l.ExpiresAt)
+		WHERE space_id = $1 AND used_at IS NULL AND expires_at > $2 ORDER BY created_at DESC LIMIT 1`, spaceID, db.Now()).Scan(&l.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -87,7 +88,7 @@ func (s *Store) linkSpace(ctx context.Context, secret string) (spaceID int64, in
 	err = s.db.QueryRowContext(ctx, `
 		SELECT l.space_id, m.display_name, u.email FROM space_invite_links l
 		LEFT JOIN users u ON u.id = l.created_by LEFT JOIN space_members m ON m.user_id = l.created_by
-		WHERE l.token_hash = $1 AND l.used_at IS NULL AND l.expires_at > now()`, hashLink(secret)).Scan(&spaceID, &name, &email)
+		WHERE l.token_hash = $1 AND l.used_at IS NULL AND l.expires_at > $2`, hashLink(secret), db.Now()).Scan(&spaceID, &name, &email)
 	if email.Valid {
 		inviter = DisplayName(name.String, email.String)
 	}
@@ -118,8 +119,8 @@ func (s *Store) JoinByLink(ctx context.Context, userID int64) (bool, error) {
 	}
 	defer tx.Rollback()
 	var spaceID int64
-	err = tx.QueryRowContext(ctx, `UPDATE space_invite_links SET used_at = now(), used_by = $2
-		WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now() RETURNING space_id`, hashLink(secret), userID).Scan(&spaceID)
+	err = tx.QueryRowContext(ctx, `UPDATE space_invite_links SET used_at = $3, used_by = $2
+		WHERE token_hash = $1 AND used_at IS NULL AND expires_at > $3 RETURNING space_id`, hashLink(secret), userID, db.Now()).Scan(&spaceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

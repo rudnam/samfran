@@ -22,9 +22,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/lib/pq"
-
 	"github.com/rudnam/samfran/internal/account"
+	"github.com/rudnam/samfran/internal/db"
 	"github.com/rudnam/samfran/internal/httpx"
 	"github.com/rudnam/samfran/internal/space"
 )
@@ -64,18 +63,18 @@ func (s *Store) settings(ctx context.Context, spaceID int64) (stored, error) {
 	var st stored
 	var lengths, meals []byte
 	var token sql.NullString
-	var closing []int64
+	closing := "[]"
 	err := s.db.QueryRowContext(ctx, `
 		SELECT person_name, name_on_sheet, lengths, time_zone, feed_token, closing_days, meal_reminders FROM shift_settings WHERE space_id = $1`, spaceID).
-		Scan(&st.PersonName, &st.NameOnSheet, &lengths, &st.TimeZone, &token, (*pq.Int64Array)(&closing), &meals)
+		Scan(&st.PersonName, &st.NameOnSheet, &lengths, &st.TimeZone, &token, &closing, &meals)
 	if errors.Is(err, sql.ErrNoRows) {
-		st.TimeZone, closing, err = "Asia/Tokyo", nil, nil
-	}
-	st.ClosingDays = make([]int, len(closing))
-	for i, d := range closing {
-		st.ClosingDays[i] = int(d)
+		st.TimeZone, err = "Asia/Tokyo", nil
 	}
 	if err != nil {
+		return st, err
+	}
+	st.ClosingDays = []int{}
+	if err := json.Unmarshal([]byte(closing), &st.ClosingDays); err != nil {
 		return st, err
 	}
 	// A copy: saved lengths are read on top, and must never change the defaults.
@@ -109,10 +108,14 @@ func (s *Store) saveSettings(ctx context.Context, spaceID int64, st Settings) er
 	if err != nil {
 		return err
 	}
+	closing, err := json.Marshal(append([]int{}, st.ClosingDays...)) // never null
+	if err != nil {
+		return err
+	}
 	_, err = s.db.ExecContext(ctx, `
 		INSERT INTO shift_settings (space_id, person_name, name_on_sheet, lengths, time_zone, closing_days, meal_reminders) VALUES ($1, $2, $3, $4, $5, $6, $7)
-		ON CONFLICT (space_id) DO UPDATE SET person_name = $2, name_on_sheet = $3, lengths = $4, time_zone = $5, closing_days = $6, meal_reminders = $7, updated_at = now()`,
-		spaceID, st.PersonName, st.NameOnSheet, lengths, st.TimeZone, pq.Array(st.ClosingDays), meals)
+		ON CONFLICT (space_id) DO UPDATE SET person_name = $2, name_on_sheet = $3, lengths = $4, time_zone = $5, closing_days = $6, meal_reminders = $7, updated_at = $8`,
+		spaceID, st.PersonName, st.NameOnSheet, string(lengths), st.TimeZone, string(closing), string(meals), db.Now())
 	return err
 }
 
@@ -120,7 +123,7 @@ func (s *Store) saveSettings(ctx context.Context, spaceID int64, st Settings) er
 func (s *Store) setFeedToken(ctx context.Context, spaceID int64, token string) error {
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO shift_settings (space_id, feed_token) VALUES ($1, NULLIF($2, ''))
-		ON CONFLICT (space_id) DO UPDATE SET feed_token = NULLIF($2, ''), updated_at = now()`, spaceID, token)
+		ON CONFLICT (space_id) DO UPDATE SET feed_token = NULLIF($2, ''), updated_at = $3`, spaceID, token, db.Now())
 	return err
 }
 
@@ -133,7 +136,7 @@ func (s *Store) spaceByFeed(ctx context.Context, token string) (int64, error) {
 // codes returns the days from..to (inclusive), by date.
 func (s *Store) codes(ctx context.Context, spaceID int64, from, to string) ([]DayCode, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT to_char(day, 'YYYY-MM-DD'), code, coworkers, others FROM shifts WHERE space_id = $1 AND day BETWEEN $2 AND $3 ORDER BY day`,
+		SELECT day, code, coworkers, others FROM shifts WHERE space_id = $1 AND day BETWEEN $2 AND $3 ORDER BY day`,
 		spaceID, from, to)
 	if err != nil {
 		return nil, err
@@ -142,8 +145,11 @@ func (s *Store) codes(ctx context.Context, spaceID int64, from, to string) ([]Da
 	var out []DayCode
 	for rows.Next() {
 		var d DayCode
-		var others []byte
-		if err := rows.Scan(&d.Date, &d.Code, (*pq.StringArray)(&d.With), &others); err != nil {
+		var with, others []byte
+		if err := rows.Scan(&d.Date, &d.Code, &with, &others); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(with, &d.With); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(others, &d.Others); err != nil {
@@ -180,8 +186,12 @@ func (s *Store) replaceMonth(ctx context.Context, spaceID int64, first, last str
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO shifts (space_id, day, code, coworkers, others) VALUES ($1, $2, $3, $4, $5)`,
-			spaceID, date, d.Code, pq.StringArray(append([]string{}, d.With...)), others); err != nil { // never NULL
+		with, err := json.Marshal(append([]string{}, d.With...)) // never null
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO shifts (space_id, day, code, coworkers, others, updated_at) VALUES ($1, $2, $3, $4, $5, $6)`,
+			spaceID, date, d.Code, string(with), string(others), db.Now()); err != nil {
 			return err
 		}
 	}
@@ -192,7 +202,7 @@ func (s *Store) replaceMonth(ctx context.Context, spaceID int64, first, last str
 // 締め申請通知 days differ from the usual ones, by month ("YYYY-MM").
 func (s *Store) closingMonths(ctx context.Context, spaceID int64, from, to string) (map[string][]int, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT to_char(month, 'YYYY-MM'), days FROM shift_closing_months WHERE space_id = $1 AND month BETWEEN $2 AND $3`,
+		SELECT substr(month, 1, 7), days FROM shift_closing_months WHERE space_id = $1 AND month BETWEEN $2 AND $3`,
 		spaceID, from, to)
 	if err != nil {
 		return nil, err
@@ -201,14 +211,15 @@ func (s *Store) closingMonths(ctx context.Context, spaceID int64, from, to strin
 	out := map[string][]int{}
 	for rows.Next() {
 		var month string
-		var days []int64
-		if err := rows.Scan(&month, (*pq.Int64Array)(&days)); err != nil {
+		var days []byte
+		if err := rows.Scan(&month, &days); err != nil {
 			return nil, err
 		}
-		out[month] = make([]int, len(days))
-		for i, d := range days {
-			out[month][i] = int(d)
+		list := []int{}
+		if err := json.Unmarshal(days, &list); err != nil {
+			return nil, err
 		}
+		out[month] = list
 	}
 	return out, rows.Err()
 }
@@ -222,9 +233,15 @@ func (s *Store) setClosingMonth(ctx context.Context, spaceID int64, first string
 	}
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO shift_closing_months (space_id, month, days) VALUES ($1, $2, $3)
-		ON CONFLICT (space_id, month) DO UPDATE SET days = $3, updated_at = now()`,
-		spaceID, first, pq.Array(days))
+		ON CONFLICT (space_id, month) DO UPDATE SET days = $3, updated_at = $4`,
+		spaceID, first, jsonInts(days), db.Now())
 	return err
+}
+
+// jsonInts is a list as a JSON array, [] for none.
+func jsonInts(l []int) string {
+	b, _ := json.Marshal(append([]int{}, l...))
+	return string(b)
 }
 
 // MonthClosing is the usual closing days as they fall in a month: dates in

@@ -98,7 +98,7 @@ func (g *googlePlaces) english(ctx context.Context, p Place) (name, area string,
 func (s *Store) Unenglished(ctx context.Context, spaceID int64, limit int) ([]Place, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, name, area, lat, lng FROM places
-		WHERE space_id = $1 AND english_of IS DISTINCT FROM name || E'\n' || area
+		WHERE space_id = $1 AND english_of IS DISTINCT FROM name || char(10) || area
 		ORDER BY id DESC LIMIT $2`, spaceID, limit)
 	if err != nil {
 		return nil, err
@@ -120,6 +120,6 @@ func (s *Store) Unenglished(ctx context.Context, spaceID int64, limit int) ([]Pl
 func (s *Store) Englished(ctx context.Context, spaceID, id int64, of, name, area string) error {
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE places SET name_en = $4, area_en = $5, english_of = $3
-		WHERE id = $1 AND space_id = $2 AND name || E'\n' || area = $3`, id, spaceID, of, name, area)
+		WHERE id = $1 AND space_id = $2 AND name || char(10) || area = $3`, id, spaceID, of, name, area)
 	return err
 }
