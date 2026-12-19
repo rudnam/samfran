@@ -19,14 +19,15 @@ test('opening the app again shows the last list before the server answers', asyn
 
   // Hold every API request until the list is already on screen.
   const held = [];
-  await page.route('**/api/**', (route) => held.push(route));
+  let holding = true;
+  await page.route('**/api/**', (route) => (holding ? held.push(route) : route.continue()));
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Our places' })).toBeVisible();
   await expect(page.getByText('Taco Loco')).toBeVisible();
   await expect.poll(() => held.length).toBeGreaterThan(0);
 
   // Then the server answers, and the list carries on as before.
-  await page.unroute('**/api/**');
+  holding = false;
   for (const r of held) await r.continue();
   await expect(page.getByText('Taco Loco')).toBeVisible();
 });
