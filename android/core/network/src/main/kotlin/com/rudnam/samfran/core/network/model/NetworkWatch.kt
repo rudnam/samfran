@@ -49,6 +49,13 @@ data class NetworkSharedVideo(
     val channel: String = "",
 )
 
+@Serializable
+data class NetworkWatchFind(
+    val title: String,
+    val channel: String = "",
+    @SerialName("duration_ms") val durationMs: Long = 0,
+)
+
 fun NetworkSharedVideo.asModel() = SharedVideo(videoId, title, channel)
 
 @Serializable

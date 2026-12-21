@@ -132,6 +132,8 @@
     <string name="watch_leave">Leave</string>
     <string name="watch_youtube_video">YouTube video</string>
     <string name="watch_tap_to_play">Tap to play %s</string>
+    <string name="watch_play_for_both_ask">Play this for both?</string>
+    <string name="watch_play_for_both">Play for both</string>
     <string name="watch_invite">%s wants to watch together</string>
     <string name="watch_invite_from">%1$s · from %2$s</string>
     <string name="watch_join">Join</string>

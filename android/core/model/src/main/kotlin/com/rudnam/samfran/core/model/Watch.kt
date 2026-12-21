@@ -125,6 +125,8 @@ data class PlayerSnapshot(
     val positionMs: Long,
     /** 0 when not known. */
     val durationMs: Long,
+    /** The video's channel, as YouTube shows it; null when it doesn't say. */
+    val artist: String? = null,
 )
 
 /** What the phone does to its YouTube, or tells the server. */
@@ -142,6 +144,12 @@ sealed interface WatchAction {
 
     /** The video ended: on to the next in the queue. */
     data class Next(val seq: Long) : WatchAction
+
+    /**
+     * Its person opened another video in YouTube mid-way: offer to play it for both.
+     * YouTube says only its title, channel and length; the server finds which video it is.
+     */
+    data class Elsewhere(val title: String, val channel: String?, val durationMs: Long, val positionMs: Long) : WatchAction
 }
 
 /**
@@ -199,6 +207,9 @@ class WatchSync {
     /** YouTube isn't on the video (an ad, or she opened another): the others were told to wait. */
     private var away = false
 
+    /** The other video she opened that was offered to play for both, so it's offered once. */
+    private var offered: String? = null
+
     /**
      * [serverNowMs]: the server's clock now, as best this phone can tell;
      * [nowMs]: this phone's clock (elapsed), for its own timings.
@@ -230,6 +241,7 @@ class WatchSync {
             ownDuration = 0
             videoDuration = 0
             localTitle = null
+            offered = null
             reportedAt = Long.MIN_VALUE / 2
             // Already showing it (she shared the video she's watching): no need to open it again.
             if (player != null && session.title.isNotEmpty() && sameTitle(player.title, session.title) && !player.stopped) {
@@ -300,6 +312,11 @@ class WatchSync {
                     readySent = false
                     out += WatchAction.Ready(seq, false)
                 }
+            }
+            // Another video (not an ad, nor autoplay's: that is the end above), once YouTube says its length.
+            if (!showing && player.durationMs > 0 && player.title != offered) {
+                offered = player.title
+                out += WatchAction.Elsewhere(player.title, player.artist, player.durationMs, player.positionMs)
             }
             return out
         }

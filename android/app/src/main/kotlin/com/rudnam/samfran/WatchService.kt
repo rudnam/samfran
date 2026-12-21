@@ -27,6 +27,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.rudnam.samfran.core.data.WatchPlayer
 import com.rudnam.samfran.core.data.WatchRepository
+import com.rudnam.samfran.core.data.valueOrNull
 import com.rudnam.samfran.core.model.PlayerSnapshot
 import com.rudnam.samfran.core.model.WatchAction
 import com.rudnam.samfran.core.model.WatchSession
@@ -163,7 +164,30 @@ class WatchService : Service() {
             is WatchAction.Report -> scope.launch { watch.control(action.seq, action.playing, action.positionMs) }
             is WatchAction.Ready -> scope.launch { watch.ready(action.seq, action.ready) }
             is WatchAction.Next -> scope.launch { watch.next(action.seq) }
+            is WatchAction.Elsewhere -> scope.launch { offer(action) }
         }
+    }
+
+    /**
+     * She opened another video in YouTube: once the server finds which it is,
+     * a notification offers to play it for both. Nothing when it can't be
+     * sure (it never guesses), or finding isn't set up.
+     */
+    private suspend fun offer(e: WatchAction.Elsewhere) {
+        val video = watch.find(e.title, e.channel, e.durationMs).valueOrNull ?: return
+        ensureChannels(this)
+        val play = WatchActionReceiver.playForBoth(this, video.videoId, e.positionMs, SystemClock.elapsedRealtime(), e.durationMs)
+        val n = Notification.Builder(this, CHANNEL_INVITES)
+            .setSmallIcon(R.drawable.ic_stat_bear)
+            .setContentTitle(getString(R.string.watch_play_for_both_ask))
+            .setContentText(video.title.ifEmpty { e.title })
+            .setCategory(Notification.CATEGORY_RECOMMENDATION)
+            .setAutoCancel(true)
+            .setTimeoutAfter(OFFER_MS)
+            .setContentIntent(play)
+            .addAction(Notification.Action.Builder(null, getString(R.string.watch_play_for_both), play).build())
+            .build()
+        getSystemService(NotificationManager::class.java).notify(OFFER_NOTIFICATION, n)
     }
 
     /**
@@ -245,6 +269,7 @@ class WatchService : Service() {
         sessions?.removeOnActiveSessionsChangedListener(sessionsChanged)
         scope.cancel()
         getSystemService(NotificationManager::class.java).cancel(TAP_NOTIFICATION)
+        getSystemService(NotificationManager::class.java).cancel(OFFER_NOTIFICATION)
         super.onDestroy()
     }
 
@@ -252,6 +277,10 @@ class WatchService : Service() {
         private const val NOTIFICATION = 7_401
         private const val TAP_NOTIFICATION = 7_402
         const val INVITE_NOTIFICATION = 7_403
+        const val OFFER_NOTIFICATION = 7_404
+
+        /** How long "Play for both?" stays up. */
+        private const val OFFER_MS = 60_000L
 
         /** How long without seeing YouTube before the notification says so. */
         const val BLIND_MS = 5_000L
@@ -287,6 +316,7 @@ class WatchService : Service() {
                 stopped = state == PlaybackState.STATE_STOPPED || state == PlaybackState.STATE_NONE || state == PlaybackState.STATE_ERROR,
                 positionMs = position.coerceAtLeast(0),
                 durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0) ?: 0,
+                artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST),
             )
         }
     }
@@ -298,7 +328,7 @@ class WatchService : Service() {
  */
 class YouTubeListener : NotificationListenerService()
 
-/** Skip and Leave on the session's notification, and Not now on an invitation. */
+/** Skip and Leave on the session's notification, Not now on an invitation, and Play for both. */
 @AndroidEntryPoint
 class WatchActionReceiver : BroadcastReceiver() {
     @Inject lateinit var watch: WatchRepository
@@ -310,6 +340,13 @@ class WatchActionReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     SKIP -> watch.next(intent.getLongExtra(EXTRA_SEQ, 0))
                     LEAVE -> watch.leave()
+                    PLAY_FOR_BOTH -> {
+                        context.getSystemService(NotificationManager::class.java).cancel(WatchService.OFFER_NOTIFICATION)
+                        // Where her video is now: where it was when offered, as it has played on since.
+                        val at = intent.getLongExtra(EXTRA_POSITION, 0) + SystemClock.elapsedRealtime() - intent.getLongExtra(EXTRA_AT, 0)
+                        val duration = intent.getLongExtra(EXTRA_DURATION, 0)
+                        watch.start(intent.getStringExtra(EXTRA_VIDEO).orEmpty(), if (duration > 0) at.coerceAtMost(duration) else at)
+                    }
                     DECLINE -> {
                         context.getSystemService(NotificationManager::class.java).cancel(WatchService.INVITE_NOTIFICATION)
                         watch.decline()
@@ -325,7 +362,20 @@ class WatchActionReceiver : BroadcastReceiver() {
         const val SKIP = "com.rudnam.samfran.watch.SKIP"
         const val LEAVE = "com.rudnam.samfran.watch.LEAVE"
         const val DECLINE = "com.rudnam.samfran.watch.DECLINE"
+        const val PLAY_FOR_BOTH = "com.rudnam.samfran.watch.PLAY_FOR_BOTH"
         private const val EXTRA_SEQ = "seq"
+        private const val EXTRA_VIDEO = "video_id"
+        private const val EXTRA_POSITION = "position_ms"
+        private const val EXTRA_AT = "at"
+        private const val EXTRA_DURATION = "duration_ms"
+
+        fun playForBoth(c: Context, videoId: String, positionMs: Long, atElapsed: Long, durationMs: Long): PendingIntent = PendingIntent.getBroadcast(
+            c, PLAY_FOR_BOTH.hashCode(),
+            Intent(c, WatchActionReceiver::class.java).setAction(PLAY_FOR_BOTH)
+                .putExtra(EXTRA_VIDEO, videoId).putExtra(EXTRA_POSITION, positionMs)
+                .putExtra(EXTRA_AT, atElapsed).putExtra(EXTRA_DURATION, durationMs),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
         fun intent(c: Context, action: String, seq: Long): PendingIntent = PendingIntent.getBroadcast(
             c, action.hashCode(),

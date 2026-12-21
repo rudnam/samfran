@@ -257,11 +257,36 @@ class WatchSyncTest {
     fun `another video she opens mid-way makes the other wait, and is left alone`() {
         val sync = playingSync()
         val elsewhere = player(title = "A cooking video", playing = true, position = 30_000, duration = 600_000)
-        assertEquals(listOf(WatchAction.Ready(1, false)), sync.step(playing, elsewhere, 16_000, 16_000))
+        assertEquals(
+            listOf(WatchAction.Ready(1, false), WatchAction.Elsewhere("A cooking video", null, 600_000, 30_000)),
+            sync.step(playing, elsewhere, 16_000, 16_000),
+        )
         // Not the end of the session's video, and her other video isn't paused.
         assertEquals(emptyList<WatchAction>(), sync.step(playing, elsewhere.copy(positionMs = 40_000), 26_000, 26_000))
         val waiting = session(rev = 3, playing = false, position = 206_000)
         assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(waiting, player(position = 206_000), 40_000, 40_000))
+    }
+
+    @Test
+    fun `each other video she opens is offered once, when YouTube says its length`() {
+        val sync = playingSync()
+        val first = player(title = "A cooking video", playing = true, position = 1_000, duration = 0).copy(artist = "Kitchen")
+        assertEquals(listOf(WatchAction.Ready(1, false)), sync.step(playing, first, 16_000, 16_000))
+        assertEquals(
+            listOf(WatchAction.Elsewhere("A cooking video", "Kitchen", 600_000, 2_000)),
+            sync.step(playing, first.copy(positionMs = 2_000, durationMs = 600_000), 17_000, 17_000),
+        )
+        assertEquals(emptyList<WatchAction>(), sync.step(playing, first.copy(positionMs = 3_000, durationMs = 600_000), 18_000, 18_000))
+        val second = player(title = "A travel video", playing = true, position = 0, duration = 300_000)
+        assertEquals(listOf(WatchAction.Elsewhere("A travel video", null, 300_000, 0)), sync.step(playing, second, 19_000, 19_000))
+    }
+
+    @Test
+    fun `an ad isn't offered`() {
+        val sync = playingSync()
+        sync.step(playing, player(playing = true, position = 196_000), 16_000, 16_000)
+        val ad = player(playing = true, position = 2_000, duration = 15_000)
+        assertTrue(sync.step(playing, ad, 17_000, 17_000).none { it is WatchAction.Elsewhere })
     }
 
     @Test
