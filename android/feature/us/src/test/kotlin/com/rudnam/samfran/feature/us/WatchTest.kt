@@ -6,9 +6,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.rudnam.samfran.core.data.NowPlaying
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.model.QueueItem
+import com.rudnam.samfran.core.model.SharedVideo
 import com.rudnam.samfran.core.model.WatchPerson
 import com.rudnam.samfran.core.model.WatchSession
 import com.rudnam.samfran.core.model.WatchState
@@ -34,7 +34,7 @@ class WatchScreenshotTest {
     private val actions = object : WatchActions {
         override fun openControlSettings() { done += "control" }
         override fun openOverlaySettings() { done += "overlay" }
-        override fun watchShared(fromMs: Long) { done += "watch $fromMs" }
+        override fun watchShared() { done += "watch" }
         override fun queueShared() { done += "queue" }
         override fun dismissShared() {}
         override fun join() { done += "join" }
@@ -66,7 +66,7 @@ class WatchScreenshotTest {
         canControl = canControl,
         canOpen = canOpen,
         shared = shared,
-        nowPlaying = NowPlaying("Kyoto in the snow: a slow walk", 263_000),
+        sharedVideo = shared?.let { SharedVideo(it, "Making ramen from scratch", "Home Kitchen") },
         serverNowMs = 1_000,
     )
 
@@ -99,8 +99,14 @@ class WatchScreenshotTest {
     fun shareNotWatching() {
         shot("share", state(null, shared = "dQw4w9WgXcQ"))
         compose.onNodeWithText("Watch with $sam").performClick()
-        assertEquals(listOf("watch 263000"), done)
+        assertEquals(listOf("watch"), done)
     }
+
+    @Test
+    fun shareLoading() = shot("share-loading", state(null, shared = "dQw4w9WgXcQ").copy(sharedVideo = null))
+
+    @Test
+    fun shareUnnamed() = shot("share-unnamed", state(null, shared = "dQw4w9WgXcQ").copy(sharedVideo = SharedVideo("dQw4w9WgXcQ", "", "")))
 
     @Test
     fun shareWhileWatching() {

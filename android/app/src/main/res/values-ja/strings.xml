@@ -131,4 +131,6 @@
     <string name="watch_invite_from">%1$s・%2$sから</string>
     <string name="watch_join">参加する</string>
     <string name="watch_not_now">今はやめておく</string>
+    <string name="watch_no_access">YouTubeを操作できません：SamFranに通知へのアクセスを許可してください（Us › 一緒に見る）</string>
+    <string name="watch_no_youtube">このスマホのYouTubeが見つかりません。YouTubeで動画を開いてください。</string>
 </resources>

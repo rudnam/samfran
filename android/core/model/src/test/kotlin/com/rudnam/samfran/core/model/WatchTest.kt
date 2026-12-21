@@ -78,12 +78,31 @@ class WatchSyncTest {
         assertEquals(listOf(WatchAction.Pause, WatchAction.Ready(1, true)), actions)
     }
 
-    @Test
-    fun `plays when the session does, and keeps up`() {
+    /** Ready and paused at 190s; the session starts playing at [at]. */
+    private fun startedSync(at: Long = 10_000): WatchSync {
         val sync = WatchSync()
         sync.step(session(), player(), 0, 0)
         sync.step(session(), player(), 0, 3_000)
-        val playing = session(rev = 2, playing = true, at = 10_000)
+        return sync
+    }
+
+    /** Already playing along with the session since 10s, looked at each second up to [until]. */
+    private fun playingSync(until: Long = 15_000): WatchSync {
+        val sync = WatchSync()
+        val s = session(rev = 2, playing = true, at = 10_000)
+        var t = 10_000L
+        while (t <= until) {
+            sync.step(s, player(playing = true, position = 190_000 + (t - 10_000)), t, t)
+            t += 1_000
+        }
+        return sync
+    }
+
+    private val playing = session(rev = 2, playing = true, at = 10_000)
+
+    @Test
+    fun `plays when the session does, and keeps up`() {
+        val sync = startedSync()
         assertEquals(listOf(WatchAction.Play), sync.step(playing, player(), serverNowMs = 10_000, nowMs = 10_000))
         // Ten seconds on, two seconds behind: moved to where it should be.
         val actions = sync.step(playing, player(playing = true, position = 198_000), serverNowMs = 20_000, nowMs = 20_000)
@@ -91,73 +110,190 @@ class WatchSyncTest {
     }
 
     @Test
-    fun `her own pause is told to the server`() {
-        val sync = WatchSync()
-        val playing = session(rev = 2, playing = true, at = 10_000)
-        sync.step(playing, player(playing = true, position = 190_000), 10_000, 10_000)
-        sync.step(playing, player(playing = true, position = 195_000), 15_000, 15_000)
-        val actions = sync.step(playing, player(playing = false, position = 196_000), 16_000, 16_000)
-        assertEquals(listOf(WatchAction.Report(1, false, 196_000)), actions)
+    fun `her own pause is told once it holds`() {
+        val sync = playingSync()
+        // Paused: not told at once, and not played again meanwhile.
+        assertEquals(emptyList<WatchAction>(), sync.step(playing, player(playing = false, position = 196_000), 16_000, 16_000))
+        assertEquals(listOf(WatchAction.Report(1, false, 196_000)), sync.step(playing, player(playing = false, position = 196_000), 16_700, 16_700))
+    }
+
+    @Test
+    fun `scrubbing's moment of pause isn't told, the move is`() {
+        val sync = playingSync()
+        sync.step(playing, player(playing = false, position = 196_000), 16_000, 16_000)
+        val actions = sync.step(playing, player(playing = true, position = 400_000), 16_300, 16_300)
+        assertEquals(listOf(WatchAction.Report(1, true, 400_000)), actions)
     }
 
     @Test
     fun `her skip ahead is told as a move, still playing`() {
-        val sync = WatchSync()
-        val playing = session(rev = 2, playing = true, at = 10_000)
-        sync.step(playing, player(playing = true, position = 190_000), 10_000, 10_000)
-        sync.step(playing, player(playing = true, position = 195_000), 15_000, 15_000)
-        val actions = sync.step(playing, player(playing = true, position = 300_000), 16_000, 16_000)
-        assertEquals(listOf(WatchAction.Report(1, true, 300_000)), actions)
+        val sync = playingSync()
+        val actions = sync.step(playing, player(playing = true, position = 216_000), 16_000, 16_000)
+        assertEquals(listOf(WatchAction.Report(1, true, 216_000)), actions)
+    }
+
+    @Test
+    fun `double taps in a row are each told, and not undone`() {
+        val sync = playingSync()
+        assertEquals(listOf(WatchAction.Report(1, true, 216_000)), sync.step(playing, player(playing = true, position = 216_000), 16_000, 16_000))
+        // The server hasn't answered yet: the session still says 196s.
+        assertEquals(listOf(WatchAction.Report(1, true, 226_500)), sync.step(playing, player(playing = true, position = 226_500), 16_500, 16_500))
+        assertEquals(emptyList<WatchAction>(), sync.step(playing, player(playing = true, position = 227_500), 17_500, 17_500))
+        // Its answer: where she is.
+        val moved = session(rev = 4, playing = true, position = 226_500, at = 16_500)
+        assertEquals(emptyList<WatchAction>(), sync.step(moved, player(playing = true, position = 228_500), 18_500, 18_500))
+    }
+
+    @Test
+    fun `a tap as the other phone's change comes in is still hers`() {
+        val sync = playingSync()
+        val actions = sync.step(session(rev = 3, playing = true, at = 10_000), player(playing = true, position = 236_000), 16_000, 16_000)
+        assertEquals(listOf(WatchAction.Report(1, true, 236_000)), actions)
+    }
+
+    @Test
+    fun `the other person's pause and move are followed`() {
+        val sync = playingSync()
+        val paused = session(rev = 3, playing = false, paused = true, position = 300_000, at = 16_000)
+        assertEquals(listOf(WatchAction.Pause, WatchAction.Seek(300_000)), sync.step(paused, player(playing = true, position = 196_000), 16_000, 16_000))
+    }
+
+    @Test
+    fun `her pause just after a command is hers`() {
+        val sync = startedSync()
+        sync.step(playing, player(), 10_000, 10_000) // Play
+        sync.step(playing, player(playing = true, position = 190_000), 10_500, 10_500)
+        sync.step(playing, player(playing = false, position = 190_500), 11_000, 11_000)
+        assertEquals(listOf(WatchAction.Report(1, false, 190_500)), sync.step(playing, player(playing = false, position = 190_500), 11_700, 11_700))
     }
 
     @Test
     fun `what YouTube does just after a command isn't taken as hers`() {
-        val sync = WatchSync()
-        sync.step(session(), player(), 0, 0)
-        sync.step(session(), player(), 0, 3_000)
-        val playing = session(rev = 2, playing = true, at = 10_000)
+        val sync = startedSync()
         sync.step(playing, player(), 10_000, 10_000) // Play
         assertEquals(emptyList<WatchAction>(), sync.step(playing, player(playing = false), 10_500, 10_500))
     }
 
     @Test
-    fun `loading again in the middle makes the other phone wait`() {
-        val sync = WatchSync()
-        val playing = session(rev = 2, playing = true, at = 10_000)
-        sync.step(playing, player(playing = true), 10_000, 10_000)
-        sync.step(playing, player(playing = true, position = 195_000), 15_000, 15_000)
+    fun `YouTube not following Play isn't taken as her pause`() {
+        // Shared while paused; the session starts playing once the other phone is ready.
+        val sync = startedSync()
+        assertEquals(listOf(WatchAction.Play), sync.step(playing, player(), 10_000, 10_000))
+        // YouTube, in the background, stays paused: no pause is told to the other phone, Play is sent again...
+        val again = sync.step(playing, player(), 12_500, 12_500)
+        assertEquals(listOf(WatchAction.Play), again.filterNot { it is WatchAction.Seek })
+        // ...and then the video is opened, which brings YouTube to the front.
+        val opened = sync.step(playing, player(), 15_000, 15_000)
+        assertEquals(listOf(WatchAction.Open("abcdefghijk", 195_000)), opened)
+    }
+
+    @Test
+    fun `a slow Play that lands late isn't taken as hers`() {
+        val sync = startedSync()
+        sync.step(playing, player(), 10_000, 10_000) // Play
+        sync.step(playing, player(), 12_500, 12_500) // still paused: Play again
+        assertTrue(sync.step(playing, player(playing = true, position = 193_000), 13_000, 13_000).none { it is WatchAction.Report })
+    }
+
+    @Test
+    fun `a small drift is corrected now and then, not over and over`() {
+        val sync = playingSync()
+        // YouTube lands 1.6s off each time.
+        assertEquals(listOf(WatchAction.Seek(196_000)), sync.step(playing, player(playing = true, position = 194_400), 16_000, 16_000))
+        assertEquals(emptyList<WatchAction>(), sync.step(playing, player(playing = true, position = 197_400), 19_000, 19_000))
+        assertEquals(emptyList<WatchAction>(), sync.step(playing, player(playing = true, position = 200_400), 22_000, 22_000))
+        assertEquals(listOf(WatchAction.Seek(204_000)), sync.step(playing, player(playing = true, position = 202_400), 24_000, 24_000))
+    }
+
+    @Test
+    fun `loading for a moment doesn't stop the other phone, loading long does`() {
+        val sync = playingSync()
         assertEquals(emptyList<WatchAction>(), sync.step(playing, player(buffering = true, position = 195_500), 15_500, 15_500))
-        assertEquals(listOf(WatchAction.Ready(1, false)), sync.step(playing, player(buffering = true, position = 195_500), 17_000, 17_000))
-        val waiting = session(rev = 3, playing = false, position = 196_000)
-        assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(waiting, player(position = 196_000), 18_000, 18_000))
+        assertEquals(emptyList<WatchAction>(), sync.step(playing, player(buffering = true, position = 195_500), 17_000, 17_000))
+        assertEquals(listOf(WatchAction.Ready(1, false)), sync.step(playing, player(buffering = true, position = 195_500), 19_000, 19_000))
+        val waiting = session(rev = 3, playing = false, position = 195_500)
+        assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(waiting, player(position = 195_500), 20_000, 20_000))
+    }
+
+    @Test
+    fun `an ad makes the other phone wait, and isn't a move`() {
+        val sync = playingSync()
+        // YouTube on an ad: the same title, the ad's 15 seconds, near its start.
+        val ad = player(playing = true, position = 1_000, duration = 15_000)
+        assertEquals(listOf(WatchAction.Ready(1, false)), sync.step(playing, ad, 16_000, 16_000))
+        assertEquals(emptyList<WatchAction>(), sync.step(playing, player(playing = true, position = 14_500, duration = 15_000), 29_500, 29_500))
+        // Back on the video: ready again, and the jump back isn't told as hers.
+        val waiting = session(rev = 3, playing = false, position = 206_000)
+        assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(waiting, player(playing = true, position = 206_000), 31_000, 31_000))
+        assertTrue(sync.step(waiting, player(playing = true, position = 207_000), 32_000, 32_000).none { it is WatchAction.Report })
+    }
+
+    @Test
+    fun `an ad's end isn't the video's end`() {
+        val sync = playingSync()
+        sync.step(playing, player(playing = true, position = 1_000, duration = 15_000), 16_000, 16_000)
+        val actions = sync.step(playing, player(playing = true, position = 14_800, duration = 15_000), 30_000, 30_000)
+        assertTrue(actions.none { it is WatchAction.Next })
     }
 
     @Test
     fun `at the end it asks for the next video once`() {
-        val sync = WatchSync()
-        val playing = session(rev = 2, playing = true, at = 10_000)
-        sync.step(playing, player(playing = true), 10_000, 10_000)
+        val sync = playingSync()
         val end = player(playing = false, position = 1_121_500)
         assertEquals(listOf(WatchAction.Next(1)), sync.step(playing, end, 900_000, 900_000))
         assertEquals(emptyList<WatchAction>(), sync.step(playing, end, 901_000, 901_000))
     }
 
     @Test
-    fun `YouTube's autoplay is stopped and the queue moves on`() {
-        val sync = WatchSync()
-        val playing = session(rev = 2, playing = true, at = 10_000)
-        sync.step(playing, player(playing = true), 10_000, 10_000)
-        val actions = sync.step(playing, player(title = "Something YouTube picked", playing = true, position = 2_000), 900_000, 900_000)
+    fun `YouTube's autoplay at the end is stopped and the queue moves on`() {
+        val sync = playingSync()
+        sync.step(playing, player(playing = true, position = 1_110_000), 930_000, 930_000)
+        val actions = sync.step(playing, player(title = "Something YouTube picked", playing = true, position = 2_000), 945_000, 945_000)
         assertTrue(WatchAction.Next(1) in actions)
         assertTrue(WatchAction.Pause in actions)
     }
 
     @Test
-    fun `waiting for someone, she isn't playing alone`() {
+    fun `another video she opens mid-way makes the other wait, and is left alone`() {
+        val sync = playingSync()
+        val elsewhere = player(title = "A cooking video", playing = true, position = 30_000, duration = 600_000)
+        assertEquals(listOf(WatchAction.Ready(1, false)), sync.step(playing, elsewhere, 16_000, 16_000))
+        // Not the end of the session's video, and her other video isn't paused.
+        assertEquals(emptyList<WatchAction>(), sync.step(playing, elsewhere.copy(positionMs = 40_000), 26_000, 26_000))
+        val waiting = session(rev = 3, playing = false, position = 206_000)
+        assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(waiting, player(position = 206_000), 40_000, 40_000))
+    }
+
+    @Test
+    fun `YouTube's translated title is learnt, and followed`() {
+        val sync = WatchSync()
+        assertEquals(listOf(WatchAction.Open("abcdefghijk", 190_000)), sync.step(session(), player(title = "Something else"), 0, 0))
+        // YouTube shows the video under the phone's language.
+        val actions = sync.step(session(), player(title = "夜行列車", playing = true, position = 190_000), 0, 3_000)
+        assertEquals(listOf(WatchAction.Pause, WatchAction.Ready(1, true)), actions)
+        val playing = session(rev = 2, playing = true, at = 4_000)
+        assertEquals(listOf(WatchAction.Play), sync.step(playing, player(title = "夜行列車", position = 190_000), 4_000, 6_000))
+        // Under that title it's the video, not another she opened.
+        assertTrue(sync.step(playing, player(title = "夜行列車", playing = true, position = 194_000), 8_000, 10_000).none { it is WatchAction.Ready })
+    }
+
+    @Test
+    fun `the same video already on YouTube under another title is taken where it was opened`() {
+        val sync = WatchSync()
+        sync.step(session(), player(title = "夜行列車", position = 50_000), 0, 0) // Open
+        assertEquals(emptyList<WatchAction>(), sync.step(session(), player(title = "夜行列車", position = 50_000), 0, 3_000))
+        assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(session(), player(title = "夜行列車", position = 190_000), 0, 4_000))
+    }
+
+    @Test
+    fun `waiting for someone, her play is told, and she isn't playing alone`() {
         val s = session(rev = 2, playing = false, paused = false)
         val sync = WatchSync()
         sync.step(s, player(), 0, 0)
-        assertEquals(listOf(WatchAction.Pause), sync.step(s, player(playing = true), 5_000, 5_000))
+        // Told, so the server can play without a phone stuck for long...
+        assertEquals(listOf(WatchAction.Report(1, true, 190_000)), sync.step(s, player(playing = true), 5_000, 5_000))
+        // ...and while it still waits, paused again.
+        assertEquals(listOf(WatchAction.Pause), sync.step(s.copy(rev = 3), player(playing = true), 5_500, 5_500))
     }
 
     @Test

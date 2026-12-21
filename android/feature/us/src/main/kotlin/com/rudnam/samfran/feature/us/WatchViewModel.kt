@@ -2,11 +2,11 @@ package com.rudnam.samfran.feature.us
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.rudnam.samfran.core.data.NowPlaying
 import com.rudnam.samfran.core.data.Outcome
 import com.rudnam.samfran.core.data.SpaceRepository
 import com.rudnam.samfran.core.data.WatchPlayer
 import com.rudnam.samfran.core.data.WatchRepository
+import com.rudnam.samfran.core.model.SharedVideo
 import com.rudnam.samfran.core.model.Space
 import com.rudnam.samfran.core.model.WatchState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,8 +30,8 @@ data class WatchUiState(
     val canOpen: Boolean = false,
     /** A video shared from YouTube, waiting for Watch or Save. */
     val shared: String? = null,
-    /** What YouTube is playing on this phone, for starting where you are. */
-    val nowPlaying: NowPlaying? = null,
+    /** The shared video's title and channel; null while YouTube is asked. */
+    val sharedVideo: SharedVideo? = null,
     val busy: Boolean = false,
     val problem: Outcome<Any>? = null,
     /** The server's clock, for where a playing video is. */
@@ -41,8 +41,8 @@ data class WatchUiState(
 interface WatchActions {
     fun openControlSettings()
     fun openOverlaySettings()
-    /** Plays the shared video for both of you, from where this phone is in it or the start. */
-    fun watchShared(fromMs: Long)
+    /** Plays the shared video for both of you, from the start. */
+    fun watchShared()
     fun queueShared()
     fun dismissShared()
     fun join()
@@ -84,14 +84,20 @@ class WatchViewModel @Inject constructor(
 
     /** Opened from a share or an invitation's Join. */
     fun opened(share: String?, join: Boolean) {
-        if (share != null) local.update { it.copy(shared = share, nowPlaying = player.nowPlaying()) }
+        if (share != null) {
+            local.update { it.copy(shared = share, sharedVideo = null) }
+            viewModelScope.launch {
+                // Not found or offline: named "Watch together" rather than left loading.
+                val v = (watch.video(share) as? Outcome.Done)?.value ?: SharedVideo(share, "", "")
+                local.update { if (it.shared == share) it.copy(sharedVideo = v) else it }
+            }
+        }
         if (join) join()
     }
 
     /** The page came back into view: Settings may have changed what's allowed. */
     fun resumed() {
         player.check()
-        local.update { it.copy(nowPlaying = if (it.shared != null) player.nowPlaying() else null) }
         viewModelScope.launch { watch.refresh() }
         if (watch.state.value?.session?.me?.joined == true) player.begin()
     }
@@ -110,11 +116,13 @@ class WatchViewModel @Inject constructor(
 
     override fun openOverlaySettings() = player.openOverlaySettings()
 
-    override fun watchShared(fromMs: Long) {
+    override fun watchShared() {
         val id = local.value.shared ?: return
-        run({ watch.start(id, fromMs) }) {
+        run({ watch.start(id, 0) }) {
             local.update { it.copy(shared = null) }
             player.begin()
+            // Back to YouTube, where it plays: left behind SamFran, YouTube may not take Play.
+            player.showYouTube()
         }
     }
 

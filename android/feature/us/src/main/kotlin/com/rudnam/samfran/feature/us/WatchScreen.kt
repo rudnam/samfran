@@ -5,13 +5,16 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -22,11 +25,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +46,6 @@ import com.rudnam.samfran.core.designsystem.component.LinkButton
 import com.rudnam.samfran.core.designsystem.component.PageTitle
 import com.rudnam.samfran.core.designsystem.component.PrimaryButton
 import com.rudnam.samfran.core.designsystem.component.SamFranCard
-import com.rudnam.samfran.core.designsystem.component.Segmented
 import com.rudnam.samfran.core.designsystem.component.SettingRow
 import com.rudnam.samfran.core.designsystem.icon.LineIcon
 import com.rudnam.samfran.core.designsystem.icon.SamFranIcons
@@ -115,7 +115,7 @@ fun WatchScreen(state: WatchUiState, actions: WatchActions, onBack: () -> Unit) 
         Hint(stringResource(R.string.together_hint))
     }
 
-    if (state.shared != null) ShareSheet(state.shared, session?.takeIf { it.me?.joined == true }, queue.size, partner, state, actions)
+    if (state.shared != null) ShareSheet(session?.takeIf { it.me?.joined == true }, queue.size, partner, state, actions)
 }
 
 @Composable
@@ -197,42 +197,33 @@ private fun QueueRow(item: QueueItem, first: Boolean, state: WatchUiState, actio
 }
 
 /**
- * A video shared from YouTube. Not watching: watch it with the other person
- * (from where this phone is in it, or the start), or save it. Watching: add
- * it to what plays next, or play it now.
+ * A video shared from YouTube, named by its title. Not watching: watch it
+ * with the other person, or save it. Watching: add it to what plays next, or
+ * play it now.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShareSheet(videoId: String, watching: WatchSession?, queued: Int, partner: String, state: WatchUiState, actions: WatchActions) {
+private fun ShareSheet(watching: WatchSession?, queued: Int, partner: String, state: WatchUiState, actions: WatchActions) {
     val colors = SamFranTheme.colors
     ModalBottomSheet(onDismissRequest = actions::dismissShared, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val here = state.nowPlaying
-            // While watching, YouTube is on the video playing for both of you, not the shared one.
-            Text(here?.title?.takeIf { watching == null } ?: stringResource(R.string.together_video), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val video = state.sharedVideo
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (video == null) {
+                    // A bar where the title goes, while YouTube is asked.
+                    Box(Modifier.fillMaxWidth(0.7f).height(20.dp).clip(RoundedCornerShape(6.dp)).background(colors.sunken))
+                } else {
+                    Text(video.title.ifEmpty { stringResource(R.string.together) }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (video.channel.isNotEmpty()) Hint(video.channel)
+                }
+            }
             if (watching != null) {
                 Hint(stringResource(R.string.together_now_with, partner, watching.title.ifEmpty { stringResource(R.string.together_video) }))
                 Hint(if (queued == 0) stringResource(R.string.together_plays_next) else stringResource(R.string.together_after, queued))
                 PrimaryButton(stringResource(R.string.together_add), actions::queueShared, Modifier.fillMaxWidth(), enabled = !state.busy, big = true)
-                LinkButton(stringResource(R.string.together_play_now), { actions.watchShared(0) }, Modifier.align(Alignment.CenterHorizontally), enabled = !state.busy, quiet = true)
+                LinkButton(stringResource(R.string.together_play_now), actions::watchShared, Modifier.align(Alignment.CenterHorizontally), enabled = !state.busy, quiet = true)
             } else {
-                // Where this phone is in the video, when YouTube is still on it.
-                val at = here?.positionMs?.takeIf { it > 5_000 }
-                var from by rememberSaveable(videoId) { mutableIntStateOf(0) }
-                if (at != null) {
-                    Segmented(
-                        listOf(stringResource(R.string.together_from_here, formatPlayTime(at)), stringResource(R.string.together_from_start)),
-                        selected = from,
-                        onSelect = { from = it },
-                    )
-                }
-                PrimaryButton(
-                    stringResource(R.string.together_watch_with, partner),
-                    { actions.watchShared(if (at != null && from == 0) at else 0) },
-                    Modifier.fillMaxWidth(),
-                    enabled = !state.busy,
-                    big = true,
-                )
+                PrimaryButton(stringResource(R.string.together_watch_with, partner), actions::watchShared, Modifier.fillMaxWidth(), enabled = !state.busy, big = true)
                 LinkButton(stringResource(R.string.together_save), actions::queueShared, Modifier.align(Alignment.CenterHorizontally), enabled = !state.busy, quiet = true)
             }
             state.problem?.problem()?.let { ErrorText(it) }

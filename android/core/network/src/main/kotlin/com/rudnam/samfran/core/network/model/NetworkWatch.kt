@@ -1,6 +1,7 @@
 package com.rudnam.samfran.core.network.model
 
 import com.rudnam.samfran.core.model.QueueItem
+import com.rudnam.samfran.core.model.SharedVideo
 import com.rudnam.samfran.core.model.WatchPerson
 import com.rudnam.samfran.core.model.WatchSession
 import com.rudnam.samfran.core.model.WatchState
@@ -40,6 +41,15 @@ data class NetworkWatchPerson(
     val invited: Boolean = false,
     val ready: Boolean = false,
 )
+
+@Serializable
+data class NetworkSharedVideo(
+    @SerialName("video_id") val videoId: String,
+    val title: String = "",
+    val channel: String = "",
+)
+
+fun NetworkSharedVideo.asModel() = SharedVideo(videoId, title, channel)
 
 @Serializable
 data class NetworkQueueItem(

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.rudnam.samfran.core.common.ApplicationScope
 import com.rudnam.samfran.core.common.Dispatcher
 import com.rudnam.samfran.core.common.SamFranDispatchers
+import com.rudnam.samfran.core.model.SharedVideo
 import com.rudnam.samfran.core.model.WatchState
 import com.rudnam.samfran.core.network.SamFranNetwork
 import com.rudnam.samfran.core.network.WatchEvents
@@ -38,6 +39,9 @@ interface WatchRepository {
     fun serverNow(): Long
 
     suspend fun refresh(): Outcome<WatchState>
+
+    /** A video's title and channel, to name one shared from YouTube. */
+    suspend fun video(videoId: String): Outcome<SharedVideo>
 
     /** Plays [videoId] for both of you from [positionMs]: a new session (inviting the other person), or the next video of this one. */
     suspend fun start(videoId: String, positionMs: Long): Outcome<WatchState>
@@ -92,13 +96,19 @@ internal class ServerWatchRepository @Inject constructor(
         val s = n.asModel()
         // The answer left the server a moment ago: this is a little behind, never ahead.
         if (s.nowMs > 0) offset = s.nowMs - SystemClock.elapsedRealtime()
-        current.value = s
-        return s
+        // An answer and an event can cross: an older state of the same video doesn't replace a newer one.
+        val old = current.value?.session
+        val new = s.session
+        val stale = old != null && new != null && new.seq == old.seq && new.videoId == old.videoId && new.rev < old.rev
+        current.value = if (stale) s.copy(session = old) else s
+        return current.value ?: s
     }
 
     private suspend fun call(block: suspend () -> NetworkWatchState) = outcome(io) { take(block()) }
 
     override suspend fun refresh() = call { network.watch() }
+
+    override suspend fun video(videoId: String) = outcome(io) { network.watchVideo(videoId).asModel() }
 
     override suspend fun start(videoId: String, positionMs: Long) = call { network.watchStart(videoId, positionMs.coerceAtLeast(0)) }
 
@@ -123,9 +133,6 @@ internal class ServerWatchRepository @Inject constructor(
     override suspend fun moveUp(id: Long) = call { network.queueUp(id) }
 }
 
-/** What's playing in this phone's YouTube, as its player says. */
-data class NowPlaying(val title: String, val positionMs: Long)
-
 /**
  * The phone's side of watching together (the app's WatchService): reading
  * and steering YouTube needs notification access, and opening the next video
@@ -145,9 +152,9 @@ interface WatchPlayer {
 
     fun openOverlaySettings()
 
-    /** What YouTube is playing now, if anything. */
-    fun nowPlaying(): NowPlaying?
-
     /** Keeps this phone's YouTube in step for as long as this person is in the session. */
     fun begin()
+
+    /** Brings YouTube to the front, as it is (the video she shared is still on it). */
+    fun showYouTube()
 }
