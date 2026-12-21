@@ -7,8 +7,11 @@
 # is one above the published APK (android/version.sh).
 #
 # It runs:
-#   - by itself, once CI has passed on main, when the commit came from a pull
-#     request labelled android-release (AGENTS.md says when to add it);
+#   - by itself, as soon as a pull request labelled android-release (AGENTS.md
+#     says when to add it) is merged into main, once CI passed on the pull
+#     request: it doesn't wait for CI to run again on main. When the merge also
+#     changes the server, it builds meanwhile and publishes once CI has deployed
+#     the server, so the new app never meets the old server;
 #   - by hand: Actions → Android release → Run workflow, on main.
 #
 # The signing key is in the android-release environment, which only the
@@ -21,9 +24,7 @@
 name: Android release
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -38,10 +39,7 @@ concurrency:
 jobs:
   # Whether to release, and which commit. No secrets here.
   decide:
-    if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -50,9 +48,10 @@ jobs:
     outputs:
       release: ${{ steps.decide.outputs.release }}
       sha: ${{ steps.decide.outputs.sha }}
+      server: ${{ steps.decide.outputs.server }}
     env:
       GH_TOKEN: ${{ github.token }}
-      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      SHA: ${{ github.sha }}
     steps:
       - id: decide
         run: |
@@ -62,17 +61,43 @@ jobs:
             ok=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --status success --json databaseId --jq length)
             [[ $ok -gt 0 ]] || { echo "::error::CI hasn't passed on ${SHA::7} (yet). Release once it has."; exit 1; }
             echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "server=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The pull request this commit was merged from, if it has the label.
-          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
-            --jq '[.[] | select(.merged_at != null and any(.labels[]; .name == "android-release")) | .number] | join(" ")')
-          if [[ -n $prs ]]; then
-            echo "Releasing: merged from #$prs, labelled android-release" >> "$GITHUB_STEP_SUMMARY"
-            echo "release=true" >> "$GITHUB_OUTPUT"
-          else
+          # The pull request this commit was merged from, if it has the label. Just after the
+          # merge, GitHub may take a moment to link the commit to it.
+          for try in 1 2 3 4 5 6; do
+            merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)] | length')
+            [[ $merged -gt 0 ]] && break
+            sleep 10
+          done
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and any(.labels[]; .name == "android-release"))][0] // empty | "\(.number) \(.head.sha)"')
+          if [[ -z $pr ]]; then
             echo "No release: ${SHA::7} didn't come from a pull request labelled android-release" >> "$GITHUB_STEP_SUMMARY"
             echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r number head <<<"$pr"
+          # Tested there: CI passed on the pull request's last commit.
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.name == "verify" or .name == "android") | select(.conclusion == "success")] | length')
+          if [[ $ok -lt 2 ]]; then
+            echo "::warning::CI didn't pass on #$number's last commit: releasing once it passes on main (run this by hand)"
+            echo "No release: CI didn't pass on #$number's last commit" >> "$GITHUB_STEP_SUMMARY"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Anything but the app and docs may be the server: then it publishes once CI has deployed it.
+          server=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --paginate \
+            --jq '[.files[].filename | select((startswith("android/") or endswith(".md")) | not)] | length > 0' | grep -c true || true)
+          echo "Releasing: merged from #$number, labelled android-release" >> "$GITHUB_STEP_SUMMARY"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          if [[ $server -gt 0 ]]; then
+            echo "The merge changes more than the app: published once CI has deployed the server" >> "$GITHUB_STEP_SUMMARY"
+            echo "server=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "server=false" >> "$GITHUB_OUTPUT"
           fi
 
   release:
@@ -83,6 +108,7 @@ jobs:
     permissions:
       contents: write # the GitHub release
       pull-requests: read
+      actions: read # waiting for CI's deploy
     outputs:
       tag: ${{ steps.keep.outputs.tag }}
     env:
@@ -180,6 +206,28 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           role-duration-seconds: 3600
           aws-region: ${{ env.AWS_REGION }}
+
+      # The server this app needs, deployed by CI on main (ci.yml's deploy job), before phones get it.
+      - name: Wait for the server's deploy
+        if: needs.decide.outputs.server == 'true'
+        timeout-minutes: 45
+        run: |
+          while :; do
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --event push --json databaseId --jq '.[0].databaseId // empty')
+            if [[ -n $run ]]; then
+              deploy=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "deploy")][0] // {} | "\(.status // "none") \(.conclusion // "none")"')
+              case $deploy in
+                "completed success") echo "Server deployed"; break ;;
+                completed*) echo "::error::CI's deploy on main didn't succeed ($deploy): not publishing. Fix it, then run this by hand."; exit 1 ;;
+              esac
+              # A run that ended without a deploy job has none to wait for.
+              status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .status)
+              if [[ $status == completed ]]; then
+                echo "::error::CI on main ended without deploying ($deploy): not publishing"; exit 1
+              fi
+            fi
+            sleep 20
+          done
 
       - name: Publish on samfran.rudnam.com
         run: ./android/publish.sh

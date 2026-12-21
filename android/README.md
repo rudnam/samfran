@@ -64,7 +64,7 @@ The site offers the APK at `/download/samfran.apk`, and `GET /api/downloads` tel
 ./android/build.sh && ./android/publish.sh    # by hand, signed in with aws login --profile rudnam-ec2
 ```
 
-**GitHub Actions does it for you**: `.github/workflows/android-release.yml` builds, signs and publishes a release once CI passes on `main` for a pull request labelled `android-release` (`android-release-label.yml` adds the label to every pull request that changes the app; remove it to merge without a release), or when you run it by hand (Actions › Android release). It keeps the `.apk` and `.aab` as a GitHub release, `android-<versionCode>`, and sends the `.aab` to the Play Store (below). It needs, once, an **`android-release` environment** limited to the `main` branch, with:
+**GitHub Actions does it for you**: `.github/workflows/android-release.yml` builds, signs and publishes a release as soon as a pull request labelled `android-release` is merged into `main`, once CI passed on the pull request (it doesn't wait for CI to run again on `main`; when the merge also changes the server, it builds meanwhile and publishes once CI has deployed the server) (`android-release-label.yml` adds the label to every pull request that changes the app; remove it to merge without a release), or when you run it by hand (Actions › Android release). It keeps the `.apk` and `.aab` as a GitHub release, `android-<versionCode>`, and sends the `.aab` to the Play Store (below). It needs, once, an **`android-release` environment** limited to the `main` branch, with:
 
 | Kind | Name | Value |
 |---|---|---|
