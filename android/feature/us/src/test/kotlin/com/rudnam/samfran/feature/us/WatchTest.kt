@@ -36,6 +36,7 @@ class WatchScreenshotTest {
         override fun openOverlaySettings() { done += "overlay" }
         override fun watchShared() { done += "watch" }
         override fun queueShared() { done += "queue" }
+        override fun queueLink(text: String?) { done += "link $text" }
         override fun dismissShared() {}
         override fun join() { done += "join" }
         override fun decline() { done += "decline" }
@@ -109,9 +110,12 @@ class WatchScreenshotTest {
     fun shareUnnamed() = shot("share-unnamed", state(null, shared = "dQw4w9WgXcQ").copy(sharedVideo = SharedVideo("dQw4w9WgXcQ", "", "")))
 
     @Test
-    fun shareWhileWatching() {
-        shot("share-watching", state(playing, shared = "ccccccccccc"))
-        compose.onNodeWithText("Add to queue").performClick()
-        assertEquals(listOf("queue"), done)
+    fun pasteWhileWatching() {
+        compose.setContent { SamFranTheme { WatchScreen(state(playing), actions, {}, onPaste = { "https://youtu.be/ccccccccccc?si=x" }) } }
+        compose.onNodeWithText("Paste a link").performClick()
+        assertEquals(listOf("link https://youtu.be/ccccccccccc?si=x"), done)
     }
+
+    @Test
+    fun noLinkCopied() = shot("paste-none", state(playing).copy(noLink = true))
 }

@@ -1,8 +1,10 @@
 package com.rudnam.samfran.feature.us
 
 import android.Manifest
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -70,7 +72,19 @@ internal fun WatchDestination(navigation: UsNavigation, share: String?, join: Bo
         if (!allowed) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resumed() }
-    WatchScreen(state, viewModel, onBack = navigation::back)
+    val playing = stringResource(R.string.together_playing_both)
+    LaunchedEffect(viewModel) {
+        viewModel.playedForBoth.collect { Toast.makeText(context, playing, Toast.LENGTH_SHORT).show() }
+    }
+    WatchScreen(
+        state,
+        viewModel,
+        onBack = navigation::back,
+        onPaste = {
+            context.getSystemService(ClipboardManager::class.java)?.primaryClip
+                ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+        },
+    )
 }
 
 /**
@@ -79,7 +93,7 @@ internal fun WatchDestination(navigation: UsNavigation, share: String?, join: Bo
  * watch it with the other person, or save it for later.
  */
 @Composable
-fun WatchScreen(state: WatchUiState, actions: WatchActions, onBack: () -> Unit) {
+fun WatchScreen(state: WatchUiState, actions: WatchActions, onBack: () -> Unit, onPaste: () -> String? = { null }) {
     val colors = SamFranTheme.colors
     val partner = state.space?.partner?.name ?: stringResource(R.string.someone)
     val session = state.watch?.session?.takeIf { !it.finished || it.me?.joined == true }
@@ -103,19 +117,25 @@ fun WatchScreen(state: WatchUiState, actions: WatchActions, onBack: () -> Unit) 
             Hint(stringResource(R.string.together_idle, partner))
         }
 
-        if (queue.isNotEmpty()) {
+        // While watching, a share plays at once: a link copied from YouTube is how to add one for later.
+        val watching = session?.me?.joined == true
+        if (queue.isNotEmpty() || watching) {
             SamFranCard {
                 CardTitle(stringResource(R.string.together_up_next))
                 queue.forEachIndexed { i, item ->
                     if (i > 0) HorizontalDivider(color = colors.divider)
                     QueueRow(item, first = i == 0, state, actions)
                 }
+                if (watching) {
+                    LinkButton(stringResource(R.string.together_paste), { actions.queueLink(onPaste()) }, enabled = !state.busy)
+                    if (state.noLink) Hint(stringResource(R.string.together_paste_none))
+                }
             }
         }
-        Hint(stringResource(R.string.together_hint))
+        Hint(stringResource(if (watching) R.string.together_hint_watching else R.string.together_hint))
     }
 
-    if (state.shared != null) ShareSheet(session?.takeIf { it.me?.joined == true }, queue.size, partner, state, actions)
+    if (state.shared != null) ShareSheet(partner, state, actions)
 }
 
 @Composable
@@ -197,13 +217,12 @@ private fun QueueRow(item: QueueItem, first: Boolean, state: WatchUiState, actio
 }
 
 /**
- * A video shared from YouTube, named by its title. Not watching: watch it
- * with the other person, or save it. Watching: add it to what plays next, or
- * play it now.
+ * A video shared from YouTube while not watching, named by its title: watch
+ * it with the other person, or save it. (While watching, a share plays at once.)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShareSheet(watching: WatchSession?, queued: Int, partner: String, state: WatchUiState, actions: WatchActions) {
+private fun ShareSheet(partner: String, state: WatchUiState, actions: WatchActions) {
     val colors = SamFranTheme.colors
     ModalBottomSheet(onDismissRequest = actions::dismissShared, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -217,15 +236,8 @@ private fun ShareSheet(watching: WatchSession?, queued: Int, partner: String, st
                     if (video.channel.isNotEmpty()) Hint(video.channel)
                 }
             }
-            if (watching != null) {
-                Hint(stringResource(R.string.together_now_with, partner, watching.title.ifEmpty { stringResource(R.string.together_video) }))
-                Hint(if (queued == 0) stringResource(R.string.together_plays_next) else stringResource(R.string.together_after, queued))
-                PrimaryButton(stringResource(R.string.together_add), actions::queueShared, Modifier.fillMaxWidth(), enabled = !state.busy, big = true)
-                LinkButton(stringResource(R.string.together_play_now), actions::watchShared, Modifier.align(Alignment.CenterHorizontally), enabled = !state.busy, quiet = true)
-            } else {
-                PrimaryButton(stringResource(R.string.together_watch_with, partner), actions::watchShared, Modifier.fillMaxWidth(), enabled = !state.busy, big = true)
-                LinkButton(stringResource(R.string.together_save), actions::queueShared, Modifier.align(Alignment.CenterHorizontally), enabled = !state.busy, quiet = true)
-            }
+            PrimaryButton(stringResource(R.string.together_watch_with, partner), actions::watchShared, Modifier.fillMaxWidth(), enabled = !state.busy, big = true)
+            LinkButton(stringResource(R.string.together_save), actions::queueShared, Modifier.align(Alignment.CenterHorizontally), enabled = !state.busy, quiet = true)
             state.problem?.problem()?.let { ErrorText(it) }
         }
     }

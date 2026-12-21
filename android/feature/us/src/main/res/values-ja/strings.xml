@@ -203,10 +203,10 @@
     <string name="together_move_up">上へ移動</string>
     <string name="together_remove">削除</string>
     <string name="together_hint">YouTubeから動画を共有すると追加されます。前の動画が終わると、両方のスマホで次が再生されます。</string>
-    <string name="together_now_with">%1$sさんと再生中：%2$s</string>
-    <string name="together_plays_next">次に再生されます。</string>
-    <string name="together_after">「次に再生」の%d本のあとに再生されます。</string>
-    <string name="together_add">キューに追加</string>
     <string name="together_watch_with">%sさんと見る</string>
     <string name="together_save">キューに保存</string>
+    <string name="together_playing_both">二人のスマホで再生します</string>
+    <string name="together_paste">リンクを貼り付け</string>
+    <string name="together_paste_none">YouTubeのリンクがコピーされていません。YouTubeで「共有」›「リンクをコピー」。</string>
+    <string name="together_hint_watching">YouTubeから動画を共有すると、すぐに両方のスマホで再生されます。あとで見る動画は、リンクをコピーして「次に再生」に貼り付けてください。</string>
 </resources>
