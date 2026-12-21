@@ -9,9 +9,13 @@ import com.rudnam.samfran.core.data.WatchRepository
 import com.rudnam.samfran.core.model.SharedVideo
 import com.rudnam.samfran.core.model.Space
 import com.rudnam.samfran.core.model.WatchState
+import com.rudnam.samfran.core.model.YouTube
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -33,6 +37,8 @@ data class WatchUiState(
     /** The shared video's title and channel; null while YouTube is asked. */
     val sharedVideo: SharedVideo? = null,
     val busy: Boolean = false,
+    /** Paste a link found none on the clipboard. */
+    val noLink: Boolean = false,
     val problem: Outcome<Any>? = null,
     /** The server's clock, for where a playing video is. */
     val serverNowMs: Long = 0,
@@ -44,6 +50,8 @@ interface WatchActions {
     /** Plays the shared video for both of you, from the start. */
     fun watchShared()
     fun queueShared()
+    /** Adds the YouTube video a copied link is for to Up next. */
+    fun queueLink(text: String?)
     fun dismissShared()
     fun join()
     fun decline()
@@ -62,6 +70,11 @@ class WatchViewModel @Inject constructor(
     spaces: SpaceRepository,
 ) : ViewModel(), WatchActions {
     private val local = MutableStateFlow(WatchUiState())
+
+    private val played = Channel<Unit>(Channel.BUFFERED)
+
+    /** A shared video started for both at once (while watching). */
+    val playedForBoth: Flow<Unit> = played.receiveAsFlow()
 
     val state: StateFlow<WatchUiState> = combine(local, watch.state, spaces.space, player.canControl, player.canOpen) { s, w, space, control, open ->
         s.copy(watch = w ?: s.watch, space = space, canControl = control, canOpen = open)
@@ -84,9 +97,18 @@ class WatchViewModel @Inject constructor(
 
     /** Opened from a share or an invitation's Join. */
     fun opened(share: String?, join: Boolean) {
-        if (share != null) {
+        if (share != null) viewModelScope.launch {
+            // Watching already: it plays for both at once, and YouTube comes back to the front with it.
+            val now = watch.state.value ?: (watch.refresh() as? Outcome.Done)?.value
+            if (now?.session?.me?.joined == true) {
+                run({ watch.start(share, 0) }) {
+                    player.begin()
+                    played.trySend(Unit)
+                }
+                return@launch
+            }
             local.update { it.copy(shared = share, sharedVideo = null) }
-            viewModelScope.launch {
+            launch {
                 // Not found or offline: named "Watch together" rather than left loading.
                 val v = (watch.video(share) as? Outcome.Done)?.value ?: SharedVideo(share, "", "")
                 local.update { if (it.shared == share) it.copy(sharedVideo = v) else it }
@@ -129,6 +151,16 @@ class WatchViewModel @Inject constructor(
     override fun queueShared() {
         val id = local.value.shared ?: return
         run({ watch.queue(id) }) { local.update { it.copy(shared = null) } }
+    }
+
+    override fun queueLink(text: String?) {
+        val id = YouTube.videoId(text)
+        if (id == null) {
+            local.update { it.copy(noLink = true) }
+            return
+        }
+        local.update { it.copy(noLink = false) }
+        run({ watch.queue(id) })
     }
 
     override fun dismissShared() = local.update { it.copy(shared = null) }

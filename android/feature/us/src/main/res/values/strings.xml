@@ -203,10 +203,10 @@
     <string name="together_move_up">Move up</string>
     <string name="together_remove">Remove</string>
     <string name="together_hint">Share a video from YouTube to add it. Each one plays on both phones when the last ends.</string>
-    <string name="together_now_with">Now playing with %1$s: %2$s</string>
-    <string name="together_plays_next">It plays next.</string>
-    <string name="together_after">It plays after %d in Up next.</string>
-    <string name="together_add">Add to queue</string>
     <string name="together_watch_with">Watch with %s</string>
     <string name="together_save">Save to queue</string>
+    <string name="together_playing_both">Playing for both</string>
+    <string name="together_paste">Paste a link</string>
+    <string name="together_paste_none">No YouTube link copied. In YouTube: Share › Copy link.</string>
+    <string name="together_hint_watching">Share a video from YouTube to play it now on both phones. For later, copy its link and paste it in Up next.</string>
 </resources>
