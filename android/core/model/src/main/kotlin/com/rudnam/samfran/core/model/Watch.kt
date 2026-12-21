@@ -328,7 +328,6 @@ class WatchSync {
             out += WatchAction.Ready(seq, true)
         }
 
-        val toldPlaying = session.playing || session.waiting
 
         // Her own play or pause: a change the player made that isn't the one just commanded.
         // A pause is told once it has held a moment (scrubbing pauses for an instant).
@@ -339,7 +338,8 @@ class WatchSync {
             tapAt = nowMs
         }
         tapTo?.let { to ->
-            if (to != player.playing || to == toldPlaying || (session.waiting && !to)) {
+            // Playing while waiting for the other phone is told too: the server plays without a phone stuck for long.
+            if (to != player.playing || to == session.playing || (session.waiting && !to)) {
                 tapTo = null
             } else if (to || nowMs - tapAt >= PAUSE_HOLD_MS) {
                 tapTo = null

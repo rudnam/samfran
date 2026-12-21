@@ -281,7 +281,7 @@ The Android app has its own strings, in each module's `res/values/strings.xml` a
 | POST | `/api/watch/start` | user | Body `{video_id, position_ms?}` or `{queue_id}`: plays a video for both of you. Starts a session and asks the other person (push `watch_invite`, waiting 2 minutes), or, in one already going, plays it next for everyone in it. The state. |
 | POST | `/api/watch/join`, `/decline`, `/leave` | user | Joins the session (or answers its invitation), turns it down, or leaves it; the last one out ends it. The state. |
 | POST | `/api/watch/control` | user | Body `{seq, playing, position_ms}`: someone played, paused or moved the video. `409` once `seq` has moved on. The state. |
-| POST | `/api/watch/ready` | user | Body `{seq, ready}`: this phone has the video open and waiting (or no longer). The state. |
+| POST | `/api/watch/ready` | user | Body `{seq, ready}`: this phone has the video open and waiting (or no longer). The video plays once every phone in it is ready; a phone not ready for 15 seconds (it can't see its YouTube) is played without when someone presses play, until it's ready again. The state. |
 | POST | `/api/watch/next` | user | Body `{seq}`: video `seq` ended or was skipped; the first in the queue plays, or the session is finished. The state. |
 | POST | `/api/watch/queue` | user | Body `{video_id}`: adds a video to the end of the queue (at most 100). `201` and the state. |
 | DELETE | `/api/watch/queue/{id}` | user | Takes a video out of the queue. The state. |

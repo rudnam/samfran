@@ -51,7 +51,15 @@ type member struct {
 	joined, invited, ready bool
 	invitedAt              time.Time
 	since                  time.Time // when they joined or were invited, for the order
+	unreadyAt              time.Time // when they last weren't ready
+	// skipped: not ready for StuckFor when someone played it, so not waited
+	// for (their phone can't keep up) until they're ready again.
+	skipped bool
 }
+
+// StuckFor is how long a phone that isn't ready is waited for before playing
+// it (pressing play) goes ahead without it.
+const StuckFor = 15 * time.Second
 
 type session struct {
 	seq, rev  int64
@@ -78,7 +86,7 @@ func (s *session) current(now time.Time) int64 {
 func (s *session) settle(now time.Time) {
 	everyone := true
 	for _, m := range s.members {
-		if m.invited || (m.joined && !m.ready) {
+		if m.invited || (m.joined && !m.ready && !m.skipped) {
 			everyone = false
 		}
 	}
@@ -157,7 +165,7 @@ func (h *hub) play(s *session, v Video, position int64, now time.Time) {
 	s.position, s.at, s.moving = position, now, false
 	s.paused, s.finished = false, false
 	for _, m := range s.members {
-		m.ready = false
+		m.ready, m.skipped, m.unreadyAt = false, false, now
 	}
 }
 
@@ -173,7 +181,7 @@ func (h *hub) start(spaceID, userID, partner int64, v Video, position int64) (in
 		h.sessions[spaceID] = s
 	}
 	if m := s.members[userID]; m == nil || !m.joined {
-		s.members[userID] = &member{joined: true, since: now}
+		s.members[userID] = &member{joined: true, since: now, unreadyAt: now}
 	}
 	if partner != 0 {
 		if m := s.members[partner]; m == nil || !m.joined {
@@ -217,6 +225,7 @@ func (h *hub) join(spaceID, userID int64) bool {
 		s.members[userID] = m
 	}
 	m.joined, m.invited, m.ready = true, false, false
+	m.skipped, m.unreadyAt = false, now
 	s.settle(now)
 	h.notify(spaceID)
 	return true
@@ -284,6 +293,14 @@ func (h *hub) control(spaceID, userID, seq int64, playing bool, position int64) 
 	now := h.now()
 	s.position, s.at = position, now
 	s.paused, s.finished = !playing, false
+	if playing {
+		// A phone not ready for long can't keep up (it can't see its YouTube): play without it.
+		for _, m := range s.members {
+			if m.joined && !m.ready && now.Sub(m.unreadyAt) >= StuckFor {
+				m.skipped = true
+			}
+		}
+	}
 	s.settle(now)
 	h.notify(spaceID)
 	return nil
@@ -299,8 +316,14 @@ func (h *hub) ready(spaceID, userID, seq int64, ready bool) error {
 	if m.ready == ready {
 		return nil
 	}
+	now := h.now()
 	m.ready = ready
-	s.settle(h.now())
+	if ready {
+		m.skipped = false
+	} else {
+		m.unreadyAt = now
+	}
+	s.settle(now)
 	h.notify(spaceID)
 	return nil
 }

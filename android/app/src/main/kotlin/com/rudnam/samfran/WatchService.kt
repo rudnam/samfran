@@ -72,6 +72,9 @@ class WatchService : Service() {
     private var controller: MediaController? = null
     private var sessions: MediaSessionManager? = null
 
+    /** Since when this phone hasn't seen YouTube's player (0: it has), to say so. */
+    private var blindSince = 0L
+
     /** The video asked to be opened by a tap, when it couldn't open by itself. */
     private var askedToOpen = 0L
 
@@ -137,7 +140,15 @@ class WatchService : Service() {
             stopSelf()
             return
         }
-        val actions = sync.step(s, controller?.let(::snapshot), watch.serverNow(), SystemClock.elapsedRealtime())
+        // Not seeing YouTube: try again (notification access may have come since, or YouTube opened).
+        if (sessions == null) {
+            listen()
+        } else if (controller == null) {
+            runCatching { attach(sessions!!.getActiveSessions(ComponentName(this, YouTubeListener::class.java))) }
+        }
+        val now = SystemClock.elapsedRealtime()
+        blindSince = if (controller != null) 0 else if (blindSince == 0L) now else blindSince
+        val actions = sync.step(s, controller?.let(::snapshot), watch.serverNow(), now)
         actions.forEach { perform(it, s) }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(state))
     }
@@ -198,8 +209,11 @@ class WatchService : Service() {
             partner.isNotEmpty() -> getString(R.string.watch_with, partner)
             else -> getString(R.string.watch_title_alone)
         }
+        val blind = blindSince != 0L && SystemClock.elapsedRealtime() - blindSince > BLIND_MS
         val body = when {
             s == null -> ""
+            blind && sessions == null -> getString(R.string.watch_no_access)
+            blind -> getString(R.string.watch_no_youtube)
             waitingForPartner && s.partner?.invited == true -> getString(R.string.watch_asked_to_join, partner)
             waitingForPartner -> getString(R.string.watch_partner_loading, partner, formatPlayTime(s.positionMs))
             else -> video
@@ -238,6 +252,9 @@ class WatchService : Service() {
         private const val NOTIFICATION = 7_401
         private const val TAP_NOTIFICATION = 7_402
         const val INVITE_NOTIFICATION = 7_403
+
+        /** How long without seeing YouTube before the notification says so. */
+        const val BLIND_MS = 5_000L
         const val CHANNEL = "watch"
         const val CHANNEL_INVITES = "watch_invites"
 

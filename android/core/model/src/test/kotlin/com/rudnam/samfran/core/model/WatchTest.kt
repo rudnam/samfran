@@ -286,11 +286,14 @@ class WatchSyncTest {
     }
 
     @Test
-    fun `waiting for someone, she isn't playing alone`() {
+    fun `waiting for someone, her play is told, and she isn't playing alone`() {
         val s = session(rev = 2, playing = false, paused = false)
         val sync = WatchSync()
         sync.step(s, player(), 0, 0)
-        assertEquals(listOf(WatchAction.Pause), sync.step(s, player(playing = true), 5_000, 5_000))
+        // Told, so the server can play without a phone stuck for long...
+        assertEquals(listOf(WatchAction.Report(1, true, 190_000)), sync.step(s, player(playing = true), 5_000, 5_000))
+        // ...and while it still waits, paused again.
+        assertEquals(listOf(WatchAction.Pause), sync.step(s.copy(rev = 3), player(playing = true), 5_500, 5_500))
     }
 
     @Test

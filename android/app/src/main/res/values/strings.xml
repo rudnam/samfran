@@ -136,4 +136,6 @@
     <string name="watch_invite_from">%1$s · from %2$s</string>
     <string name="watch_join">Join</string>
     <string name="watch_not_now">Not now</string>
+    <string name="watch_no_access">Can’t control YouTube: allow notification access for SamFran (Us › Watch together)</string>
+    <string name="watch_no_youtube">Can’t see YouTube on this phone. Open the video in YouTube.</string>
 </resources>
