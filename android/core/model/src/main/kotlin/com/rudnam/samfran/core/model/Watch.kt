@@ -162,6 +162,14 @@ class WatchSync {
     private var bufferingSince = 0L
     private var lastRev = -1L
 
+    /** The player at the last look, to tell her own taps from YouTube not following a command. */
+    private var lastPlaying: Boolean? = null
+    private var lastPosition = 0L
+    private var lastLook = 0L
+
+    /** Plays sent that YouTube hasn't followed. */
+    private var playTries = 0
+
     /**
      * [serverNowMs]: the server's clock now, as best this phone can tell;
      * [nowMs]: this phone's clock (elapsed), for its own timings.
@@ -169,8 +177,18 @@ class WatchSync {
     fun step(session: WatchSession, player: PlayerSnapshot?, serverNowMs: Long, nowMs: Long): List<WatchAction> {
         val out = mutableListOf<WatchAction>()
         val target = session.positionAt(serverNowMs)
+        // What the player did since the last look.
+        val was = lastPlaying
+        val wasAt = lastPosition
+        val elapsed = nowMs - lastLook
+        if (player != null) {
+            lastPlaying = player.playing
+            lastPosition = player.positionMs
+            lastLook = nowMs
+        }
         if (session.seq != seq) {
             seq = session.seq
+            playTries = 0
             loaded = false
             readySent = false
             nextSent = false
@@ -246,17 +264,23 @@ class WatchSync {
             out += WatchAction.Ready(seq, true)
         }
 
-        // Its person's own tap: told to the server, which tells the other phone.
+        // Its person's own tap: told to the server, which tells the other phone. Only
+        // a change the player made by itself counts: one that hasn't followed a
+        // command (YouTube in the background, slow to play) is commanded again.
         val newRev = session.rev != lastRev
         lastRev = session.rev
-        if (!settling && !newRev) {
+        if (!settling && !newRev && was != null) {
             val toldPlaying = session.playing || session.waiting
-            if (player.playing != toldPlaying && !(session.waiting && !player.playing)) {
+            val tapped = player.playing != was
+            if (tapped && player.playing != toldPlaying && !(session.waiting && !player.playing)) {
                 out += WatchAction.Report(seq, player.playing, player.positionMs)
                 command(nowMs)
                 return out
             }
-            if (abs(player.positionMs - target) > MOVED_MS) {
+            // Moved: further than playing since the last look could take it.
+            val played = if (was || player.playing) elapsed else 0
+            val moved = player.positionMs < wasAt - MOVED_MS || player.positionMs > wasAt + played + MOVED_MS
+            if (moved && abs(player.positionMs - target) > MOVED_MS) {
                 // Moving the video doesn't pause it, nor start it.
                 out += WatchAction.Report(seq, toldPlaying || player.playing, player.positionMs)
                 command(nowMs)
@@ -268,11 +292,18 @@ class WatchSync {
         if (settling) return out
         if (session.playing && !player.playing) {
             command(nowMs)
+            if (++playTries > PLAY_TRIES) {
+                // YouTube isn't taking Play (in the background): open the video, which brings it to the front.
+                playTries = 0
+                out += WatchAction.Open(session.videoId, target)
+                return out
+            }
             out += WatchAction.Play
         } else if (!session.playing && player.playing) {
             command(nowMs)
             out += WatchAction.Pause
         }
+        if (session.playing == player.playing) playTries = 0
         if (abs(player.positionMs - target) > SEEK_MS) {
             command(nowMs)
             out += WatchAction.Seek(target)
@@ -306,6 +337,9 @@ class WatchSync {
 
         /** How long YouTube may take to show a video before it's opened again. */
         const val REOPEN_MS = 20_000L
+
+        /** Plays sent before the video is opened again instead. */
+        const val PLAY_TRIES = 2
 
         /** How close to the end counts as the end. */
         const val END_MS = 1_000L

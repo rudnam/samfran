@@ -121,6 +121,33 @@ class WatchSyncTest {
     }
 
     @Test
+    fun `YouTube not following Play isn't taken as her pause`() {
+        // Shared while paused; the session starts playing once the other phone is ready.
+        val sync = WatchSync()
+        sync.step(session(), player(), 0, 0)
+        sync.step(session(), player(), 0, 3_000)
+        val playing = session(rev = 2, playing = true, at = 10_000)
+        assertEquals(listOf(WatchAction.Play), sync.step(playing, player(), 10_000, 10_000))
+        // YouTube, in the background, stays paused: no pause is told to the other phone, Play is sent again...
+        val again = sync.step(playing, player(), 12_500, 12_500)
+        assertEquals(listOf(WatchAction.Play), again.filterNot { it is WatchAction.Seek })
+        // ...and then the video is opened, which brings YouTube to the front.
+        val opened = sync.step(playing, player(), 15_000, 15_000)
+        assertEquals(listOf(WatchAction.Open("abcdefghijk", 195_000)), opened)
+    }
+
+    @Test
+    fun `a slow Play that lands late isn't taken as hers`() {
+        val sync = WatchSync()
+        sync.step(session(), player(), 0, 0)
+        sync.step(session(), player(), 0, 3_000)
+        val playing = session(rev = 2, playing = true, at = 10_000)
+        sync.step(playing, player(), 10_000, 10_000) // Play
+        sync.step(playing, player(), 12_500, 12_500) // still paused: Play again
+        assertTrue(sync.step(playing, player(playing = true, position = 193_000), 13_000, 13_000).none { it is WatchAction.Report })
+    }
+
+    @Test
     fun `loading again in the middle makes the other phone wait`() {
         val sync = WatchSync()
         val playing = session(rev = 2, playing = true, at = 10_000)
