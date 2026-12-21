@@ -39,6 +39,8 @@ services:
       # Push notifications to the Android app (internal/push).
       FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
       GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
+      # Watch together: finding the video someone opened in YouTube (internal/watch).
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
       # The places' map on the web page (Maps JavaScript API, restricted to this site).
       GOOGLE_MAPS_BROWSER_KEY: ${GOOGLE_MAPS_BROWSER_KEY:-}
       LOCATE_PLACES: ${LOCATE_PLACES:-true}
