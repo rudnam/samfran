@@ -25,7 +25,6 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.rudnam.samfran.core.data.NowPlaying
 import com.rudnam.samfran.core.data.WatchPlayer
 import com.rudnam.samfran.core.data.WatchRepository
 import com.rudnam.samfran.core.model.PlayerSnapshot
@@ -378,16 +377,6 @@ class AndroidWatchPlayer @Inject constructor(@ApplicationContext private val con
         runCatching { context.startActivity(i) }.onFailure {
             runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
-    }
-
-    override fun nowPlaying(): NowPlaying? {
-        if (!control.value) return null
-        val manager = context.getSystemService(MediaSessionManager::class.java)
-        val youtube = runCatching { manager.getActiveSessions(ComponentName(context, YouTubeListener::class.java)) }.getOrNull()
-            ?.firstOrNull { it.packageName == YouTube.PACKAGE } ?: return null
-        val snap = WatchService.snapshot(youtube)
-        val title = snap.title ?: return null
-        return NowPlaying(title, snap.positionMs)
     }
 
     override fun begin() {

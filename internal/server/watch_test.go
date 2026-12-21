@@ -94,6 +94,20 @@ func ids(q []watchItemJSON) string {
 	return strings.Join(out, " ")
 }
 
+func TestWatchVideo(t *testing.T) {
+	fran, _, _, _ := watchPair(t)
+	var v map[string]string
+	if code := fran.do("GET", "/api/watch/video/aaaaaaaaaaa", nil, &v); code != 200 || v["title"] != "Video aaaaaaaaaaa" || v["channel"] != "Channel" {
+		t.Fatalf("video: %d %v", code, v)
+	}
+	if code := fran.do("GET", "/api/watch/video/privateVid1", nil, &v); code != 200 || v["title"] != "" {
+		t.Fatalf("private video: %d %v", code, v)
+	}
+	if code := fran.do("GET", "/api/watch/video/short", nil, nil); code != 400 {
+		t.Fatalf("bad id: %d", code)
+	}
+}
+
 func TestWatchQueue(t *testing.T) {
 	fran, sam, _, ts := watchPair(t)
 	var st watchStateJSON

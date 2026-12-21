@@ -46,6 +46,7 @@ import com.rudnam.samfran.core.network.model.NetworkWatchControl
 import com.rudnam.samfran.core.network.model.NetworkWatchReady
 import com.rudnam.samfran.core.network.model.NetworkWatchSeq
 import com.rudnam.samfran.core.network.model.NetworkWatchStart
+import com.rudnam.samfran.core.network.model.NetworkSharedVideo
 import com.rudnam.samfran.core.network.model.NetworkWatchState
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
@@ -202,6 +203,7 @@ internal interface SamFranApi {
     @HTTP(method = "DELETE", path = "api/push/token", hasBody = true) suspend fun forgetPushToken(@Body body: NetworkPushToken): Response<Unit>
 
     @GET("api/watch") suspend fun watch(): NetworkWatchState
+    @GET("api/watch/video/{id}") suspend fun watchVideo(@Path("id") id: String): NetworkSharedVideo
     @POST("api/watch/start") suspend fun watchStart(@Body body: NetworkWatchStart): NetworkWatchState
     @POST("api/watch/join") suspend fun watchJoin(): NetworkWatchState
     @POST("api/watch/decline") suspend fun watchDecline(): NetworkWatchState
@@ -363,6 +365,7 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     suspend fun forgetPushToken(token: String) = call { api.forgetPushToken(NetworkPushToken(token)).orThrow() }
 
     suspend fun watch() = call { api.watch() }
+    suspend fun watchVideo(id: String) = call { api.watchVideo(id) }
     suspend fun watchStart(videoId: String, positionMs: Long) = call { api.watchStart(NetworkWatchStart(videoId = videoId, positionMs = positionMs)) }
     suspend fun watchStartQueued(queueId: Long) = call { api.watchStart(NetworkWatchStart(queueId = queueId)) }
     suspend fun watchJoin() = call { api.watchJoin() }

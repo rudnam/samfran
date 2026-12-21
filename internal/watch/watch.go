@@ -109,6 +109,7 @@ func NewHandler(conn *sql.DB, spaces *space.Store) *Handler {
 func (h *Handler) Register(mux *http.ServeMux, requireSpace func(http.Handler) http.Handler) {
 	route := func(pattern string, f httpx.HandlerFunc) { mux.Handle(pattern, requireSpace(f)) }
 	route("GET /api/watch", h.get)
+	route("GET /api/watch/video/{id}", h.video)
 	mux.Handle("GET /api/watch/events", requireSpace(http.HandlerFunc(h.events)))
 	route("POST /api/watch/start", h.start)
 	route("POST /api/watch/join", h.join)
@@ -376,6 +377,19 @@ func (h *Handler) next(w http.ResponseWriter, r *http.Request) error {
 		h.hub.changed(spaceID)
 	}
 	return h.writeState(w, r)
+}
+
+// video answers a video's title and channel, for the phone to name a video
+// shared from YouTube before it's watched or queued. Both are "" when YouTube
+// doesn't say (a private video).
+func (h *Handler) video(w http.ResponseWriter, r *http.Request) error {
+	id := r.PathValue("id")
+	if !videoID.MatchString(id) {
+		return httpx.Errorf(http.StatusBadRequest, "that isn't a YouTube video")
+	}
+	v := h.lookup(r.Context(), id)
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"video_id": v.ID, "title": v.Title, "channel": v.Channel})
+	return nil
 }
 
 // ---------- the queue ----------

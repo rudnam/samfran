@@ -53,6 +53,9 @@ data class WatchPerson(
     val ready: Boolean,
 )
 
+/** A video shared from YouTube, named before it's watched or queued; [title] and [channel] are "" when YouTube didn't say. */
+data class SharedVideo(val videoId: String, val title: String, val channel: String)
+
 data class QueueItem(
     val id: Long,
     val videoId: String,

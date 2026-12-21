@@ -207,8 +207,6 @@
     <string name="together_plays_next">It plays next.</string>
     <string name="together_after">It plays after %d in Up next.</string>
     <string name="together_add">Add to queue</string>
-    <string name="together_from_here">Where I am · %s</string>
-    <string name="together_from_start">From the start</string>
     <string name="together_watch_with">Watch with %s</string>
     <string name="together_save">Save to queue</string>
 </resources>
