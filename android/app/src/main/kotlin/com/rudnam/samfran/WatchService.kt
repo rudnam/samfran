@@ -379,6 +379,11 @@ class AndroidWatchPlayer @Inject constructor(@ApplicationContext private val con
         }
     }
 
+    override fun showYouTube() {
+        val i = context.packageManager.getLaunchIntentForPackage(YouTube.PACKAGE)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
+        runCatching { context.startActivity(i) }
+    }
+
     override fun begin() {
         runCatching { ContextCompat.startForegroundService(context, Intent(context, WatchService::class.java)) }
     }

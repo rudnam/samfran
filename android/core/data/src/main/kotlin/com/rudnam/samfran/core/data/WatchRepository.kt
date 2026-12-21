@@ -96,8 +96,12 @@ internal class ServerWatchRepository @Inject constructor(
         val s = n.asModel()
         // The answer left the server a moment ago: this is a little behind, never ahead.
         if (s.nowMs > 0) offset = s.nowMs - SystemClock.elapsedRealtime()
-        current.value = s
-        return s
+        // An answer and an event can cross: an older state of the same video doesn't replace a newer one.
+        val old = current.value?.session
+        val new = s.session
+        val stale = old != null && new != null && new.seq == old.seq && new.videoId == old.videoId && new.rev < old.rev
+        current.value = if (stale) s.copy(session = old) else s
+        return current.value ?: s
     }
 
     private suspend fun call(block: suspend () -> NetworkWatchState) = outcome(io) { take(block()) }
@@ -150,4 +154,7 @@ interface WatchPlayer {
 
     /** Keeps this phone's YouTube in step for as long as this person is in the session. */
     fun begin()
+
+    /** Brings YouTube to the front, as it is (the video she shared is still on it). */
+    fun showYouTube()
 }

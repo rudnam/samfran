@@ -158,17 +158,39 @@ class WatchSync {
     private var loaded = false
     private var readySent = false
     private var nextSent = false
-    private var commandedAt = Long.MIN_VALUE / 2
     private var bufferingSince = 0L
-    private var lastRev = -1L
+
+    /** The last command sent to YouTube, and what it should make the player do. */
+    private var commandedAt = Long.MIN_VALUE / 2
+    private var expectPlaying: Boolean? = null
+    private var seekedAt = Long.MIN_VALUE / 2
+    private var driftSeekedAt = Long.MIN_VALUE / 2
+
+    /** Plays sent that YouTube hasn't followed. */
+    private var playTries = 0
 
     /** The player at the last look, to tell her own taps from YouTube not following a command. */
     private var lastPlaying: Boolean? = null
     private var lastPosition = 0L
     private var lastLook = 0L
 
-    /** Plays sent that YouTube hasn't followed. */
-    private var playTries = 0
+    /** Where the session's video was at the last look while YouTube showed it, to tell its end from her opening another. */
+    private var ownPosition = 0L
+    private var ownDuration = 0L
+
+    /** The video's length: the longest YouTube has said while on it. Shorter than that is an ad playing. */
+    private var videoDuration = 0L
+
+    /** She played or paused it herself: what to, and when, until it's told or undone. */
+    private var tapTo: Boolean? = null
+    private var tapAt = 0L
+
+    /** A report sent and not yet back from the server: [reportedRev] is the session it was made against. */
+    private var reportedAt = Long.MIN_VALUE / 2
+    private var reportedRev = -1L
+
+    /** YouTube isn't on the video (an ad, or she opened another): the others were told to wait. */
+    private var away = false
 
     /**
      * [serverNowMs]: the server's clock now, as best this phone can tell;
@@ -177,6 +199,7 @@ class WatchSync {
     fun step(session: WatchSession, player: PlayerSnapshot?, serverNowMs: Long, nowMs: Long): List<WatchAction> {
         val out = mutableListOf<WatchAction>()
         val target = session.positionAt(serverNowMs)
+
         // What the player did since the last look.
         val was = lastPlaying
         val wasAt = lastPosition
@@ -186,29 +209,33 @@ class WatchSync {
             lastPosition = player.positionMs
             lastLook = nowMs
         }
+
         if (session.seq != seq) {
             seq = session.seq
-            playTries = 0
             loaded = false
             readySent = false
             nextSent = false
             bufferingSince = 0
+            playTries = 0
+            tapTo = null
+            away = false
+            ownPosition = 0
+            ownDuration = 0
+            videoDuration = 0
+            reportedAt = Long.MIN_VALUE / 2
             // Already showing it (she shared the video she's watching): no need to open it again.
             if (player != null && session.title.isNotEmpty() && sameTitle(player.title, session.title) && !player.stopped) {
                 loaded = true
                 readySent = true
                 command(nowMs)
-                if (player.playing && !session.playing) out += WatchAction.Pause
-                if (abs(player.positionMs - target) > SEEK_MS) out += WatchAction.Seek(target)
+                if (player.playing && !session.playing) pause(out)
+                if (abs(player.positionMs - target) > SEEK_MS) seek(out, target, nowMs)
                 out += WatchAction.Ready(seq, true)
-                return out
             } else {
-                openedAt = nowMs
+                open(out, session, target, nowMs)
                 titleAtOpen = player?.title
-                command(nowMs)
-                out += WatchAction.Open(session.videoId, target)
-                return out
             }
+            return out
         }
         if (player == null) return out
         val settling = nowMs - commandedAt < SETTLE_MS
@@ -217,39 +244,67 @@ class WatchSync {
             loaded = isLoaded(session, player, nowMs)
             if (!loaded) {
                 // Opened but YouTube hasn't shown it: open it again.
-                if (nowMs - openedAt > REOPEN_MS) {
-                    openedAt = nowMs
-                    command(nowMs)
-                    out += WatchAction.Open(session.videoId, target)
-                }
+                if (nowMs - openedAt > REOPEN_MS) open(out, session, target, nowMs)
                 return out
             }
             command(nowMs)
-            if (!session.playing && player.playing) out += WatchAction.Pause
-            if (abs(player.positionMs - target) > SEEK_MS) out += WatchAction.Seek(target)
+            if (!session.playing && player.playing) pause(out)
+            if (abs(player.positionMs - target) > SEEK_MS) seek(out, target, nowMs)
             out += WatchAction.Ready(seq, true)
             readySent = true
             return out
         }
 
-        // It ended: on to the next video (once).
-        // Closing the video isn't its end: only reaching it, or YouTube moving on to another.
-        val ended = (player.durationMs > 0 && player.positionMs >= player.durationMs - END_MS && !player.buffering) ||
-            (session.title.isNotEmpty() && player.title != null && !sameTitle(player.title, session.title))
-        if (ended && !settling) {
+        // Which video YouTube is on. Its name missing (between videos) says nothing.
+        if (player.title == null && session.title.isNotEmpty()) return out
+        val showing = session.title.isEmpty() || sameTitle(player.title, session.title)
+        if (showing && player.durationMs > videoDuration) videoDuration = player.durationMs
+        // An ad (Premium Lite has some): YouTube says the ad's length and where it is in the ad.
+        val inAd = showing && player.durationMs > 0 && videoDuration - player.durationMs > AD_GAP_MS
+        if (showing && !inAd) {
+            ownPosition = player.positionMs
+            ownDuration = player.durationMs
+        }
+
+        // It ended: reached its end, or YouTube's autoplay moved on from its end. On to the next video, once.
+        val reachedEnd = showing && !inAd && player.durationMs > 0 && player.positionMs >= player.durationMs - END_MS && !player.buffering
+        val autoplayed = !showing && ownDuration > 0 && ownPosition >= ownDuration - AUTOPLAY_MS
+        if ((reachedEnd || autoplayed) && !settling) {
             if (!nextSent && !session.finished) {
                 nextSent = true
                 out += WatchAction.Next(seq)
             }
-            if (player.playing && session.title.isNotEmpty() && !sameTitle(player.title, session.title)) {
-                // YouTube's autoplay moved on to a video of its own choosing.
+            if (autoplayed && player.playing) {
                 command(nowMs)
-                out += WatchAction.Pause
+                pause(out)
             }
             return out
         }
 
-        // Loading again in the middle: everyone waits until it's back.
+        // An ad, or another video she opened mid-way: the others wait for her, as for loading,
+        // and her YouTube is left alone until it's back on the video.
+        if (!showing || inAd) {
+            if (!away) {
+                away = true
+                tapTo = null
+                if (readySent) {
+                    readySent = false
+                    out += WatchAction.Ready(seq, false)
+                }
+            }
+            return out
+        }
+        if (away) {
+            // Back on it: ready again, and the jump back from the ad isn't taken as her move.
+            away = false
+            command(nowMs)
+            seekedAt = nowMs
+            readySent = true
+            out += WatchAction.Ready(seq, true)
+            return out
+        }
+
+        // Loading again in the middle: once it's long, everyone waits until it's back.
         if (player.buffering) {
             if (bufferingSince == 0L) bufferingSince = nowMs
             if (readySent && nowMs - bufferingSince > BUFFERING_MS) {
@@ -264,55 +319,90 @@ class WatchSync {
             out += WatchAction.Ready(seq, true)
         }
 
-        // Its person's own tap: told to the server, which tells the other phone. Only
-        // a change the player made by itself counts: one that hasn't followed a
-        // command (YouTube in the background, slow to play) is commanded again.
-        val newRev = session.rev != lastRev
-        lastRev = session.rev
-        if (!settling && !newRev && was != null) {
-            val toldPlaying = session.playing || session.waiting
-            val tapped = player.playing != was
-            if (tapped && player.playing != toldPlaying && !(session.waiting && !player.playing)) {
-                out += WatchAction.Report(seq, player.playing, player.positionMs)
-                command(nowMs)
-                return out
-            }
-            // Moved: further than playing since the last look could take it.
-            val played = if (was || player.playing) elapsed else 0
-            val moved = player.positionMs < wasAt - MOVED_MS || player.positionMs > wasAt + played + MOVED_MS
-            if (moved && abs(player.positionMs - target) > MOVED_MS) {
-                // Moving the video doesn't pause it, nor start it.
-                out += WatchAction.Report(seq, toldPlaying || player.playing, player.positionMs)
-                command(nowMs)
+        val toldPlaying = session.playing || session.waiting
+
+        // Her own play or pause: a change the player made that isn't the one just commanded.
+        // A pause is told once it has held a moment (scrubbing pauses for an instant).
+        if (was != null && player.playing != was && !(settling && expectPlaying == player.playing)) {
+            tapTo = player.playing
+            tapAt = nowMs
+        }
+        tapTo?.let { to ->
+            if (to != player.playing || to == toldPlaying || (session.waiting && !to)) {
+                tapTo = null
+            } else if (to || nowMs - tapAt >= PAUSE_HOLD_MS) {
+                tapTo = null
+                report(out, session, to, player.positionMs, nowMs)
                 return out
             }
         }
 
-        // Follow the session (YouTube is still taking the last command while settling).
-        if (settling) return out
+        // Her own move (a double tap, the bar): further than playing since the last look could take it.
+        val played = if (was == true || player.playing) elapsed else 0
+        val moved = was != null && nowMs - seekedAt >= SETTLE_MS &&
+            (player.positionMs < wasAt - MOVED_MS || player.positionMs > wasAt + played + MOVED_MS)
+        if (moved) {
+            // Moving the video doesn't pause it, nor start it.
+            report(out, session, (!session.paused && !session.finished) || player.playing, player.positionMs, nowMs)
+            return out
+        }
+
+        // Follow the session: not while YouTube is still taking the last command, a pause of hers
+        // is being held, or the server hasn't yet answered what she did.
+        val reportPending = nowMs - reportedAt < REPORT_WAIT_MS && session.rev == reportedRev
+        if (settling || tapTo != null || reportPending) return out
         if (session.playing && !player.playing) {
             command(nowMs)
             if (++playTries > PLAY_TRIES) {
                 // YouTube isn't taking Play (in the background): open the video, which brings it to the front.
                 playTries = 0
-                out += WatchAction.Open(session.videoId, target)
+                open(out, session, target, nowMs)
                 return out
             }
+            expectPlaying = true
             out += WatchAction.Play
         } else if (!session.playing && player.playing) {
             command(nowMs)
-            out += WatchAction.Pause
+            pause(out)
         }
         if (session.playing == player.playing) playTries = 0
-        if (abs(player.positionMs - target) > SEEK_MS) {
+        // Far off (the other person moved it): at once. A little (drift): now and then, as
+        // YouTube lands where it can, which may never be closer than this.
+        val off = abs(player.positionMs - target)
+        if (off > MOVED_MS || (off > SEEK_MS && nowMs - driftSeekedAt >= DRIFT_EVERY_MS)) {
+            if (off <= MOVED_MS) driftSeekedAt = nowMs
             command(nowMs)
-            out += WatchAction.Seek(target)
+            seek(out, target, nowMs)
         }
         return out
     }
 
     private fun command(nowMs: Long) {
         commandedAt = nowMs
+    }
+
+    private fun pause(out: MutableList<WatchAction>) {
+        expectPlaying = false
+        out += WatchAction.Pause
+    }
+
+    private fun seek(out: MutableList<WatchAction>, positionMs: Long, nowMs: Long) {
+        seekedAt = nowMs
+        out += WatchAction.Seek(positionMs)
+    }
+
+    private fun open(out: MutableList<WatchAction>, session: WatchSession, positionMs: Long, nowMs: Long) {
+        openedAt = nowMs
+        seekedAt = nowMs
+        expectPlaying = null
+        command(nowMs)
+        out += WatchAction.Open(session.videoId, positionMs)
+    }
+
+    private fun report(out: MutableList<WatchAction>, session: WatchSession, playing: Boolean, positionMs: Long, nowMs: Long) {
+        reportedAt = nowMs
+        reportedRev = session.rev
+        out += WatchAction.Report(seq, playing, positionMs)
     }
 
     /** YouTube shows the video: its title, or (when YouTube didn't say what it's called) a new one since opening. */
@@ -332,14 +422,29 @@ class WatchSync {
         /** How long after a command YouTube's changes are taken as its doing. */
         const val SETTLE_MS = 2_000L
 
-        /** How long loading again lasts before the other phone waits for it. */
-        const val BUFFERING_MS = 1_000L
+        /** How long loading again lasts before the other phone waits for it (a seek loads for a moment). */
+        const val BUFFERING_MS = 3_000L
 
         /** How long YouTube may take to show a video before it's opened again. */
         const val REOPEN_MS = 20_000L
 
         /** Plays sent before the video is opened again instead. */
         const val PLAY_TRIES = 2
+
+        /** How long her pause must hold before it's told (scrubbing pauses for an instant). */
+        const val PAUSE_HOLD_MS = 600L
+
+        /** How long to wait for the server's answer to what she did before following it again. */
+        const val REPORT_WAIT_MS = 3_000L
+
+        /** How often a small drift is corrected. */
+        const val DRIFT_EVERY_MS = 8_000L
+
+        /** How close to its end the video was for YouTube moving on to count as autoplay. */
+        const val AUTOPLAY_MS = 20_000L
+
+        /** How much shorter than the video YouTube's length must be to be an ad. */
+        const val AD_GAP_MS = 2_000L
 
         /** How close to the end counts as the end. */
         const val END_MS = 1_000L

@@ -121,6 +121,8 @@ class WatchViewModel @Inject constructor(
         run({ watch.start(id, 0) }) {
             local.update { it.copy(shared = null) }
             player.begin()
+            // Back to YouTube, where it plays: left behind SamFran, YouTube may not take Play.
+            player.showYouTube()
         }
     }
 
