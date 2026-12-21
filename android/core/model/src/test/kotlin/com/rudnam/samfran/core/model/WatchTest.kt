@@ -265,6 +265,27 @@ class WatchSyncTest {
     }
 
     @Test
+    fun `YouTube's translated title is learnt, and followed`() {
+        val sync = WatchSync()
+        assertEquals(listOf(WatchAction.Open("abcdefghijk", 190_000)), sync.step(session(), player(title = "Something else"), 0, 0))
+        // YouTube shows the video under the phone's language.
+        val actions = sync.step(session(), player(title = "夜行列車", playing = true, position = 190_000), 0, 3_000)
+        assertEquals(listOf(WatchAction.Pause, WatchAction.Ready(1, true)), actions)
+        val playing = session(rev = 2, playing = true, at = 4_000)
+        assertEquals(listOf(WatchAction.Play), sync.step(playing, player(title = "夜行列車", position = 190_000), 4_000, 6_000))
+        // Under that title it's the video, not another she opened.
+        assertTrue(sync.step(playing, player(title = "夜行列車", playing = true, position = 194_000), 8_000, 10_000).none { it is WatchAction.Ready })
+    }
+
+    @Test
+    fun `the same video already on YouTube under another title is taken where it was opened`() {
+        val sync = WatchSync()
+        sync.step(session(), player(title = "夜行列車", position = 50_000), 0, 0) // Open
+        assertEquals(emptyList<WatchAction>(), sync.step(session(), player(title = "夜行列車", position = 50_000), 0, 3_000))
+        assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(session(), player(title = "夜行列車", position = 190_000), 0, 4_000))
+    }
+
+    @Test
     fun `waiting for someone, she isn't playing alone`() {
         val s = session(rev = 2, playing = false, paused = false)
         val sync = WatchSync()

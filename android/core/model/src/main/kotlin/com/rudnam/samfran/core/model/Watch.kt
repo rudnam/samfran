@@ -155,6 +155,13 @@ class WatchSync {
     private var seq = 0L
     private var openedAt = 0L
     private var titleAtOpen: String? = null
+
+    /**
+     * What this phone's YouTube calls the video: learnt once it shows it, as
+     * YouTube may show a title translated to the phone's language, not the
+     * one the server looked up.
+     */
+    private var localTitle: String? = null
     private var loaded = false
     private var readySent = false
     private var nextSent = false
@@ -222,10 +229,12 @@ class WatchSync {
             ownPosition = 0
             ownDuration = 0
             videoDuration = 0
+            localTitle = null
             reportedAt = Long.MIN_VALUE / 2
             // Already showing it (she shared the video she's watching): no need to open it again.
             if (player != null && session.title.isNotEmpty() && sameTitle(player.title, session.title) && !player.stopped) {
                 loaded = true
+                localTitle = player.title
                 readySent = true
                 command(nowMs)
                 if (player.playing && !session.playing) pause(out)
@@ -241,7 +250,7 @@ class WatchSync {
         val settling = nowMs - commandedAt < SETTLE_MS
 
         if (!loaded) {
-            loaded = isLoaded(session, player, nowMs)
+            loaded = isLoaded(session, player, target, nowMs)
             if (!loaded) {
                 // Opened but YouTube hasn't shown it: open it again.
                 if (nowMs - openedAt > REOPEN_MS) open(out, session, target, nowMs)
@@ -256,8 +265,8 @@ class WatchSync {
         }
 
         // Which video YouTube is on. Its name missing (between videos) says nothing.
-        if (player.title == null && session.title.isNotEmpty()) return out
-        val showing = session.title.isEmpty() || sameTitle(player.title, session.title)
+        if (player.title == null) return out
+        val showing = sameTitle(player.title, localTitle ?: session.title)
         if (showing && player.durationMs > videoDuration) videoDuration = player.durationMs
         // An ad (Premium Lite has some): YouTube says the ad's length and where it is in the ad.
         val inAd = showing && player.durationMs > 0 && videoDuration - player.durationMs > AD_GAP_MS
@@ -323,7 +332,9 @@ class WatchSync {
 
         // Her own play or pause: a change the player made that isn't the one just commanded.
         // A pause is told once it has held a moment (scrubbing pauses for an instant).
-        if (was != null && player.playing != was && !(settling && expectPlaying == player.playing)) {
+        // YouTube following the last play or pause sent, however slowly, isn't hers.
+        val followed = expectPlaying == player.playing && nowMs - commandedAt < EXPECT_MS
+        if (was != null && player.playing != was && !followed) {
             tapTo = player.playing
             tapAt = nowMs
         }
@@ -405,11 +416,21 @@ class WatchSync {
         out += WatchAction.Report(seq, playing, positionMs)
     }
 
-    /** YouTube shows the video: its title, or (when YouTube didn't say what it's called) a new one since opening. */
-    private fun isLoaded(session: WatchSession, player: PlayerSnapshot, nowMs: Long): Boolean {
-        if (player.buffering || player.stopped) return false
-        if (session.title.isNotEmpty()) return sameTitle(player.title, session.title)
-        return player.title != null && player.title != titleAtOpen && nowMs - openedAt > SETTLE_MS
+    /**
+     * YouTube shows the video since it was opened: under the title the server
+     * looked up, or, a moment on, under another (translated, or the server
+     * didn't know it): a new one since opening, or the one it had already
+     * (the same video) where it was opened.
+     */
+    private fun isLoaded(session: WatchSession, player: PlayerSnapshot, target: Long, nowMs: Long): Boolean {
+        val title = player.title
+        if (player.buffering || player.stopped || title == null) return false
+        val settled = nowMs - openedAt > SETTLE_MS
+        val shows = sameTitle(title, session.title) ||
+            (settled && title != titleAtOpen) ||
+            (settled && abs(player.positionMs - target) < OPENED_NEAR_MS)
+        if (shows) localTitle = title
+        return shows
     }
 
     companion object {
@@ -431,6 +452,9 @@ class WatchSync {
         /** Plays sent before the video is opened again instead. */
         const val PLAY_TRIES = 2
 
+        /** How long after a play or pause sent YouTube doing just that is taken as following it. */
+        const val EXPECT_MS = 5_000L
+
         /** How long her pause must hold before it's told (scrubbing pauses for an instant). */
         const val PAUSE_HOLD_MS = 600L
 
@@ -445,6 +469,9 @@ class WatchSync {
 
         /** How much shorter than the video YouTube's length must be to be an ad. */
         const val AD_GAP_MS = 2_000L
+
+        /** How near where it was opened a video already on YouTube must be to be the one opened. */
+        const val OPENED_NEAR_MS = 10_000L
 
         /** How close to the end counts as the end. */
         const val END_MS = 1_000L
