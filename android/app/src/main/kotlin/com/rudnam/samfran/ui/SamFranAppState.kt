@@ -19,6 +19,7 @@ import com.rudnam.samfran.feature.shifts.navigation.ShiftsRoute
 import com.rudnam.samfran.feature.signin.navigation.SignInRoute
 import com.rudnam.samfran.feature.us.navigation.LocksRoute
 import com.rudnam.samfran.feature.us.navigation.UsRoute
+import com.rudnam.samfran.feature.us.navigation.WatchRoute
 
 /** The four tabs, as on the website. */
 enum class TopLevelDestination(@StringRes val label: Int, val icon: String, val route: Any) {
@@ -35,7 +36,7 @@ fun TopLevelDestination.shownWith(features: Features) = when (this) {
     else -> true
 }
 
-/** What opens a page from outside the app: its notifications and widgets, and a place shared from Google Maps. */
+/** What opens a page from outside the app: its notifications and widgets, a place shared from Google Maps, and a video shared from YouTube. */
 sealed interface AppLink {
     /** The Bus tab; [start]: from "Start bus alarm?", which starts the trip. */
     /** [start] the trip (to [stop], by id, when given), or [pick] which stop first. */
@@ -50,6 +51,9 @@ sealed interface AppLink {
 
     /** Add a place, filled in with text shared from Maps. */
     data class AddPlace(val shared: String) : AppLink
+
+    /** Us › Watch together: [share], a video shared from YouTube; [join], an invitation's Join. */
+    data class Watch(val share: String? = null, val join: Boolean = false) : AppLink
 }
 
 /** The link opens something the space uses (a widget can outlast its feature). */
@@ -94,6 +98,13 @@ class SamFranAppState(val navController: NavHostController) {
             }
             AppLink.Shifts -> navigateToTab(TopLevelDestination.Shifts)
             is AppLink.AddPlace -> navController.navigate(PlaceFormRoute(shared = link.shared))
+            is AppLink.Watch -> {
+                navigateToTab(TopLevelDestination.Us)
+                navController.navigate(WatchRoute(share = link.share, join = link.join)) {
+                    // A second share or Join replaces the page rather than stacking another.
+                    popUpTo<WatchRoute> { inclusive = true }
+                }
+            }
         }
     }
 

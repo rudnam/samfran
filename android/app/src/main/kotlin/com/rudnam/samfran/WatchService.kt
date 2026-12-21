@@ -1,0 +1,402 @@
+package com.rudnam.samfran
+
+import android.app.ActivityManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.rudnam.samfran.core.data.NowPlaying
+import com.rudnam.samfran.core.data.WatchPlayer
+import com.rudnam.samfran.core.data.WatchRepository
+import com.rudnam.samfran.core.model.PlayerSnapshot
+import com.rudnam.samfran.core.model.WatchAction
+import com.rudnam.samfran.core.model.WatchSession
+import com.rudnam.samfran.core.model.WatchState
+import com.rudnam.samfran.core.model.WatchSync
+import com.rudnam.samfran.core.model.YouTube
+import com.rudnam.samfran.core.model.formatPlayTime
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Watch together: while this person is in the session, a foreground service
+ * (its notification shows what's playing) keeps this phone's YouTube in step
+ * with it. It reads and steers YouTube through YouTube's media session, which
+ * Android lets an app with notification access do ([YouTubeListener]), and
+ * leaves the deciding to [WatchSync]. It hears the session from the server's
+ * stream ([WatchRepository.live]) and looks again every second. It stops by
+ * itself when this person leaves or the session ends.
+ */
+@AndroidEntryPoint
+class WatchService : Service() {
+    @Inject lateinit var watch: WatchRepository
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val sync = WatchSync()
+    private var running = false
+    private var foreground = false
+    private var controller: MediaController? = null
+    private var sessions: MediaSessionManager? = null
+
+    /** The video asked to be opened by a tap, when it couldn't open by itself. */
+    private var askedToOpen = 0L
+
+    private val callback = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) = tick()
+        override fun onMetadataChanged(metadata: MediaMetadata?) = tick()
+        override fun onSessionDestroyed() {
+            controller?.unregisterCallback(this)
+            controller = null
+        }
+    }
+
+    private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { list -> attach(list.orEmpty()) }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!foreground) {
+            val n = notification(watch.state.value)
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTIFICATION, n)
+            foreground = true
+        }
+        if (!running) {
+            running = true
+            listen()
+            // The stream keeps the state fresh; every answer updates it too.
+            scope.launch { watch.live.collect { tick() } }
+            scope.launch {
+                while (isActive) {
+                    tick()
+                    delay(1_000)
+                }
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun listen() {
+        val manager = getSystemService(MediaSessionManager::class.java)
+        val component = ComponentName(this, YouTubeListener::class.java)
+        try {
+            manager.addOnActiveSessionsChangedListener(sessionsChanged, component, Handler(Looper.getMainLooper()))
+            attach(manager.getActiveSessions(component))
+            sessions = manager
+        } catch (e: SecurityException) {
+            // No notification access: YouTube opens at the right place, but isn't kept in step.
+        }
+    }
+
+    private fun attach(list: List<MediaController>) {
+        val youtube = list.firstOrNull { it.packageName == YouTube.PACKAGE }
+        if (youtube?.sessionToken == controller?.sessionToken) return
+        controller?.unregisterCallback(callback)
+        controller = youtube
+        youtube?.registerCallback(callback, Handler(Looper.getMainLooper()))
+        tick()
+    }
+
+    private fun tick() {
+        val state = watch.state.value
+        val s = state?.session
+        if (s == null || s.me?.joined != true) {
+            stopSelf()
+            return
+        }
+        val actions = sync.step(s, controller?.let(::snapshot), watch.serverNow(), SystemClock.elapsedRealtime())
+        actions.forEach { perform(it, s) }
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(state))
+    }
+
+    private fun perform(action: WatchAction, s: WatchSession) {
+        val controls = controller?.transportControls
+        when (action) {
+            is WatchAction.Open -> open(action.videoId, action.positionMs, s)
+            WatchAction.Play -> controls?.play()
+            WatchAction.Pause -> controls?.pause()
+            is WatchAction.Seek -> controls?.seekTo(action.positionMs)
+            is WatchAction.Report -> scope.launch { watch.control(action.seq, action.playing, action.positionMs) }
+            is WatchAction.Ready -> scope.launch { watch.ready(action.seq, action.ready) }
+            is WatchAction.Next -> scope.launch { watch.next(action.seq) }
+        }
+    }
+
+    /**
+     * Opens the video in YouTube. Android lets an app in the background open
+     * another app's screen only with "display over other apps"; without it,
+     * a notification asks for a tap.
+     */
+    private fun open(videoId: String, positionMs: Long, s: WatchSession) {
+        val intent = youtube(videoId, positionMs)
+        if (inFront() || Settings.canDrawOverlays(this)) {
+            runCatching { startActivity(intent) }
+            return
+        }
+        if (askedToOpen == s.seq) return
+        askedToOpen = s.seq
+        ensureChannels(this)
+        val tap = PendingIntent.getActivity(this, 60, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(this, CHANNEL_INVITES)
+            .setSmallIcon(R.drawable.ic_stat_bear)
+            .setContentTitle(getString(R.string.watch_tap_to_play, s.title.ifEmpty { getString(R.string.watch_youtube_video) }))
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_RECOMMENDATION)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(TAP_NOTIFICATION, n)
+    }
+
+    private fun inFront(): Boolean {
+        val info = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(info)
+        return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
+
+    private fun notification(state: WatchState?): Notification {
+        ensureChannels(this)
+        val s = state?.session
+        val partner = s?.partner?.name.orEmpty()
+        val video = s?.title?.ifEmpty { getString(R.string.watch_youtube_video) }.orEmpty()
+        val waitingForPartner = s?.waitingFor?.any { !it.me } == true
+        val title = when {
+            s == null -> getString(R.string.watch_title_alone)
+            waitingForPartner -> getString(R.string.watch_waiting_for, partner)
+            partner.isNotEmpty() -> getString(R.string.watch_with, partner)
+            else -> getString(R.string.watch_title_alone)
+        }
+        val body = when {
+            s == null -> ""
+            waitingForPartner && s.partner?.invited == true -> getString(R.string.watch_asked_to_join, partner)
+            waitingForPartner -> getString(R.string.watch_partner_loading, partner, formatPlayTime(s.positionMs))
+            else -> video
+        }
+        val next = state?.queue?.firstOrNull()?.let { getString(R.string.watch_next, it.title.ifEmpty { getString(R.string.watch_youtube_video) }) }
+        val text = listOfNotNull(body.ifEmpty { null }, next).joinToString("\n")
+        val b = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_bear)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setContentIntent(ShiftPrompt.open(this, 61, "watch"))
+        controller?.let { c ->
+            val duration = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0
+            if (s != null && duration > 0 && !waitingForPartner) b.setProgress(duration.toInt(), s.positionAt(watch.serverNow()).coerceIn(0, duration).toInt(), false)
+        }
+        if (s != null && state.queue.isNotEmpty()) {
+            b.addAction(Notification.Action.Builder(null, getString(R.string.watch_skip), WatchActionReceiver.intent(this, WatchActionReceiver.SKIP, s.seq)).build())
+        }
+        b.addAction(Notification.Action.Builder(null, getString(R.string.watch_leave), WatchActionReceiver.intent(this, WatchActionReceiver.LEAVE, 0)).build())
+        return b.build()
+    }
+
+    override fun onDestroy() {
+        controller?.unregisterCallback(callback)
+        sessions?.removeOnActiveSessionsChangedListener(sessionsChanged)
+        scope.cancel()
+        getSystemService(NotificationManager::class.java).cancel(TAP_NOTIFICATION)
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val NOTIFICATION = 7_401
+        private const val TAP_NOTIFICATION = 7_402
+        const val INVITE_NOTIFICATION = 7_403
+        const val CHANNEL = "watch"
+        const val CHANNEL_INVITES = "watch_invites"
+
+        fun ensureChannels(c: Context) {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel_watch), NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_INVITES, c.getString(R.string.channel_watch_invites), NotificationManager.IMPORTANCE_HIGH))
+        }
+
+        fun youtube(videoId: String, positionMs: Long): Intent =
+            Intent(Intent.ACTION_VIEW, Uri.parse(YouTube.watchUrl(videoId, positionMs)))
+                .setPackage(YouTube.PACKAGE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** What YouTube's player says now. */
+        fun snapshot(c: MediaController): PlayerSnapshot {
+            val st = c.playbackState
+            val md = c.metadata
+            val state = st?.state ?: PlaybackState.STATE_NONE
+            val playing = state == PlaybackState.STATE_PLAYING
+            val position = when {
+                st == null -> 0L
+                playing -> st.position + ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+                else -> st.position
+            }
+            return PlayerSnapshot(
+                title = md?.getString(MediaMetadata.METADATA_KEY_TITLE),
+                playing = playing,
+                buffering = state == PlaybackState.STATE_BUFFERING || state == PlaybackState.STATE_CONNECTING,
+                stopped = state == PlaybackState.STATE_STOPPED || state == PlaybackState.STATE_NONE || state == PlaybackState.STATE_ERROR,
+                positionMs = position.coerceAtLeast(0),
+                durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0) ?: 0,
+            )
+        }
+    }
+}
+
+/**
+ * Notification access, which Android asks for to let an app see and steer
+ * other apps' players (YouTube's). It reads no notifications.
+ */
+class YouTubeListener : NotificationListenerService()
+
+/** Skip and Leave on the session's notification, and Not now on an invitation. */
+@AndroidEntryPoint
+class WatchActionReceiver : BroadcastReceiver() {
+    @Inject lateinit var watch: WatchRepository
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                when (intent.action) {
+                    SKIP -> watch.next(intent.getLongExtra(EXTRA_SEQ, 0))
+                    LEAVE -> watch.leave()
+                    DECLINE -> {
+                        context.getSystemService(NotificationManager::class.java).cancel(WatchService.INVITE_NOTIFICATION)
+                        watch.decline()
+                    }
+                }
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    companion object {
+        const val SKIP = "com.rudnam.samfran.watch.SKIP"
+        const val LEAVE = "com.rudnam.samfran.watch.LEAVE"
+        const val DECLINE = "com.rudnam.samfran.watch.DECLINE"
+        private const val EXTRA_SEQ = "seq"
+
+        fun intent(c: Context, action: String, seq: Long): PendingIntent = PendingIntent.getBroadcast(
+            c, action.hashCode(),
+            Intent(c, WatchActionReceiver::class.java).setAction(action).putExtra(EXTRA_SEQ, seq),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+}
+
+/** The other person asks to watch together (push type watch_invite). */
+object WatchNotifications {
+    fun invite(c: Context, data: Map<String, String>) {
+        WatchService.ensureChannels(c)
+        val who = data["who"].orEmpty()
+        val title = data["title"].orEmpty().ifEmpty { c.getString(R.string.watch_youtube_video) }
+        val position = data["position_ms"]?.toLongOrNull() ?: 0
+        val text = if (position > 0) c.getString(R.string.watch_invite_from, title, formatPlayTime(position)) else title
+        val n = Notification.Builder(c, WatchService.CHANNEL_INVITES)
+            .setSmallIcon(R.drawable.ic_stat_bear)
+            .setContentTitle(c.getString(R.string.watch_invite, who))
+            .setContentText(text)
+            .setCategory(Notification.CATEGORY_SOCIAL)
+            .setAutoCancel(true)
+            // As long as the server waits for an answer (watch.InviteFor).
+            .setTimeoutAfter(2 * 60 * 1000L)
+            .setContentIntent(ShiftPrompt.open(c, 62, "watch?join=1"))
+            .addAction(Notification.Action.Builder(null, c.getString(R.string.watch_join), ShiftPrompt.open(c, 62, "watch?join=1")).build())
+            .addAction(Notification.Action.Builder(null, c.getString(R.string.watch_not_now), WatchActionReceiver.intent(c, WatchActionReceiver.DECLINE, 0)).build())
+            .build()
+        c.getSystemService(NotificationManager::class.java).notify(WatchService.INVITE_NOTIFICATION, n)
+    }
+}
+
+@Singleton
+class AndroidWatchPlayer @Inject constructor(@ApplicationContext private val context: Context) : WatchPlayer {
+    private val control = MutableStateFlow(false)
+    private val overlay = MutableStateFlow(false)
+    override val canControl: StateFlow<Boolean> = control
+    override val canOpen: StateFlow<Boolean> = overlay
+
+    init {
+        check()
+    }
+
+    override fun check() {
+        control.value = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+        overlay.value = Settings.canDrawOverlays(context)
+    }
+
+    override fun openControlSettings() {
+        val component = ComponentName(context, YouTubeListener::class.java).flattenToString()
+        val detail = if (Build.VERSION.SDK_INT >= 30) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component)
+        } else {
+            null
+        }
+        val list = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        // Some phones don't have the page for one app: the list instead.
+        runCatching { context.startActivity((detail ?: list).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
+            runCatching { context.startActivity(list.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+
+    override fun openOverlaySettings() {
+        val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(i) }.onFailure {
+            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+
+    override fun nowPlaying(): NowPlaying? {
+        if (!control.value) return null
+        val manager = context.getSystemService(MediaSessionManager::class.java)
+        val youtube = runCatching { manager.getActiveSessions(ComponentName(context, YouTubeListener::class.java)) }.getOrNull()
+            ?.firstOrNull { it.packageName == YouTube.PACKAGE } ?: return null
+        val snap = WatchService.snapshot(youtube)
+        val title = snap.title ?: return null
+        return NowPlaying(title, snap.positionMs)
+    }
+
+    override fun begin() {
+        runCatching { ContextCompat.startForegroundService(context, Intent(context, WatchService::class.java)) }
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface WatchModule {
+    @Binds fun watchPlayer(impl: AndroidWatchPlayer): WatchPlayer
+}

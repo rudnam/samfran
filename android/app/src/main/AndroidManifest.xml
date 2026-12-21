@@ -107,6 +107,30 @@
                 android:value="Covers the apps the user chose to lock until their partner allows them to be opened. It reads which app is in the foreground (usage access) while the screen is on." />
         </service>
 
+        <!-- Watch together: keeps this phone's YouTube in step while this person is in the session. -->
+        <service
+            android:name=".WatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the YouTube app playing in step with the user's partner's phone while they watch a video together: it plays, pauses and moves the video as the other phone does, while YouTube is in front." />
+        </service>
+
+        <!-- Notification access: what Android asks for to let the app see and steer YouTube's player. -->
+        <service
+            android:name=".YouTubeListener"
+            android:exported="true"
+            android:label="@string/channel_watch"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Skip and Leave on watching together's notification, and Not now on an invitation. -->
+        <receiver android:name=".WatchActionReceiver" android:exported="false" />
+
         <!-- Firebase Cloud Messaging: the other person asking to open a locked app, and answers. -->
         <service
             android:name=".PushService"

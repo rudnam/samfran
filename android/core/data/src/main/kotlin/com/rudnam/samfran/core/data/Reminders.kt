@@ -59,4 +59,5 @@ internal interface DataModule {
     @Binds fun activity(impl: OfflineFirstActivityRepository): ActivityRepository
     @Binds fun locks(impl: OfflineFirstLocksRepository): LocksRepository
     @Binds fun wrapped(impl: ServerWrappedRepository): WrappedRepository
+    @Binds fun watch(impl: ServerWatchRepository): WatchRepository
 }

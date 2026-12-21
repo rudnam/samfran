@@ -37,6 +37,8 @@ import javax.inject.Inject
  *   their locked apps, was stopped for a while, or hasn't checked in for a day.
  * - activity: the other person changed something you share; [ActivityJob.check]
  *   asks what and notifies it.
+ * - watch_invite: the other person wants to watch a video together, with
+ *   Join and Not now ([WatchNotifications]).
  */
 @AndroidEntryPoint
 class PushService : FirebaseMessagingService() {
@@ -62,6 +64,10 @@ class PushService : FirebaseMessagingService() {
             kotlinx.coroutines.runBlocking {
                 if (session.currentToken() != null) reminders.sync(now = true)
             }
+            return
+        }
+        if (data["type"] == "watch_invite") {
+            if (session.currentToken() != null) WatchNotifications.invite(this, data)
             return
         }
         if (data["type"] == "activity") {

@@ -30,6 +30,7 @@ import com.rudnam.samfran.core.data.PlayStoreUpdates
 import com.rudnam.samfran.core.datastore.Appearance
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.model.Shared
+import com.rudnam.samfran.core.model.YouTube
 import com.rudnam.samfran.core.ui.openWeb
 import com.rudnam.samfran.feature.shifts.SheetPhotos
 import com.rudnam.samfran.ui.AppLink
@@ -45,8 +46,8 @@ import javax.inject.Inject
  * The app's one activity. It draws edge to edge, keeps the splash screen
  * until the session is known, and routes what opens the app: Google sign-in
  * coming back (<package>://auth) to the sign-in page, its own notifications
- * and widgets (<package>://bus?start=1, ://us, ://shifts) and a place shared
- * from Google Maps to the app's navigation.
+ * and widgets (<package>://bus?start=1, ://us, ://shifts, ://watch), a place
+ * shared from Google Maps and a video shared from YouTube to the app's navigation.
  */
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -166,8 +167,15 @@ class MainActivity : AppCompatActivity() {
         val data = intent.data
         when {
             intent.action == Intent.ACTION_SEND -> {
-                Shared.fromIntent(intent.getStringExtra(Intent.EXTRA_TEXT), intent.getStringExtra(Intent.EXTRA_SUBJECT))?.let {
-                    links.trySend(AppLink.AddPlace(it))
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                // A video shared from YouTube is for watching together; anything else is a place.
+                val video = YouTube.videoId(text)
+                if (video != null) {
+                    links.trySend(AppLink.Watch(share = video))
+                } else {
+                    Shared.fromIntent(text, intent.getStringExtra(Intent.EXTRA_SUBJECT))?.let {
+                        links.trySend(AppLink.AddPlace(it))
+                    }
                 }
             }
             data?.scheme == packageName && data.host == "auth" ->
@@ -182,6 +190,12 @@ class MainActivity : AppCompatActivity() {
             data?.scheme == packageName && data.host == "us" -> links.trySend(AppLink.Us)
             data?.scheme == packageName && data.host == "locks" -> links.trySend(AppLink.Locks)
             data?.scheme == packageName && data.host == "shifts" -> links.trySend(AppLink.Shifts)
+            data?.scheme == packageName && data.host == "watch" -> {
+                if (data.getQueryParameter("join") != null) {
+                    getSystemService(android.app.NotificationManager::class.java).cancel(WatchService.INVITE_NOTIFICATION)
+                }
+                links.trySend(AppLink.Watch(join = data.getQueryParameter("join") != null))
+            }
             else -> return
         }
         // Handled: not again if the activity is remade.

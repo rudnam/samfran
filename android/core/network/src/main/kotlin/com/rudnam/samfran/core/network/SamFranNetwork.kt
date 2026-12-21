@@ -41,6 +41,12 @@ import com.rudnam.samfran.core.network.model.NetworkLockPage
 import com.rudnam.samfran.core.network.model.NetworkLockRequest
 import com.rudnam.samfran.core.network.model.NetworkPushToken
 import com.rudnam.samfran.core.network.model.NetworkCheckIn
+import com.rudnam.samfran.core.network.model.NetworkVideo
+import com.rudnam.samfran.core.network.model.NetworkWatchControl
+import com.rudnam.samfran.core.network.model.NetworkWatchReady
+import com.rudnam.samfran.core.network.model.NetworkWatchSeq
+import com.rudnam.samfran.core.network.model.NetworkWatchStart
+import com.rudnam.samfran.core.network.model.NetworkWatchState
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import java.io.InputStream
@@ -195,6 +201,18 @@ internal interface SamFranApi {
     @PUT("api/push/token") suspend fun savePushToken(@Body body: NetworkPushToken): Response<Unit>
     @HTTP(method = "DELETE", path = "api/push/token", hasBody = true) suspend fun forgetPushToken(@Body body: NetworkPushToken): Response<Unit>
 
+    @GET("api/watch") suspend fun watch(): NetworkWatchState
+    @POST("api/watch/start") suspend fun watchStart(@Body body: NetworkWatchStart): NetworkWatchState
+    @POST("api/watch/join") suspend fun watchJoin(): NetworkWatchState
+    @POST("api/watch/decline") suspend fun watchDecline(): NetworkWatchState
+    @POST("api/watch/leave") suspend fun watchLeave(): NetworkWatchState
+    @POST("api/watch/control") suspend fun watchControl(@Body body: NetworkWatchControl): NetworkWatchState
+    @POST("api/watch/ready") suspend fun watchReady(@Body body: NetworkWatchReady): NetworkWatchState
+    @POST("api/watch/next") suspend fun watchNext(@Body body: NetworkWatchSeq): NetworkWatchState
+    @POST("api/watch/queue") suspend fun queueAdd(@Body body: NetworkVideo): NetworkWatchState
+    @DELETE("api/watch/queue/{id}") suspend fun queueRemove(@Path("id") id: Long): NetworkWatchState
+    @POST("api/watch/queue/{id}/up") suspend fun queueUp(@Path("id") id: Long): NetworkWatchState
+
     @GET("api/mcp/tokens") suspend fun mcpTokens(): List<NetworkMcpToken>
     @DELETE("api/mcp/tokens/{id}") suspend fun deleteMcpToken(@Path("id") id: Long): Response<Unit>
 }
@@ -343,6 +361,19 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     suspend fun checkIn(body: NetworkCheckIn) = call { api.checkIn(body).orThrow() }
     suspend fun savePushToken(token: String) = call { api.savePushToken(NetworkPushToken(token)).orThrow() }
     suspend fun forgetPushToken(token: String) = call { api.forgetPushToken(NetworkPushToken(token)).orThrow() }
+
+    suspend fun watch() = call { api.watch() }
+    suspend fun watchStart(videoId: String, positionMs: Long) = call { api.watchStart(NetworkWatchStart(videoId = videoId, positionMs = positionMs)) }
+    suspend fun watchStartQueued(queueId: Long) = call { api.watchStart(NetworkWatchStart(queueId = queueId)) }
+    suspend fun watchJoin() = call { api.watchJoin() }
+    suspend fun watchDecline() = call { api.watchDecline() }
+    suspend fun watchLeave() = call { api.watchLeave() }
+    suspend fun watchControl(seq: Long, playing: Boolean, positionMs: Long) = call { api.watchControl(NetworkWatchControl(seq, playing, positionMs)) }
+    suspend fun watchReady(seq: Long, ready: Boolean) = call { api.watchReady(NetworkWatchReady(seq, ready)) }
+    suspend fun watchNext(seq: Long) = call { api.watchNext(NetworkWatchSeq(seq)) }
+    suspend fun queueAdd(videoId: String) = call { api.queueAdd(NetworkVideo(videoId)) }
+    suspend fun queueRemove(id: Long) = call { api.queueRemove(id) }
+    suspend fun queueUp(id: Long) = call { api.queueUp(id) }
 
     suspend fun mcpTokens() = call { api.mcpTokens() }
     suspend fun deleteMcpToken(id: Long) = call { api.deleteMcpToken(id).orThrow() }

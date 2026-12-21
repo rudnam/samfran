@@ -1,0 +1,82 @@
+package com.rudnam.samfran.core.network.model
+
+import com.rudnam.samfran.core.model.QueueItem
+import com.rudnam.samfran.core.model.WatchPerson
+import com.rudnam.samfran.core.model.WatchSession
+import com.rudnam.samfran.core.model.WatchState
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+// Watch together (internal/watch), as GET /api/watch, its events and its other routes answer.
+
+@Serializable
+data class NetworkWatchState(
+    val session: NetworkWatchSession? = null,
+    val queue: List<NetworkQueueItem> = emptyList(),
+    @SerialName("now_ms") val nowMs: Long = 0,
+)
+
+@Serializable
+data class NetworkWatchSession(
+    val seq: Long,
+    val rev: Long = 0,
+    @SerialName("video_id") val videoId: String,
+    val title: String = "",
+    val channel: String = "",
+    val playing: Boolean = false,
+    @SerialName("position_ms") val positionMs: Long = 0,
+    @SerialName("at_ms") val atMs: Long = 0,
+    val paused: Boolean = false,
+    val finished: Boolean = false,
+    @SerialName("started_by") val startedBy: String = "",
+    val people: List<NetworkWatchPerson> = emptyList(),
+)
+
+@Serializable
+data class NetworkWatchPerson(
+    val name: String = "",
+    val me: Boolean = false,
+    val joined: Boolean = false,
+    val invited: Boolean = false,
+    val ready: Boolean = false,
+)
+
+@Serializable
+data class NetworkQueueItem(
+    val id: Long,
+    @SerialName("video_id") val videoId: String,
+    val title: String = "",
+    val channel: String = "",
+    @SerialName("added_by") val addedBy: String = "",
+)
+
+@Serializable
+data class NetworkWatchStart(
+    @SerialName("video_id") val videoId: String? = null,
+    @SerialName("queue_id") val queueId: Long? = null,
+    @SerialName("position_ms") val positionMs: Long = 0,
+)
+
+@Serializable
+data class NetworkWatchControl(val seq: Long, val playing: Boolean, @SerialName("position_ms") val positionMs: Long)
+
+@Serializable
+data class NetworkWatchReady(val seq: Long, val ready: Boolean)
+
+@Serializable
+data class NetworkWatchSeq(val seq: Long)
+
+@Serializable
+data class NetworkVideo(@SerialName("video_id") val videoId: String)
+
+fun NetworkWatchState.asModel() = WatchState(
+    session = session?.let { s ->
+        WatchSession(
+            seq = s.seq, rev = s.rev, videoId = s.videoId, title = s.title, channel = s.channel, playing = s.playing,
+            positionMs = s.positionMs, atMs = s.atMs, paused = s.paused, finished = s.finished, startedBy = s.startedBy,
+            people = s.people.map { WatchPerson(it.name, it.me, it.joined, it.invited, it.ready) },
+        )
+    },
+    queue = queue.map { QueueItem(it.id, it.videoId, it.title, it.channel, it.addedBy) },
+    nowMs = nowMs,
+)
