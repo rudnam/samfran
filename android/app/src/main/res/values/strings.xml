@@ -119,4 +119,21 @@
     <string name="meal_shift_late">Late shift (遅番)</string>
     <string name="meal_shift_night">Night shift (夜勤)</string>
     <string name="meal_shift_off">Day off (休み)</string>
+    <!-- Watch together -->
+    <string name="channel_watch">Watch together: playing</string>
+    <string name="channel_watch_invites">Watch together: invitations</string>
+    <string name="watch_with">Watching with %s</string>
+    <string name="watch_title_alone">Watching together</string>
+    <string name="watch_waiting_for">Waiting for %s</string>
+    <string name="watch_asked_to_join">Asked %s to join.</string>
+    <string name="watch_partner_loading">%1$s’s video is loading. Yours is paused at %2$s.</string>
+    <string name="watch_next">Next: %s</string>
+    <string name="watch_skip">Skip</string>
+    <string name="watch_leave">Leave</string>
+    <string name="watch_youtube_video">YouTube video</string>
+    <string name="watch_tap_to_play">Tap to play %s</string>
+    <string name="watch_invite">%s wants to watch together</string>
+    <string name="watch_invite_from">%1$s · from %2$s</string>
+    <string name="watch_join">Join</string>
+    <string name="watch_not_now">Not now</string>
 </resources>

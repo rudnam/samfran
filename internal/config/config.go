@@ -82,6 +82,9 @@ type Config struct {
 	// GooglePlacesURL is not read from the environment; tests point it at a
 	// fake Google. Empty means Google's own.
 	GooglePlacesURL string
+	// YouTubeOEmbedURL is not read from the environment; tests point it at
+	// a fake YouTube. Empty means YouTube's own (internal/watch).
+	YouTubeOEmbedURL string
 	// ShiftReader is not read from the environment; tests set a fake. When
 	// nil, one is made from AnthropicAPIKey.
 	ShiftReader shift.Reader

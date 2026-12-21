@@ -27,6 +27,7 @@ import (
 	"github.com/rudnam/samfran/internal/push"
 	"github.com/rudnam/samfran/internal/shift"
 	"github.com/rudnam/samfran/internal/space"
+	"github.com/rudnam/samfran/internal/watch"
 )
 
 // appName is what emails call the app.
@@ -154,6 +155,12 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) http.Han
 	lockHandler := applock.NewHandler(locks)
 	lockHandler.Notify = notifier.Notify
 	lockHandler.Register(mux, spaceHandler.Require)
+	watchHandler := watch.NewHandler(conn, spaces)
+	watchHandler.Notify = notifier.Notify
+	if cfg.YouTubeOEmbedURL != "" {
+		watchHandler.OEmbedURL = cfg.YouTubeOEmbedURL
+	}
+	watchHandler.Register(mux, spaceHandler.Require)
 
 	// Unknown API paths get a JSON 404 rather than the web page.
 	mux.Handle("/api/", httpx.HandlerFunc(func(http.ResponseWriter, *http.Request) error {

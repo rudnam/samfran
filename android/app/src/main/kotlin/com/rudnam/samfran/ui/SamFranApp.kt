@@ -83,6 +83,7 @@ import com.rudnam.samfran.feature.us.navigation.FeaturesRoute
 import com.rudnam.samfran.feature.us.navigation.LockAppRoute
 import com.rudnam.samfran.feature.us.navigation.LocksRoute
 import com.rudnam.samfran.feature.us.navigation.UsNavigation
+import com.rudnam.samfran.feature.us.navigation.WatchRoute
 import com.rudnam.samfran.feature.us.navigation.usScreen
 import com.rudnam.samfran.feature.us.SetupScreen
 import kotlinx.coroutines.flow.Flow
@@ -244,6 +245,7 @@ fun SamFranApp(
                         override fun openLocks() = appState.navController.navigate(LocksRoute)
                         override fun lockApp() = appState.navController.navigate(LockAppRoute)
                         override fun openFeatures() = appState.navController.navigate(FeaturesRoute)
+                        override fun openWatch() = appState.navController.navigate(WatchRoute())
                         override fun back() {
                             appState.navController.popBackStack()
                         }

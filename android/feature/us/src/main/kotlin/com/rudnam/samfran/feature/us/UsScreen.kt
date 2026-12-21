@@ -86,6 +86,7 @@ internal fun UsDestination(navigation: UsNavigation, viewModel: UsViewModel = hi
         onLeaveDemo = navigation::leaveDemo,
         onLocks = navigation::openLocks,
         onFeatures = navigation::openFeatures,
+        onWatch = navigation::openWatch,
         languagePicker = { LanguagePicker() },
     )
 }
@@ -101,6 +102,7 @@ fun UsScreen(
     onLeaveDemo: () -> Unit,
     onLocks: () -> Unit = {},
     onFeatures: () -> Unit = {},
+    onWatch: () -> Unit = {},
     languagePicker: @Composable () -> Unit = {},
 ) {
     val colors = SamFranTheme.colors
@@ -156,6 +158,11 @@ fun UsScreen(
                     HorizontalDivider(color = colors.divider)
                     SettingRow(stringResource(R.string.features), detail = featureSummary(space.features), onClick = onFeatures) {
                         LineIcon(SamFranIcons.chevronRight, null, tint = colors.muted, size = 20.dp)
+                    }
+                    if (!demo && space.partner != null) {
+                        SettingRow(stringResource(R.string.together), detail = stringResource(R.string.together_entry), onClick = onWatch) {
+                            LineIcon(SamFranIcons.chevronRight, null, tint = colors.muted, size = 20.dp)
+                        }
                     }
                 }
             }
