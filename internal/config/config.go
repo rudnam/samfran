@@ -85,6 +85,12 @@ type Config struct {
 	// YouTubeOEmbedURL is not read from the environment; tests point it at
 	// a fake YouTube. Empty means YouTube's own (internal/watch).
 	YouTubeOEmbedURL string
+	// YouTubeAPIKey, when set, finds a video playing in a phone's YouTube by
+	// its title, for Watch together's "Play for both" (internal/watch/find.go).
+	YouTubeAPIKey string
+	// YouTubeAPIURL is not read from the environment; tests point it at a
+	// fake YouTube Data API. Empty means Google's own.
+	YouTubeAPIURL string
 	// ShiftReader is not read from the environment; tests set a fake. When
 	// nil, one is made from AnthropicAPIKey.
 	ShiftReader shift.Reader
@@ -126,6 +132,7 @@ func Load(getenv func(string) string) (Config, error) {
 		MailFrom:                r.str("MAIL_FROM", ""),
 		AnthropicAPIKey:         r.str("ANTHROPIC_API_KEY", ""),
 		GooglePlacesAPIKey:      r.str("GOOGLE_PLACES_API_KEY", ""),
+		YouTubeAPIKey:           r.str("YOUTUBE_API_KEY", ""),
 		GoogleMapsBrowserKey:    r.str("GOOGLE_MAPS_BROWSER_KEY", ""),
 		LocatePlaces:            r.bool("LOCATE_PLACES", true),
 		FirebaseServiceAccount:  r.str("FIREBASE_SERVICE_ACCOUNT", ""),

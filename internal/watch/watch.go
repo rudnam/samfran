@@ -88,7 +88,12 @@ type Handler struct {
 	// OEmbedURL is where a video's title is looked up: YouTube's oEmbed
 	// endpoint, which needs no key. Tests point it at a fake.
 	OEmbedURL string
-	now       func() time.Time
+	// YouTubeAPIKey, when set, finds a video a phone's YouTube is playing
+	// (find.go), for "Play for both"; YouTubeAPIURL is the Data API, which
+	// tests point at a fake.
+	YouTubeAPIKey string
+	YouTubeAPIURL string
+	now           func() time.Time
 	// nextMu keeps two phones asking for the next video at once from both
 	// taking one off the queue.
 	nextMu sync.Mutex
@@ -96,11 +101,12 @@ type Handler struct {
 
 func NewHandler(conn *sql.DB, spaces *space.Store) *Handler {
 	h := &Handler{
-		store:     NewStore(conn),
-		spaces:    spaces,
-		client:    &http.Client{Timeout: 5 * time.Second},
-		OEmbedURL: "https://www.youtube.com/oembed",
-		now:       db.Now,
+		store:         NewStore(conn),
+		spaces:        spaces,
+		client:        &http.Client{Timeout: 5 * time.Second},
+		OEmbedURL:     "https://www.youtube.com/oembed",
+		YouTubeAPIURL: "https://www.googleapis.com/youtube/v3",
+		now:           db.Now,
 	}
 	h.hub = newHub(h.now)
 	return h
@@ -110,6 +116,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireSpace func(http.Handler) h
 	route := func(pattern string, f httpx.HandlerFunc) { mux.Handle(pattern, requireSpace(f)) }
 	route("GET /api/watch", h.get)
 	route("GET /api/watch/video/{id}", h.video)
+	route("POST /api/watch/find", h.findVideo)
 	mux.Handle("GET /api/watch/events", requireSpace(http.HandlerFunc(h.events)))
 	route("POST /api/watch/start", h.start)
 	route("POST /api/watch/join", h.join)
@@ -388,6 +395,36 @@ func (h *Handler) video(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Errorf(http.StatusBadRequest, "that isn't a YouTube video")
 	}
 	v := h.lookup(r.Context(), id)
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"video_id": v.ID, "title": v.Title, "channel": v.Channel})
+	return nil
+}
+
+// findVideo finds the video a phone's YouTube is playing, from its title,
+// channel and length: {video_id, title, channel}, 404 when nothing matches
+// closely enough, 503 without YOUTUBE_API_KEY.
+func (h *Handler) findVideo(w http.ResponseWriter, r *http.Request) error {
+	if h.YouTubeAPIKey == "" {
+		return httpx.Errorf(http.StatusServiceUnavailable, "finding videos isn't set up")
+	}
+	var in struct {
+		Title      string `json:"title"`
+		Channel    string `json:"channel"`
+		DurationMS int64  `json:"duration_ms"`
+	}
+	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {
+		return err
+	}
+	in.Title, in.Channel = clip(in.Title), clip(in.Channel)
+	if in.Title == "" {
+		return httpx.Errorf(http.StatusBadRequest, "a title is needed")
+	}
+	v, ok, err := h.find(r.Context(), in.Title, in.Channel, in.DurationMS)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return httpx.Errorf(http.StatusNotFound, "couldn't find that video")
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"video_id": v.ID, "title": v.Title, "channel": v.Channel})
 	return nil
 }

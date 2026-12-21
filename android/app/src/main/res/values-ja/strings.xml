@@ -127,6 +127,8 @@
     <string name="watch_leave">抜ける</string>
     <string name="watch_youtube_video">YouTubeの動画</string>
     <string name="watch_tap_to_play">タップして「%s」を再生</string>
+    <string name="watch_play_for_both_ask">この動画を2人で再生しますか？</string>
+    <string name="watch_play_for_both">2人で再生</string>
     <string name="watch_invite">%sさんが一緒に見たいそうです</string>
     <string name="watch_invite_from">%1$s・%2$sから</string>
     <string name="watch_join">参加する</string>

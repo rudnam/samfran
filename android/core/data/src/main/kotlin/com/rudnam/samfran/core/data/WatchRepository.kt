@@ -43,6 +43,9 @@ interface WatchRepository {
     /** A video's title and channel, to name one shared from YouTube. */
     suspend fun video(videoId: String): Outcome<SharedVideo>
 
+    /** Which video YouTube is showing, from what it says of it: its title, channel and length. Fails when none is certain. */
+    suspend fun find(title: String, channel: String?, durationMs: Long): Outcome<SharedVideo>
+
     /** Plays [videoId] for both of you from [positionMs]: a new session (inviting the other person), or the next video of this one. */
     suspend fun start(videoId: String, positionMs: Long): Outcome<WatchState>
 
@@ -109,6 +112,8 @@ internal class ServerWatchRepository @Inject constructor(
     override suspend fun refresh() = call { network.watch() }
 
     override suspend fun video(videoId: String) = outcome(io) { network.watchVideo(videoId).asModel() }
+    override suspend fun find(title: String, channel: String?, durationMs: Long) =
+        outcome(io) { network.watchFind(title, channel.orEmpty(), durationMs).asModel() }
 
     override suspend fun start(videoId: String, positionMs: Long) = call { network.watchStart(videoId, positionMs.coerceAtLeast(0)) }
 

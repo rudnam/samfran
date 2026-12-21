@@ -3,6 +3,7 @@ package server_test
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,7 +29,7 @@ type watchSessionJSON struct {
 	Playing    bool
 	Paused     bool
 	Finished   bool
-	PositionMS int64 `json:"position_ms"`
+	PositionMS int64  `json:"position_ms"`
 	StartedBy  string `json:"started_by"`
 	People     []watchPersonJSON
 }
@@ -49,6 +50,21 @@ type watchStateJSON struct {
 // fakeYouTube answers oEmbed with a title made from the video's id.
 func fakeYouTube(t *testing.T) *httptest.Server {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The Data API, for finding a video by its title (internal/watch/find.go).
+		if strings.HasSuffix(r.URL.Path, "/search") || strings.HasSuffix(r.URL.Path, "/videos") {
+			if r.URL.Query().Get("key") != "test-key" {
+				http.Error(w, "no key", http.StatusForbidden)
+				return
+			}
+			if strings.HasSuffix(r.URL.Path, "/search") {
+				fmt.Fprint(w, `{"items":[{"id":{"videoId":"bbbbbbbbbbb"}},{"id":{"videoId":"aaaaaaaaaaa"}}]}`)
+				return
+			}
+			fmt.Fprint(w, `{"items":[
+				{"id":"bbbbbbbbbbb","snippet":{"title":"Night trains of Japan (reupload)","channelTitle":"Someone"},"contentDetails":{"duration":"PT10M"}},
+				{"id":"aaaaaaaaaaa","snippet":{"title":"Night Trains of Japan","channelTitle":"Rail Notes"},"contentDetails":{"duration":"PT10M0S"}}]}`)
+			return
+		}
 		u := r.URL.Query().Get("url")
 		id := u[strings.LastIndex(u, "=")+1:]
 		if id == "privateVid1" {
@@ -69,6 +85,8 @@ func watchPair(t *testing.T) (*client, *client, *fakePush, *httptest.Server) {
 	ts, _ := newTestServerDB(t, closed, func(c *config.Config) {
 		c.Push = fake
 		c.YouTubeOEmbedURL = yt.URL
+		c.YouTubeAPIKey = "test-key"
+		c.YouTubeAPIURL = yt.URL + "/youtube/v3"
 		c.SignupEmails = append(c.SignupEmails, "other@example.com")
 	})
 	sam, fran := newClient(t, ts), newClient(t, ts)
@@ -92,6 +110,34 @@ func ids(q []watchItemJSON) string {
 		out[i] = it.VideoID
 	}
 	return strings.Join(out, " ")
+}
+
+func TestWatchFind(t *testing.T) {
+	fran, _, _, _ := watchPair(t)
+	find := func(title, channel string, ms int64) (int, map[string]string) {
+		var v map[string]string
+		code := fran.do("POST", "/api/watch/find", map[string]any{"title": title, "channel": channel, "duration_ms": ms}, &v)
+		return code, v
+	}
+	// Its title (as people would write it) and length: not the re-upload of the same length.
+	if code, v := find("night trains of japan", "Rail Notes", 600_400); code != 200 || v["video_id"] != "aaaaaaaaaaa" || v["channel"] != "Rail Notes" {
+		t.Fatalf("find: %d %v", code, v)
+	}
+	// YouTube showed the title translated: its channel and length.
+	if code, v := find("日本の夜行列車", "Rail Notes", 599_000); code != 200 || v["video_id"] != "aaaaaaaaaaa" {
+		t.Fatalf("translated: %d %v", code, v)
+	}
+	// Another length: never a guess.
+	if code, _ := find("Night trains of Japan", "Rail Notes", 300_000); code != 404 {
+		t.Fatalf("other length: %d", code)
+	}
+	// Neither its title nor its channel.
+	if code, _ := find("日本の夜行列車", "Elsewhere", 600_000); code != 404 {
+		t.Fatalf("unnamed: %d", code)
+	}
+	if code, _ := find("", "Rail Notes", 600_000); code != 400 {
+		t.Fatalf("no title: %d", code)
+	}
 }
 
 func TestWatchVideo(t *testing.T) {

@@ -157,6 +157,10 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) http.Han
 	lockHandler.Register(mux, spaceHandler.Require)
 	watchHandler := watch.NewHandler(conn, spaces)
 	watchHandler.Notify = notifier.Notify
+	watchHandler.YouTubeAPIKey = cfg.YouTubeAPIKey
+	if cfg.YouTubeAPIURL != "" {
+		watchHandler.YouTubeAPIURL = cfg.YouTubeAPIURL
+	}
 	if cfg.YouTubeOEmbedURL != "" {
 		watchHandler.OEmbedURL = cfg.YouTubeOEmbedURL
 	}
