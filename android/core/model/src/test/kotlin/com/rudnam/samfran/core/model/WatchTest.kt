@@ -34,6 +34,8 @@ class YouTubeTest {
         assertEquals("3:10", formatPlayTime(190_000))
         assertEquals("0:00", formatPlayTime(0))
         assertEquals("1:02:05", formatPlayTime(3_725_000))
+        assertEquals("6:12 / 16:20", formatPlayTime(372_000, 980_000))
+        assertEquals("6:12", formatPlayTime(372_000, 0))
     }
 }
 
@@ -210,7 +212,7 @@ class WatchSyncTest {
         val sync = playingSync()
         assertEquals(emptyList<WatchAction>(), sync.step(playing, player(buffering = true, position = 195_500), 15_500, 15_500))
         assertEquals(emptyList<WatchAction>(), sync.step(playing, player(buffering = true, position = 195_500), 17_000, 17_000))
-        assertEquals(listOf(WatchAction.Ready(1, false)), sync.step(playing, player(buffering = true, position = 195_500), 19_000, 19_000))
+        assertEquals(listOf(WatchAction.Ready(1, false, WatchWait.Loading)), sync.step(playing, player(buffering = true, position = 195_500), 19_000, 19_000))
         val waiting = session(rev = 3, playing = false, position = 195_500)
         assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(waiting, player(position = 195_500), 20_000, 20_000))
     }
@@ -220,8 +222,10 @@ class WatchSyncTest {
         val sync = playingSync()
         // YouTube on an ad: the same title, the ad's 15 seconds, near its start.
         val ad = player(playing = true, position = 1_000, duration = 15_000)
-        assertEquals(listOf(WatchAction.Ready(1, false)), sync.step(playing, ad, 16_000, 16_000))
+        assertEquals(listOf(WatchAction.Ready(1, false, WatchWait.Ad)), sync.step(playing, ad, 16_000, 16_000))
         assertEquals(emptyList<WatchAction>(), sync.step(playing, player(playing = true, position = 14_500, duration = 15_000), 29_500, 29_500))
+        // The length shown stays the video's.
+        assertEquals(1_122_000, sync.lengthMs)
         // Back on the video: ready again, and the jump back isn't told as hers.
         val waiting = session(rev = 3, playing = false, position = 206_000)
         assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(waiting, player(playing = true, position = 206_000), 31_000, 31_000))
@@ -258,7 +262,7 @@ class WatchSyncTest {
         val sync = playingSync()
         val elsewhere = player(title = "A cooking video", playing = true, position = 30_000, duration = 600_000)
         assertEquals(
-            listOf(WatchAction.Ready(1, false), WatchAction.Elsewhere("A cooking video", null, 600_000, 30_000)),
+            listOf(WatchAction.Ready(1, false, WatchWait.Elsewhere), WatchAction.Elsewhere("A cooking video", null, 600_000, 30_000)),
             sync.step(playing, elsewhere, 16_000, 16_000),
         )
         // Not the end of the session's video, and her other video isn't paused.
@@ -271,7 +275,7 @@ class WatchSyncTest {
     fun `each other video she opens is offered once, when YouTube says its length`() {
         val sync = playingSync()
         val first = player(title = "A cooking video", playing = true, position = 1_000, duration = 0).copy(artist = "Kitchen")
-        assertEquals(listOf(WatchAction.Ready(1, false)), sync.step(playing, first, 16_000, 16_000))
+        assertEquals(listOf(WatchAction.Ready(1, false, WatchWait.Elsewhere)), sync.step(playing, first, 16_000, 16_000))
         assertEquals(
             listOf(WatchAction.Elsewhere("A cooking video", "Kitchen", 600_000, 2_000)),
             sync.step(playing, first.copy(positionMs = 2_000, durationMs = 600_000), 17_000, 17_000),

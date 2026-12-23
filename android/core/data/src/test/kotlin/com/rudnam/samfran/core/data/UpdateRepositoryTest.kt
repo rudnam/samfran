@@ -54,7 +54,7 @@ class UpdateRepositoryTest {
     @Before
     fun setUp() {
         server.start()
-        val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(session) { LocaleListCompat.getEmptyLocaleList() }).build()
+        val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(session, server.url("/").toString()) { LocaleListCompat.getEmptyLocaleList() }).build()
         val retrofit = Retrofit.Builder().baseUrl(server.url("/")).client(client).addConverterFactory(json.asConverterFactory("application/json".toMediaType())).build()
         network = SamFranNetwork(retrofit, json)
         @Suppress("DEPRECATION")

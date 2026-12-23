@@ -34,7 +34,43 @@ type Session struct {
 	Finished  bool     `json:"finished"`
 	StartedBy string   `json:"started_by"`
 	People    []Person `json:"people"`
+	// Did is the latest thing someone did, for the other's phone to say in a
+	// few words; null before anyone has.
+	Did *Did `json:"did"`
 }
+
+// What someone did (Did.What).
+const (
+	DidPaused  = "paused"
+	DidMoved   = "moved"   // to PositionMS
+	DidSkipped = "skipped" // to the next in the queue
+	DidStarted = "started" // another video, picked rather than next
+	DidJoined  = "joined"
+	DidLeft    = "left"
+	DidQueued  = "queued" // VideoID and Title
+)
+
+// Did is something one of you did in the session.
+type Did struct {
+	// ID goes up with each, so a phone says each once.
+	ID   int64  `json:"id"`
+	Who  string `json:"who"`
+	Me   bool   `json:"me"`
+	What string `json:"what"`
+	// FromMS and PositionMS: where a moved video was, before the first of
+	// several moves in a row, and where it is now.
+	FromMS     int64  `json:"from_ms"`
+	PositionMS int64  `json:"position_ms"`
+	VideoID    string `json:"video_id"`
+	Title      string `json:"title"`
+}
+
+// Why a phone isn't ready (Person.Why).
+const (
+	WhyLoading   = "loading"
+	WhyAd        = "ad"
+	WhyElsewhere = "elsewhere" // its person opened another video
+)
 
 // Person is someone in the session, or invited to it.
 type Person struct {
@@ -45,10 +81,13 @@ type Person struct {
 	Invited bool `json:"invited"`
 	// Ready: their YouTube has the video loaded.
 	Ready bool `json:"ready"`
+	// Why they've joined but aren't ready: WhyLoading, WhyAd or WhyElsewhere; "" otherwise.
+	Why string `json:"why"`
 }
 
 type member struct {
 	joined, invited, ready bool
+	why                    string // while not ready
 	invitedAt              time.Time
 	since                  time.Time // when they joined or were invited, for the order
 	unreadyAt              time.Time // when they last weren't ready
@@ -61,6 +100,15 @@ type member struct {
 // it (pressing play) goes ahead without it.
 const StuckFor = 15 * time.Second
 
+const (
+	// movedMS is how far from where it should be a video must be put to count
+	// as moved: phones are only kept this close in step.
+	movedMS = 3000
+	// movesFor is how soon after a move another by the same person belongs to it
+	// (scrubbing, double taps).
+	movesFor = 3 * time.Second
+)
+
 type session struct {
 	seq, rev  int64
 	video     Video
@@ -72,6 +120,9 @@ type session struct {
 	startedBy int64
 	members   map[int64]*member
 	touched   time.Time
+	did       Did
+	didBy     int64
+	didAt     time.Time
 }
 
 // current is where the video is at now.
@@ -107,6 +158,7 @@ type hub struct {
 	sessions  map[int64]*session
 	listeners map[int64]map[chan struct{}]struct{}
 	lastSeq   int64
+	lastDid   int64
 }
 
 func newHub(now func() time.Time) *hub {
@@ -157,6 +209,13 @@ func (h *hub) subscribe(spaceID int64) (<-chan struct{}, func()) {
 	}
 }
 
+// note keeps what userID just did, for the other's phone to say. Hold mu.
+func (h *hub) note(s *session, userID int64, d Did, now time.Time) {
+	h.lastDid++
+	d.ID = h.lastDid
+	s.did, s.didBy, s.didAt = d, userID, now
+}
+
 // play puts video v on at position, waiting for everyone in it to be ready. Hold mu.
 func (h *hub) play(s *session, v Video, position int64, now time.Time) {
 	h.lastSeq++
@@ -165,7 +224,7 @@ func (h *hub) play(s *session, v Video, position int64, now time.Time) {
 	s.position, s.at, s.moving = position, now, false
 	s.paused, s.finished = false, false
 	for _, m := range s.members {
-		m.ready, m.skipped, m.unreadyAt = false, false, now
+		m.ready, m.why, m.skipped, m.unreadyAt = false, WhyLoading, false, now
 	}
 }
 
@@ -179,6 +238,8 @@ func (h *hub) start(spaceID, userID, partner int64, v Video, position int64) (in
 	if s == nil {
 		s = &session{startedBy: userID, members: map[int64]*member{}}
 		h.sessions[spaceID] = s
+	} else {
+		h.note(s, userID, Did{What: DidStarted}, now)
 	}
 	if m := s.members[userID]; m == nil || !m.joined {
 		s.members[userID] = &member{joined: true, since: now, unreadyAt: now}
@@ -224,7 +285,10 @@ func (h *hub) join(spaceID, userID int64) bool {
 		m = &member{since: now}
 		s.members[userID] = m
 	}
-	m.joined, m.invited, m.ready = true, false, false
+	if !m.joined {
+		h.note(s, userID, Did{What: DidJoined}, now)
+	}
+	m.joined, m.invited, m.ready, m.why = true, false, false, WhyLoading
 	m.skipped, m.unreadyAt = false, now
 	s.settle(now)
 	h.notify(spaceID)
@@ -253,13 +317,18 @@ func (h *hub) leave(spaceID, userID int64) {
 	if s == nil {
 		return
 	}
+	was := s.members[userID]
 	delete(s.members, userID)
 	joined := false
 	for _, m := range s.members {
 		joined = joined || m.joined
 	}
 	if joined {
-		s.settle(h.now())
+		now := h.now()
+		if was != nil && was.joined {
+			h.note(s, userID, Did{What: DidLeft}, now)
+		}
+		s.settle(now)
 	} else {
 		delete(h.sessions, spaceID)
 	}
@@ -291,6 +360,17 @@ func (h *hub) control(spaceID, userID, seq int64, playing bool, position int64) 
 		return err
 	}
 	now := h.now()
+	from := s.current(now)
+	far := position-from > movedMS || from-position > movedMS
+	switch {
+	case far:
+		if s.didBy == userID && s.did.What == DidMoved && now.Sub(s.didAt) < movesFor {
+			from = s.did.FromMS
+		}
+		h.note(s, userID, Did{What: DidMoved, FromMS: from, PositionMS: position}, now)
+	case !playing && !s.paused:
+		h.note(s, userID, Did{What: DidPaused, PositionMS: position}, now)
+	}
 	s.position, s.at = position, now
 	s.paused, s.finished = !playing, false
 	if playing {
@@ -306,18 +386,26 @@ func (h *hub) control(spaceID, userID, seq int64, playing bool, position int64) 
 	return nil
 }
 
-func (h *hub) ready(spaceID, userID, seq int64, ready bool) error {
+// ready is whether userID's phone has video seq ready to play, and why not.
+func (h *hub) ready(spaceID, userID, seq int64, ready bool, why string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	s, m, err := h.member(spaceID, userID, seq)
 	if err != nil {
 		return err
 	}
-	if m.ready == ready {
+	if m.ready == ready && m.why == why {
 		return nil
 	}
 	now := h.now()
-	m.ready = ready
+	if m.ready == ready {
+		// Still not ready, for another reason: it has been waited for since before.
+		m.why = why
+		s.settle(now)
+		h.notify(spaceID)
+		return nil
+	}
+	m.ready, m.why = ready, why
 	if ready {
 		m.skipped = false
 	} else {
@@ -338,8 +426,25 @@ func (h *hub) seq(spaceID int64) int64 {
 	return 0
 }
 
+// queued says that userID added v to the queue to the others in the session;
+// false if partner isn't in it, to be told another way.
+func (h *hub) queued(spaceID, userID, partner int64, v Video) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	s := h.get(spaceID)
+	if s == nil {
+		return false
+	}
+	if m := s.members[partner]; m == nil || !m.joined {
+		return false
+	}
+	h.note(s, userID, Did{What: DidQueued, VideoID: v.ID, Title: v.Title}, h.now())
+	return true
+}
+
 // advance plays v in place of video seq; false if the session moved on.
-func (h *hub) advance(spaceID, seq int64, v Video) bool {
+// skippedBy is who skipped to it, 0 when seq ended by itself.
+func (h *hub) advance(spaceID, seq int64, v Video, skippedBy int64) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	s := h.get(spaceID)
@@ -347,6 +452,9 @@ func (h *hub) advance(spaceID, seq int64, v Video) bool {
 		return false
 	}
 	now := h.now()
+	if skippedBy != 0 {
+		h.note(s, skippedBy, Did{What: DidSkipped}, now)
+	}
 	h.play(s, v, 0, now)
 	s.settle(now)
 	h.notify(spaceID)
@@ -379,6 +487,11 @@ func (h *hub) view(spaceID, userID int64, names map[int64]string) *Session {
 		Playing: s.moving, PositionMS: s.position, AtMS: s.at.UnixMilli(), Paused: s.paused, Finished: s.finished,
 		StartedBy: names[s.startedBy], People: []Person{},
 	}
+	if s.did.ID != 0 {
+		d := s.did
+		d.Who, d.Me = names[s.didBy], s.didBy == userID
+		out.Did = &d
+	}
 	ids := make([]int64, 0, len(s.members))
 	for id := range s.members {
 		ids = append(ids, id)
@@ -389,7 +502,11 @@ func (h *hub) view(spaceID, userID int64, names map[int64]string) *Session {
 	})
 	for _, id := range ids {
 		m := s.members[id]
-		out.People = append(out.People, Person{Name: names[id], Me: id == userID, Joined: m.joined, Invited: m.invited, Ready: m.ready})
+		why := ""
+		if m.joined && !m.ready {
+			why = m.why
+		}
+		out.People = append(out.People, Person{Name: names[id], Me: id == userID, Joined: m.joined, Invited: m.invited, Ready: m.ready, Why: why})
 	}
 	return out
 }

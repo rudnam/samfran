@@ -54,6 +54,7 @@ import com.rudnam.samfran.core.designsystem.component.SettingRow
 import com.rudnam.samfran.core.designsystem.icon.LineIcon
 import com.rudnam.samfran.core.designsystem.icon.SamFranIcons
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
+import com.rudnam.samfran.core.model.QueueItem
 import com.rudnam.samfran.core.model.Tone
 import com.rudnam.samfran.core.ui.Avatar
 import com.rudnam.samfran.core.ui.Choice
@@ -89,6 +90,13 @@ internal fun UsDestination(navigation: UsNavigation, viewModel: UsViewModel = hi
         onWatch = navigation::openWatch,
         languagePicker = { LanguagePicker() },
     )
+}
+
+/** What's waiting in Watch together, or what it is while nothing is. */
+@Composable
+private fun queueSummary(queue: List<QueueItem>): String {
+    val next = queue.firstOrNull() ?: return stringResource(R.string.together_entry)
+    return stringResource(R.string.together_entry_queue, queue.size, next.title.ifEmpty { stringResource(R.string.together_video) })
 }
 
 /** The two of you (web/src/features/us/UsPage.tsx): names, inviting your partner, recent changes, and this phone. */
@@ -160,7 +168,7 @@ fun UsScreen(
                         LineIcon(SamFranIcons.chevronRight, null, tint = colors.muted, size = 20.dp)
                     }
                     if (!demo && space.partner != null) {
-                        SettingRow(stringResource(R.string.together), detail = stringResource(R.string.together_entry), onClick = onWatch) {
+                        SettingRow(stringResource(R.string.together), detail = queueSummary(state.queue), onClick = onWatch) {
                             LineIcon(SamFranIcons.chevronRight, null, tint = colors.muted, size = 20.dp)
                         }
                     }

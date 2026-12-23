@@ -2,9 +2,11 @@ package com.rudnam.samfran.core.network.model
 
 import com.rudnam.samfran.core.model.QueueItem
 import com.rudnam.samfran.core.model.SharedVideo
+import com.rudnam.samfran.core.model.WatchDid
 import com.rudnam.samfran.core.model.WatchPerson
 import com.rudnam.samfran.core.model.WatchSession
 import com.rudnam.samfran.core.model.WatchState
+import com.rudnam.samfran.core.model.WatchWait
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -31,6 +33,19 @@ data class NetworkWatchSession(
     val finished: Boolean = false,
     @SerialName("started_by") val startedBy: String = "",
     val people: List<NetworkWatchPerson> = emptyList(),
+    val did: NetworkWatchDid? = null,
+)
+
+@Serializable
+data class NetworkWatchDid(
+    val id: Long,
+    val who: String = "",
+    val me: Boolean = false,
+    val what: String = "",
+    @SerialName("from_ms") val fromMs: Long = 0,
+    @SerialName("position_ms") val positionMs: Long = 0,
+    @SerialName("video_id") val videoId: String = "",
+    val title: String = "",
 )
 
 @Serializable
@@ -40,6 +55,7 @@ data class NetworkWatchPerson(
     val joined: Boolean = false,
     val invited: Boolean = false,
     val ready: Boolean = false,
+    val why: String = "",
 )
 
 @Serializable
@@ -78,10 +94,10 @@ data class NetworkWatchStart(
 data class NetworkWatchControl(val seq: Long, val playing: Boolean, @SerialName("position_ms") val positionMs: Long)
 
 @Serializable
-data class NetworkWatchReady(val seq: Long, val ready: Boolean)
+data class NetworkWatchReady(val seq: Long, val ready: Boolean, val why: String? = null)
 
 @Serializable
-data class NetworkWatchSeq(val seq: Long)
+data class NetworkWatchNext(val seq: Long, val skipped: Boolean)
 
 @Serializable
 data class NetworkVideo(@SerialName("video_id") val videoId: String)
@@ -91,7 +107,8 @@ fun NetworkWatchState.asModel() = WatchState(
         WatchSession(
             seq = s.seq, rev = s.rev, videoId = s.videoId, title = s.title, channel = s.channel, playing = s.playing,
             positionMs = s.positionMs, atMs = s.atMs, paused = s.paused, finished = s.finished, startedBy = s.startedBy,
-            people = s.people.map { WatchPerson(it.name, it.me, it.joined, it.invited, it.ready) },
+            people = s.people.map { WatchPerson(it.name, it.me, it.joined, it.invited, it.ready, WatchWait.of(it.why)) },
+            did = s.did?.let { WatchDid(it.id, it.who, it.me, WatchDid.What.of(it.what), it.fromMs, it.positionMs, it.videoId, it.title) },
         )
     },
     queue = queue.map { QueueItem(it.id, it.videoId, it.title, it.channel, it.addedBy) },

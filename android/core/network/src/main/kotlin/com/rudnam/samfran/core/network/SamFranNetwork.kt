@@ -44,8 +44,8 @@ import com.rudnam.samfran.core.network.model.NetworkCheckIn
 import com.rudnam.samfran.core.network.model.NetworkVideo
 import com.rudnam.samfran.core.network.model.NetworkWatchControl
 import com.rudnam.samfran.core.network.model.NetworkWatchFind
+import com.rudnam.samfran.core.network.model.NetworkWatchNext
 import com.rudnam.samfran.core.network.model.NetworkWatchReady
-import com.rudnam.samfran.core.network.model.NetworkWatchSeq
 import com.rudnam.samfran.core.network.model.NetworkWatchStart
 import com.rudnam.samfran.core.network.model.NetworkSharedVideo
 import com.rudnam.samfran.core.network.model.NetworkWatchState
@@ -212,7 +212,7 @@ internal interface SamFranApi {
     @POST("api/watch/leave") suspend fun watchLeave(): NetworkWatchState
     @POST("api/watch/control") suspend fun watchControl(@Body body: NetworkWatchControl): NetworkWatchState
     @POST("api/watch/ready") suspend fun watchReady(@Body body: NetworkWatchReady): NetworkWatchState
-    @POST("api/watch/next") suspend fun watchNext(@Body body: NetworkWatchSeq): NetworkWatchState
+    @POST("api/watch/next") suspend fun watchNext(@Body body: NetworkWatchNext): NetworkWatchState
     @POST("api/watch/queue") suspend fun queueAdd(@Body body: NetworkVideo): NetworkWatchState
     @DELETE("api/watch/queue/{id}") suspend fun queueRemove(@Path("id") id: Long): NetworkWatchState
     @POST("api/watch/queue/{id}/up") suspend fun queueUp(@Path("id") id: Long): NetworkWatchState
@@ -375,8 +375,8 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     suspend fun watchDecline() = call { api.watchDecline() }
     suspend fun watchLeave() = call { api.watchLeave() }
     suspend fun watchControl(seq: Long, playing: Boolean, positionMs: Long) = call { api.watchControl(NetworkWatchControl(seq, playing, positionMs)) }
-    suspend fun watchReady(seq: Long, ready: Boolean) = call { api.watchReady(NetworkWatchReady(seq, ready)) }
-    suspend fun watchNext(seq: Long) = call { api.watchNext(NetworkWatchSeq(seq)) }
+    suspend fun watchReady(seq: Long, ready: Boolean, why: String?) = call { api.watchReady(NetworkWatchReady(seq, ready, why)) }
+    suspend fun watchNext(seq: Long, skipped: Boolean) = call { api.watchNext(NetworkWatchNext(seq, skipped)) }
     suspend fun queueAdd(videoId: String) = call { api.queueAdd(NetworkVideo(videoId)) }
     suspend fun queueRemove(id: Long) = call { api.queueRemove(id) }
     suspend fun queueUp(id: Long) = call { api.queueUp(id) }

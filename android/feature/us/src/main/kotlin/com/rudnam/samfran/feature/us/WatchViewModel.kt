@@ -32,6 +32,8 @@ data class WatchUiState(
     val canControl: Boolean = false,
     /** This phone lets SamFran open YouTube from the background (display over other apps). */
     val canOpen: Boolean = false,
+    /** The playing video's length; 0 when this phone's YouTube hasn't said. */
+    val lengthMs: Long = 0,
     /** A video shared from YouTube, waiting for Watch or Save. */
     val shared: String? = null,
     /** The shared video's title and channel; null while YouTube is asked. */
@@ -76,8 +78,14 @@ class WatchViewModel @Inject constructor(
     /** A shared video started for both at once (while watching). */
     val playedForBoth: Flow<Unit> = played.receiveAsFlow()
 
-    val state: StateFlow<WatchUiState> = combine(local, watch.state, spaces.space, player.canControl, player.canOpen) { s, w, space, control, open ->
-        s.copy(watch = w ?: s.watch, space = space, canControl = control, canOpen = open)
+    val state: StateFlow<WatchUiState> = combine(
+        local,
+        watch.state,
+        spaces.space,
+        combine(player.canControl, player.canOpen, ::Pair),
+        player.lengthMs,
+    ) { s, w, space, (control, open), length ->
+        s.copy(watch = w ?: s.watch, space = space, canControl = control, canOpen = open, lengthMs = length)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
     init {
@@ -120,6 +128,7 @@ class WatchViewModel @Inject constructor(
     /** The page came back into view: Settings may have changed what's allowed. */
     fun resumed() {
         player.check()
+        player.queueSeen()
         viewModelScope.launch { watch.refresh() }
         if (watch.state.value?.session?.me?.joined == true) player.begin()
     }
@@ -173,7 +182,7 @@ class WatchViewModel @Inject constructor(
 
     override fun skip() {
         val seq = state.value.watch?.session?.seq ?: return
-        run({ watch.next(seq) })
+        run({ watch.next(seq, skipped = true) })
     }
 
     override fun playQueued(id: Long) = run({ watch.startQueued(id) }) { player.begin() }

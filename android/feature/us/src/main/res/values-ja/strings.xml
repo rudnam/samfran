@@ -209,4 +209,5 @@
     <string name="together_paste">リンクを貼り付け</string>
     <string name="together_paste_none">YouTubeのリンクがコピーされていません。YouTubeで「共有」›「リンクをコピー」。</string>
     <string name="together_hint_watching">YouTubeから動画を共有すると、すぐに両方のスマホで再生されます。あとで見る動画は、リンクをコピーして「次に再生」に貼り付けてください。</string>
+    <string name="together_entry_queue">次に再生 %1$d本・%2$s</string>
 </resources>

@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -30,8 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +46,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.rudnam.samfran.core.designsystem.component.CardTitle
 import com.rudnam.samfran.core.designsystem.component.Dot
 import com.rudnam.samfran.core.designsystem.component.ErrorText
@@ -54,6 +61,7 @@ import com.rudnam.samfran.core.designsystem.icon.SamFranIcons
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.model.QueueItem
 import com.rudnam.samfran.core.model.WatchSession
+import com.rudnam.samfran.core.model.YouTube
 import com.rudnam.samfran.core.model.formatPlayTime
 import com.rudnam.samfran.core.ui.SubPage
 import com.rudnam.samfran.core.ui.colors
@@ -121,7 +129,10 @@ fun WatchScreen(state: WatchUiState, actions: WatchActions, onBack: () -> Unit, 
         val watching = session?.me?.joined == true
         if (queue.isNotEmpty() || watching) {
             SamFranCard {
-                CardTitle(stringResource(R.string.together_up_next))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CardTitle(stringResource(R.string.together_up_next), Modifier.weight(1f))
+                    if (queue.isNotEmpty()) Text(queue.size.toString(), style = MaterialTheme.typography.titleMedium, color = colors.muted)
+                }
                 queue.forEachIndexed { i, item ->
                     if (i > 0) HorizontalDivider(color = colors.divider)
                     QueueRow(item, first = i == 0, state, actions)
@@ -151,14 +162,16 @@ private fun NowCard(session: WatchSession, partner: String, state: WatchUiState,
     val colors = SamFranTheme.colors
     val me = session.me
     val position = session.positionAt(state.serverNowMs)
+    // Only while watching is it this phone's YouTube that says the length.
+    val length = if (me?.joined == true) state.lengthMs else 0
     SamFranCard(color = colors.highlight) {
         CardTitle(stringResource(R.string.together_now))
         Text(session.title.ifEmpty { stringResource(R.string.together_video) }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val status = when {
             session.finished -> stringResource(R.string.together_finished)
             session.waitingFor.isNotEmpty() -> stringResource(R.string.together_waiting, session.waitingFor.joinToString { it.name })
-            session.paused -> stringResource(R.string.together_paused, formatPlayTime(position))
-            else -> stringResource(R.string.together_playing, formatPlayTime(position))
+            session.paused -> stringResource(R.string.together_paused, formatPlayTime(position, length))
+            else -> stringResource(R.string.together_playing, formatPlayTime(position, length))
         }
         Hint(listOf(session.channel, status).filter { it.isNotEmpty() }.joinToString(" · "))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -192,26 +205,40 @@ private fun NowCard(session: WatchSession, partner: String, state: WatchUiState,
     }
 }
 
+/** A queued video: its picture (a tap plays it now), what it is and who added it, and moving or removing it. */
 @Composable
 private fun QueueRow(item: QueueItem, first: Boolean, state: WatchUiState, actions: WatchActions) {
     val colors = SamFranTheme.colors
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val tone = item.addedBy.takeIf { it.isNotEmpty() }?.let { state.space?.toneOf(it) }
-        Dot(tone?.colors()?.solid ?: colors.divider, size = 8)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.title.ifEmpty { stringResource(R.string.together_video) }, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (item.channel.isNotEmpty()) Hint(item.channel)
-        }
-        IconButton(onClick = { actions.playQueued(item.id) }, enabled = !state.busy) {
-            LineIcon(SamFranIcons.play, stringResource(R.string.together_play_now), tint = colors.muted)
-        }
-        if (!first) {
-            IconButton(onClick = { actions.moveUp(item.id) }, enabled = !state.busy) {
-                LineIcon(SamFranIcons.up, stringResource(R.string.together_move_up), tint = colors.muted)
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            Modifier.size(96.dp, 54.dp).clip(RoundedCornerShape(10.dp)).background(colors.sunken)
+                .clickable(enabled = !state.busy, role = Role.Button) { actions.playQueued(item.id) },
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(model = YouTube.thumbnail(item.videoId), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            Box(Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                LineIcon(SamFranIcons.play, stringResource(R.string.together_play_now), tint = Color.White, size = 16.dp)
             }
         }
-        IconButton(onClick = { actions.remove(item.id) }, enabled = !state.busy) {
-            LineIcon(SamFranIcons.close, stringResource(R.string.together_remove), tint = colors.muted)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.title.ifEmpty { stringResource(R.string.together_video) }, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (item.channel.isNotEmpty()) Text(item.channel, style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (item.addedBy.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Dot(state.space?.toneOf(item.addedBy)?.colors()?.solid ?: colors.divider, size = 8)
+                    Hint(item.addedBy)
+                }
+            }
+        }
+        Row {
+            if (!first) {
+                IconButton(onClick = { actions.moveUp(item.id) }, Modifier.size(40.dp), enabled = !state.busy) {
+                    LineIcon(SamFranIcons.up, stringResource(R.string.together_move_up), tint = colors.muted)
+                }
+            }
+            IconButton(onClick = { actions.remove(item.id) }, Modifier.size(40.dp), enabled = !state.busy) {
+                LineIcon(SamFranIcons.close, stringResource(R.string.together_remove), tint = colors.muted)
+            }
         }
     }
 }

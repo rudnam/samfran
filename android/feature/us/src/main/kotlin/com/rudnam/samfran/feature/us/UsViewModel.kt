@@ -9,11 +9,13 @@ import com.rudnam.samfran.core.data.Outcome
 import com.rudnam.samfran.core.data.Reminders
 import com.rudnam.samfran.core.data.SpaceRepository
 import com.rudnam.samfran.core.data.UserRepository
+import com.rudnam.samfran.core.data.WatchRepository
 import com.rudnam.samfran.core.datastore.Appearance
 import com.rudnam.samfran.core.datastore.UserPreferencesRepository
 import com.rudnam.samfran.core.model.ActivityEntry
 import com.rudnam.samfran.core.model.McpToken
 import com.rudnam.samfran.core.model.Me
+import com.rudnam.samfran.core.model.QueueItem
 import com.rudnam.samfran.core.model.Space
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +48,8 @@ data class UsUiState(
     val appearance: Appearance = Appearance.System,
     /** How many apps this person has locked; null until known. */
     val lockedHere: Int? = null,
+    /** Watch together's queue, next first. */
+    val queue: List<QueueItem> = emptyList(),
 ) {
     val myName: String? get() = space?.members?.firstOrNull { it.me }?.name
 }
@@ -72,17 +76,19 @@ class UsViewModel @Inject constructor(
     private val reminders: Reminders,
     private val preferences: UserPreferencesRepository,
     private val locks: LocksRepository,
+    private val watch: WatchRepository,
 ) : ViewModel(), UsActions {
     private val local = MutableStateFlow(UsUiState(mcpAddress = spaces.mcpAddress))
 
     val state: StateFlow<UsUiState> = combine(
         local,
         combine(user.me, spaces.space, activity.entries) { me, space, entries -> Triple(me, space, entries) },
-        combine(reminders.activityAlerts, locks.page) { alerts, page -> alerts to page?.mine?.size },
+        combine(reminders.activityAlerts, locks.page, watch.state) { alerts, page, w -> Triple(alerts, page?.mine?.size, w?.queue.orEmpty()) },
         preferences.preferences,
-    ) { s, (me, space, entries), (alerts, locked), prefs ->
+    ) { s, (me, space, entries), (alerts, locked, queue), prefs ->
         s.copy(
             lockedHere = locked,
+            queue = queue,
             me = me,
             space = space,
             name = s.name ?: space?.members?.firstOrNull { it.me }?.name,
@@ -97,6 +103,7 @@ class UsViewModel @Inject constructor(
             local.update { it.copy(seenAtOpen = activity.seenUpTo()) }
             spaces.refresh()
             launch { locks.refresh() }
+            launch { watch.refresh() }
             activity.refresh().let { r -> if (r is Outcome.Done) activity.markSeen(r.value) }
         }
         viewModelScope.launch {

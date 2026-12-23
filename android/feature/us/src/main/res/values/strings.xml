@@ -209,4 +209,5 @@
     <string name="together_paste">Paste a link</string>
     <string name="together_paste_none">No YouTube link copied. In YouTube: Share › Copy link.</string>
     <string name="together_hint_watching">Share a video from YouTube to play it now on both phones. For later, copy its link and paste it in Up next.</string>
+    <string name="together_entry_queue">%1$d in the queue · %2$s</string>
 </resources>
