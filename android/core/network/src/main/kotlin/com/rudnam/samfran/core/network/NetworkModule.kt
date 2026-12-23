@@ -8,6 +8,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -33,12 +34,19 @@ class Server @Inject constructor() {
  * the server needs nothing new. Accept-Language is the app's language, which
  * the server writes emails in. A 401 on a request made with a session means
  * it has ended: it's forgotten, and the call fails with [SignedOutException].
+ * Only requests to [server] are: pictures from elsewhere (YouTube's thumbnails)
+ * load through the same client, and never get the token.
  */
 class AuthInterceptor(
     private val session: SessionStore,
+    private val server: String = BuildConfig.SERVER,
     private val language: () -> LocaleListCompat,
 ) : Interceptor {
+    private val origin = server.toHttpUrl()
+
     override fun intercept(chain: Interceptor.Chain): Response {
+        val url = chain.request().url
+        if (url.host != origin.host || url.port != origin.port || url.scheme != origin.scheme) return chain.proceed(chain.request())
         val request = chain.request().newBuilder()
             .header("X-App-Client", "android")
             .header("Accept", "application/json")

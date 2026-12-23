@@ -2,6 +2,7 @@ package com.rudnam.samfran.feature.us
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -69,6 +70,7 @@ class WatchScreenshotTest {
         shared = shared,
         sharedVideo = shared?.let { SharedVideo(it, "Making ramen from scratch", "Home Kitchen") },
         serverNowMs = 1_000,
+        lengthMs = 1_580_000,
     )
 
     private fun shot(name: String, s: WatchUiState, dark: Boolean = false) {
@@ -108,6 +110,14 @@ class WatchScreenshotTest {
 
     @Test
     fun shareUnnamed() = shot("share-unnamed", state(null, shared = "dQw4w9WgXcQ").copy(sharedVideo = SharedVideo("dQw4w9WgXcQ", "", "")))
+
+    @Test
+    fun aThumbnailPlaysIt() {
+        compose.setContent { SamFranTheme { WatchScreen(state(playing), actions, {}) } }
+        compose.onNodeWithText("Up next").assertExists()
+        compose.onAllNodesWithContentDescription("Play now")[1].performClick()
+        assertEquals(listOf("play 2"), done)
+    }
 
     @Test
     fun pasteWhileWatching() {

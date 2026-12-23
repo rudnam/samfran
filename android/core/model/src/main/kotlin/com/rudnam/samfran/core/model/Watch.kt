@@ -29,6 +29,8 @@ data class WatchSession(
     val finished: Boolean,
     val startedBy: String,
     val people: List<WatchPerson>,
+    /** The latest thing someone did; null before anyone has. */
+    val did: WatchDid? = null,
 ) {
     /** Where the video is at [serverNowMs]. */
     fun positionAt(serverNowMs: Long): Long = if (playing) positionMs + (serverNowMs - atMs).coerceAtLeast(0) else positionMs
@@ -51,7 +53,53 @@ data class WatchPerson(
     val joined: Boolean,
     val invited: Boolean,
     val ready: Boolean,
+    /** Why they're in but not ready; null when they are, or the server doesn't say. */
+    val why: WatchWait? = null,
 )
+
+/** Why a phone isn't ready; [wire] is what the server calls it. */
+enum class WatchWait(val wire: String) {
+    Loading("loading"),
+    Ad("ad"),
+
+    /** Its person opened another video in YouTube. */
+    Elsewhere("elsewhere"),
+    ;
+
+    companion object {
+        fun of(wire: String): WatchWait? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/** Something one of you did in the session. [id] goes up with each. */
+data class WatchDid(
+    val id: Long,
+    val who: String,
+    val me: Boolean,
+    /** Null: something this build doesn't know. */
+    val what: What?,
+    /** Where a moved video was, before the first of several moves in a row, and where it is now. */
+    val fromMs: Long = 0,
+    val positionMs: Long = 0,
+    /** What was queued. */
+    val videoId: String = "",
+    val title: String = "",
+) {
+    enum class What(val wire: String) {
+        Paused("paused"),
+        Moved("moved"),
+        Skipped("skipped"),
+        Started("started"),
+        Joined("joined"),
+        Left("left"),
+        Queued("queued"),
+        ;
+
+        companion object {
+            fun of(wire: String): What? = entries.firstOrNull { it.wire == wire }
+        }
+    }
+}
 
 /** A video shared from YouTube, named before it's watched or queued; [title] and [channel] are "" when YouTube didn't say. */
 data class SharedVideo(val videoId: String, val title: String, val channel: String)
@@ -98,6 +146,9 @@ object YouTube {
         .map { it.split('=', limit = 2) }
         .firstOrNull { it.size == 2 && it[0] == key }?.get(1)
 
+    /** The video's picture, 16:9 and 320 wide; every video has one. */
+    fun thumbnail(videoId: String): String = "https://i.ytimg.com/vi/$videoId/mqdefault.jpg"
+
     /** The link that opens [videoId] at [positionMs] in YouTube. */
     fun watchUrl(videoId: String, positionMs: Long): String {
         val s = positionMs / 1000
@@ -113,6 +164,10 @@ fun formatPlayTime(ms: Long): String {
     val sec = s % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
+
+/** "6:12 / 16:20", or only where it is when [lengthMs] isn't known (0). */
+fun formatPlayTime(ms: Long, lengthMs: Long): String =
+    if (lengthMs > 0) formatPlayTime(ms.coerceAtMost(lengthMs)) + " / " + formatPlayTime(lengthMs) else formatPlayTime(ms)
 
 /** What this phone's YouTube is doing, as its player tells it. */
 data class PlayerSnapshot(
@@ -139,8 +194,8 @@ sealed interface WatchAction {
     /** Its person played, paused or moved the video. */
     data class Report(val seq: Long, val playing: Boolean, val positionMs: Long) : WatchAction
 
-    /** Its YouTube has the video loaded (or is loading it again). */
-    data class Ready(val seq: Long, val ready: Boolean) : WatchAction
+    /** Its YouTube has the video loaded, or doesn't any more, and [why]. */
+    data class Ready(val seq: Long, val ready: Boolean, val why: WatchWait? = null) : WatchAction
 
     /** The video ended: on to the next in the queue. */
     data class Next(val seq: Long) : WatchAction
@@ -195,6 +250,9 @@ class WatchSync {
 
     /** The video's length: the longest YouTube has said while on it. Shorter than that is an ad playing. */
     private var videoDuration = 0L
+
+    /** The session's video's length (never an ad's); 0 until YouTube has said it. */
+    val lengthMs: Long get() = videoDuration
 
     /** She played or paused it herself: what to, and when, until it's told or undone. */
     private var tapTo: Boolean? = null
@@ -310,7 +368,7 @@ class WatchSync {
                 tapTo = null
                 if (readySent) {
                     readySent = false
-                    out += WatchAction.Ready(seq, false)
+                    out += WatchAction.Ready(seq, false, if (inAd) WatchWait.Ad else WatchWait.Elsewhere)
                 }
             }
             // Another video (not an ad, nor autoplay's: that is the end above), once YouTube says its length.
@@ -335,7 +393,7 @@ class WatchSync {
             if (bufferingSince == 0L) bufferingSince = nowMs
             if (readySent && nowMs - bufferingSince > BUFFERING_MS) {
                 readySent = false
-                out += WatchAction.Ready(seq, false)
+                out += WatchAction.Ready(seq, false, WatchWait.Loading)
             }
             return out
         }

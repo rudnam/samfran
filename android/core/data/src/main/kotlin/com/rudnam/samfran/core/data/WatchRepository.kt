@@ -6,6 +6,7 @@ import com.rudnam.samfran.core.common.Dispatcher
 import com.rudnam.samfran.core.common.SamFranDispatchers
 import com.rudnam.samfran.core.model.SharedVideo
 import com.rudnam.samfran.core.model.WatchState
+import com.rudnam.samfran.core.model.WatchWait
 import com.rudnam.samfran.core.network.SamFranNetwork
 import com.rudnam.samfran.core.network.WatchEvents
 import com.rudnam.samfran.core.network.model.NetworkWatchState
@@ -60,10 +61,11 @@ interface WatchRepository {
 
     suspend fun control(seq: Long, playing: Boolean, positionMs: Long): Outcome<WatchState>
 
-    suspend fun ready(seq: Long, ready: Boolean): Outcome<WatchState>
+    /** This phone has video [seq] ready to play, or doesn't, and [why]. */
+    suspend fun ready(seq: Long, ready: Boolean, why: WatchWait? = null): Outcome<WatchState>
 
-    /** Video [seq] ended, or was skipped: on to the next in the queue. */
-    suspend fun next(seq: Long): Outcome<WatchState>
+    /** Video [seq] ended, or this person [skipped] it: on to the next in the queue. */
+    suspend fun next(seq: Long, skipped: Boolean): Outcome<WatchState>
 
     suspend fun queue(videoId: String): Outcome<WatchState>
 
@@ -127,9 +129,9 @@ internal class ServerWatchRepository @Inject constructor(
 
     override suspend fun control(seq: Long, playing: Boolean, positionMs: Long) = call { network.watchControl(seq, playing, positionMs.coerceAtLeast(0)) }
 
-    override suspend fun ready(seq: Long, ready: Boolean) = call { network.watchReady(seq, ready) }
+    override suspend fun ready(seq: Long, ready: Boolean, why: WatchWait?) = call { network.watchReady(seq, ready, why?.wire) }
 
-    override suspend fun next(seq: Long) = call { network.watchNext(seq) }
+    override suspend fun next(seq: Long, skipped: Boolean) = call { network.watchNext(seq, skipped) }
 
     override suspend fun queue(videoId: String) = call { network.queueAdd(videoId) }
 
@@ -150,7 +152,10 @@ interface WatchPlayer {
     /** "Display over other apps": the next video opens by itself. */
     val canOpen: StateFlow<Boolean>
 
-    /** Reads both again (the person may have just changed them in Settings). */
+    /** The playing video's length, as this phone's YouTube says it; 0 when not known. */
+    val lengthMs: StateFlow<Long>
+
+    /** Reads what's allowed again (the person may have just changed them in Settings). */
     fun check()
 
     fun openControlSettings()
@@ -162,4 +167,7 @@ interface WatchPlayer {
 
     /** Brings YouTube to the front, as it is (the video she shared is still on it). */
     fun showYouTube()
+
+    /** The queue is on screen: its notification of added videos goes. */
+    fun queueSeen()
 }

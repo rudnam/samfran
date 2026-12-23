@@ -122,7 +122,6 @@
     <string name="watch_waiting_for">%sさんを待っています</string>
     <string name="watch_asked_to_join">%sさんを誘いました。</string>
     <string name="watch_partner_loading">%1$sさんの動画を読み込み中です。こちらは%2$sで一時停止しています。</string>
-    <string name="watch_next">次：%s</string>
     <string name="watch_skip">スキップ</string>
     <string name="watch_leave">抜ける</string>
     <string name="watch_youtube_video">YouTubeの動画</string>
@@ -135,4 +134,18 @@
     <string name="watch_not_now">今はやめておく</string>
     <string name="watch_no_access">YouTubeを操作できません：SamFranに通知へのアクセスを許可してください（Us › 一緒に見る）</string>
     <string name="watch_no_youtube">このスマホのYouTubeが見つかりません。YouTubeで動画を開いてください。</string>
+    <string name="channel_watch_queue">一緒に見る：動画の追加</string>
+    <string name="watch_queue">キュー</string>
+    <string name="watch_up_next">次に再生・%d本</string>
+    <string name="watch_queued">%sさんがキューに追加しました</string>
+    <string name="watch_queued_many">%1$sさんがキューに動画を%2$d本追加しました</string>
+    <string name="watch_note_ad">%sさんは広告を再生中</string>
+    <string name="watch_note_loading">%sさんの動画を読み込み中</string>
+    <string name="watch_note_elsewhere">%sさんが別の動画を開きました</string>
+    <string name="watch_note_paused">%sさんが一時停止しました</string>
+    <string name="watch_note_moved">%1$sさんが%2$sに移動しました</string>
+    <string name="watch_note_skipped">%sさんが次の動画にスキップしました</string>
+    <string name="watch_note_started">%sさんが別の動画を再生しました</string>
+    <string name="watch_note_joined">%sさんが参加しました</string>
+    <string name="watch_note_left">%sさんが抜けました</string>
 </resources>

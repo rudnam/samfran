@@ -19,6 +19,7 @@ type watchPersonJSON struct {
 	Joined  bool
 	Invited bool
 	Ready   bool
+	Why     string
 }
 
 type watchSessionJSON struct {
@@ -32,6 +33,14 @@ type watchSessionJSON struct {
 	PositionMS int64  `json:"position_ms"`
 	StartedBy  string `json:"started_by"`
 	People     []watchPersonJSON
+	Did        *watchDidJSON
+}
+
+type watchDidJSON struct {
+	Who     string
+	Me      bool
+	What    string
+	VideoID string `json:"video_id"`
 }
 
 type watchItemJSON struct {
@@ -193,6 +202,47 @@ func TestWatchQueue(t *testing.T) {
 	}
 	if code := stranger.do("DELETE", "/api/watch/queue/"+itoa(private.ID), nil, nil); code != 404 {
 		t.Errorf("another space removes: %d, want 404", code)
+	}
+}
+
+// Queueing a video tells the other person: with a push, or, when they're
+// watching, through the session.
+func TestWatchQueuedTold(t *testing.T) {
+	fran, sam, push, _ := watchPair(t)
+	fran.do("POST", "/api/watch/queue", map[string]string{"video_id": "aaaaaaaaaaa"}, nil)
+	if got := push.waitFor(t, "sam-phone", "watch_queued"); got["who"] != "Fran" || got["title"] != "Video aaaaaaaaaaa" || got["video_id"] != "aaaaaaaaaaa" {
+		t.Errorf("push %v", got)
+	}
+	var st watchStateJSON
+	fran.do("POST", "/api/watch/start", map[string]any{"video_id": "bbbbbbbbbbb"}, &st)
+	sam.do("POST", "/api/watch/join", nil, nil)
+	fran.do("POST", "/api/watch/queue", map[string]string{"video_id": "ccccccccccc"}, nil)
+	sam.do("GET", "/api/watch", nil, &st)
+	if d := st.Session.Did; d == nil || d.What != "queued" || d.Who != "Fran" || d.Me || d.VideoID != "ccccccccccc" {
+		t.Errorf("did %+v", d)
+	}
+	push.mu.Lock()
+	for _, p := range push.sent {
+		if p.data["type"] == "watch_queued" {
+			t.Errorf("pushed as well: %+v", p)
+		}
+	}
+	push.mu.Unlock()
+
+	seq := st.Session.Seq
+	sam.do("POST", "/api/watch/ready", map[string]any{"seq": seq, "ready": true}, nil)
+	sam.do("POST", "/api/watch/ready", map[string]any{"seq": seq, "ready": false, "why": "ad"}, nil)
+	fran.do("GET", "/api/watch", nil, &st)
+	if why := st.Session.People[1].Why; why != "ad" {
+		t.Errorf("why %q, want ad", why)
+	}
+	if code := sam.do("POST", "/api/watch/ready", map[string]any{"seq": seq, "ready": false, "why": "asleep"}, nil); code != 400 {
+		t.Errorf("another reason: %d, want 400", code)
+	}
+	sam.do("POST", "/api/watch/next", map[string]any{"seq": seq, "skipped": true}, nil)
+	fran.do("GET", "/api/watch", nil, &st)
+	if d := st.Session.Did; d.What != "skipped" || d.Who != "Sam" {
+		t.Errorf("did %+v", d)
 	}
 }
 

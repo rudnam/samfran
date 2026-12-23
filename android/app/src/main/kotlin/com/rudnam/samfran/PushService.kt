@@ -39,6 +39,8 @@ import javax.inject.Inject
  *   asks what and notifies it.
  * - watch_invite: the other person wants to watch a video together, with
  *   Join and Not now ([WatchNotifications]).
+ * - watch_queued: the other person queued a video while this one isn't
+ *   watching (while watching, the session says it: [WatchPopup]).
  */
 @AndroidEntryPoint
 class PushService : FirebaseMessagingService() {
@@ -68,6 +70,11 @@ class PushService : FirebaseMessagingService() {
         }
         if (data["type"] == "watch_invite") {
             if (session.currentToken() != null) WatchNotifications.invite(this, data)
+            return
+        }
+        if (data["type"] == "watch_queued") {
+            // On this service's own thread, which may block: its picture comes first.
+            kotlinx.coroutines.runBlocking { if (session.currentToken() != null) WatchNotifications.queued(this@PushService, data) }
             return
         }
         if (data["type"] == "activity") {

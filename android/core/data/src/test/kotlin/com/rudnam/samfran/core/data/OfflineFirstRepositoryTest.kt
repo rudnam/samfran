@@ -54,7 +54,7 @@ class OfflineFirstRepositoryTest {
     fun setUp() {
         server.start()
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), SamFranDatabase::class.java).allowMainThreadQueries().build()
-        val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(session) { LocaleListCompat.forLanguageTags("ja") }).build()
+        val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(session, server.url("/").toString()) { LocaleListCompat.forLanguageTags("ja") }).build()
         val retrofit = Retrofit.Builder().baseUrl(server.url("/")).client(client).addConverterFactory(json.asConverterFactory("application/json".toMediaType())).build()
         network = SamFranNetwork(retrofit, json)
         documents = Documents(db.documents(), json, Clock.systemUTC())
@@ -64,6 +64,21 @@ class OfflineFirstRepositoryTest {
     fun tearDown() {
         db.close()
         server.close()
+    }
+
+    @Test
+    fun `the session's token goes only to our server`() {
+        val elsewhere = MockWebServer().apply { start() }
+        elsewhere.enqueue(MockResponse.Builder().code(401).build())
+        val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(session, server.url("/").toString()) { LocaleListCompat.getEmptyLocaleList() }).build()
+        client.newCall(okhttp3.Request.Builder().url(elsewhere.url("/vi/abcdefghijk/mqdefault.jpg")).build()).execute().close()
+        assertEquals(null, elsewhere.takeRequest().headers["Authorization"])
+        // Nor does its 401 sign anyone out.
+        assertEquals("tok", session.currentToken())
+        answer()
+        client.newCall(okhttp3.Request.Builder().url(server.url("/api/me")).build()).execute().close()
+        assertEquals("Bearer tok", server.takeRequest().headers["Authorization"])
+        elsewhere.close()
     }
 
     private fun answer(code: Int = 200, body: String = "") = server.enqueue(MockResponse.Builder().code(code).body(body).build())

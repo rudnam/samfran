@@ -13,7 +13,9 @@
 // (store.go), so it outlasts a session and a deploy. When a video ends, the
 // next one in the queue starts on both phones.
 //
-// Starting a session invites the other person through internal/push.
+// Starting a session invites the other person through internal/push. What one
+// of you does (pauses, skips, queues a video), and why a phone isn't ready (an
+// ad, loading), goes with the session, for the other's phone to say.
 package watch
 
 import (
@@ -274,6 +276,20 @@ func (h *Handler) partner(ctx context.Context, spaceID, userID int64) (int64, er
 	return 0, nil
 }
 
+// name is what a member of the space is called.
+func (h *Handler) name(ctx context.Context, spaceID, userID int64) (string, error) {
+	members, err := h.spaces.Members(ctx, spaceID, userID)
+	if err != nil {
+		return "", err
+	}
+	for _, m := range members {
+		if m.UserID == userID {
+			return space.DisplayName(m.Name, m.Email), nil
+		}
+	}
+	return "", nil
+}
+
 // invite asks the partner to join, and lets the one who started watch
 // alone if they don't within InviteFor.
 func (h *Handler) invite(ctx context.Context, spaceID, from, to int64, v Video, position int64) {
@@ -284,13 +300,9 @@ func (h *Handler) invite(ctx context.Context, spaceID, from, to int64, v Video, 
 	if h.Notify == nil {
 		return
 	}
-	name := ""
-	if members, err := h.spaces.Members(ctx, spaceID, from); err == nil {
-		for _, m := range members {
-			if m.UserID == from {
-				name = space.DisplayName(m.Name, m.Email)
-			}
-		}
+	name, err := h.name(ctx, spaceID, from)
+	if err != nil {
+		slog.WarnContext(ctx, "watch: who invites", "err", err)
 	}
 	h.Notify(ctx, to, map[string]string{
 		"type":        "watch_invite",
@@ -340,13 +352,22 @@ func (h *Handler) control(w http.ResponseWriter, r *http.Request) error {
 // ready is whether this phone's YouTube has the video loaded and can play.
 func (h *Handler) ready(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
-		Seq   int64 `json:"seq"`
-		Ready bool  `json:"ready"`
+		Seq   int64  `json:"seq"`
+		Ready bool   `json:"ready"`
+		Why   string `json:"why"`
 	}
 	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {
 		return err
 	}
-	if err := h.hub.ready(space.SpaceFrom(r), me(r), in.Seq, in.Ready); err != nil {
+	switch {
+	case in.Ready:
+		in.Why = ""
+	case in.Why == "":
+		in.Why = WhyLoading
+	case in.Why != WhyLoading && in.Why != WhyAd && in.Why != WhyElsewhere:
+		return httpx.Errorf(http.StatusBadRequest, "why must be loading, ad or elsewhere")
+	}
+	if err := h.hub.ready(space.SpaceFrom(r), me(r), in.Seq, in.Ready, in.Why); err != nil {
 		return err
 	}
 	return h.writeState(w, r)
@@ -357,7 +378,8 @@ func (h *Handler) ready(w http.ResponseWriter, r *http.Request) error {
 // first moves it on.
 func (h *Handler) next(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
-		Seq int64 `json:"seq"`
+		Seq     int64 `json:"seq"`
+		Skipped bool  `json:"skipped"`
 	}
 	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {
 		return err
@@ -376,7 +398,11 @@ func (h *Handler) next(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if !h.hub.advance(spaceID, in.Seq, Video{ID: taken.VideoID, Title: taken.Title, Channel: taken.Channel}) {
+	var skippedBy int64
+	if in.Skipped {
+		skippedBy = me(r)
+	}
+	if !h.hub.advance(spaceID, in.Seq, Video{ID: taken.VideoID, Title: taken.Title, Channel: taken.Channel}, skippedBy) {
 		// The session ended or moved on meanwhile: the video goes back.
 		if err := h.store.Restore(ctx, spaceID, taken); err != nil {
 			return err
@@ -454,12 +480,40 @@ func (h *Handler) add(w http.ResponseWriter, r *http.Request) error {
 	if err := h.store.Add(ctx, spaceID, me(r), v); err != nil {
 		return err
 	}
+	if err := h.tellQueued(ctx, spaceID, me(r), v); err != nil {
+		// It's queued all the same: the other person sees it when they look.
+		slog.WarnContext(ctx, "watch: telling of a queued video", "err", err)
+	}
 	h.hub.changed(spaceID)
 	st, err := h.state(ctx, spaceID, me(r))
 	if err != nil {
 		return err
 	}
 	httpx.WriteJSON(w, http.StatusCreated, st)
+	return nil
+}
+
+// tellQueued tells the other person of a video from has queued: through the
+// session when they're in it (their phone says so over YouTube), or else
+// with a push.
+func (h *Handler) tellQueued(ctx context.Context, spaceID, from int64, v Video) error {
+	partner, err := h.partner(ctx, spaceID, from)
+	if err != nil || partner == 0 {
+		return err
+	}
+	if h.hub.queued(spaceID, from, partner, v) || h.Notify == nil {
+		return nil
+	}
+	name, err := h.name(ctx, spaceID, from)
+	if err != nil {
+		return err
+	}
+	h.Notify(ctx, partner, map[string]string{
+		"type":     "watch_queued",
+		"who":      name,
+		"title":    v.Title,
+		"video_id": v.ID,
+	})
 	return nil
 }
 

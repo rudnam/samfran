@@ -127,7 +127,6 @@
     <string name="watch_waiting_for">Waiting for %s</string>
     <string name="watch_asked_to_join">Asked %s to join.</string>
     <string name="watch_partner_loading">%1$s’s video is loading. Yours is paused at %2$s.</string>
-    <string name="watch_next">Next: %s</string>
     <string name="watch_skip">Skip</string>
     <string name="watch_leave">Leave</string>
     <string name="watch_youtube_video">YouTube video</string>
@@ -140,4 +139,18 @@
     <string name="watch_not_now">Not now</string>
     <string name="watch_no_access">Can’t control YouTube: allow notification access for SamFran (Us › Watch together)</string>
     <string name="watch_no_youtube">Can’t see YouTube on this phone. Open the video in YouTube.</string>
+    <string name="channel_watch_queue">Watch together: videos added</string>
+    <string name="watch_queue">Queue</string>
+    <string name="watch_up_next">Up next · %d</string>
+    <string name="watch_queued">%s added to the queue</string>
+    <string name="watch_queued_many">%1$s added %2$d videos to the queue</string>
+    <string name="watch_note_ad">%s has an ad</string>
+    <string name="watch_note_loading">%s’s video is loading</string>
+    <string name="watch_note_elsewhere">%s opened another video</string>
+    <string name="watch_note_paused">%s paused</string>
+    <string name="watch_note_moved">%1$s went to %2$s</string>
+    <string name="watch_note_skipped">%s skipped to the next video</string>
+    <string name="watch_note_started">%s played another video</string>
+    <string name="watch_note_joined">%s joined</string>
+    <string name="watch_note_left">%s left</string>
 </resources>

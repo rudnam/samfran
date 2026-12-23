@@ -8,10 +8,12 @@ import com.rudnam.samfran.core.data.InviteLinkMade
 import com.rudnam.samfran.core.datastore.Appearance
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.model.Me
+import com.rudnam.samfran.core.model.QueueItem
 import com.rudnam.samfran.core.testing.FakeActivityRepository
 import com.rudnam.samfran.core.testing.FakeReminders
 import com.rudnam.samfran.core.testing.FakeSpaceRepository
 import com.rudnam.samfran.core.testing.FakeUserRepository
+import com.rudnam.samfran.core.testing.FakeWatchRepository
 import com.rudnam.samfran.core.testing.MainDispatcherRule
 import com.rudnam.samfran.core.testing.Samples
 import com.rudnam.samfran.core.testing.TestPreferences
@@ -78,6 +80,9 @@ class UsScreenshotTest {
     fun us() = shot("us", content = screen(us))
 
     @Test
+    fun usQueue() = shot("us-queue", content = screen(us.copy(queue = listOf(QueueItem(1, "aaaaaaaaaaa", "Making ramen from scratch", "Home Kitchen", "Sam")))))
+
+    @Test
     fun usDark() = shot("us-dark", dark = true, content = screen(us))
 
     @Test
@@ -105,7 +110,7 @@ class UsViewModelTest {
     @Test
     fun `opening marks the changes seen, but they stay marked while it's open`() = runTest {
         val activity = FakeActivityRepository(seen = 52)
-        val vm = UsViewModel(FakeUserRepository(), FakeSpaceRepository(), activity, FakeReminders(), TestPreferences.repository(), com.rudnam.samfran.core.testing.FakeLocksRepository())
+        val vm = UsViewModel(FakeUserRepository(), FakeSpaceRepository(), activity, FakeReminders(), TestPreferences.repository(), com.rudnam.samfran.core.testing.FakeLocksRepository(), FakeWatchRepository())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         // The preferences load on their own thread: wait for the page's state to be put together.
         assertEquals(52L, vm.state.first { it.activity != null && it.seenAtOpen != null }.seenAtOpen)
@@ -118,7 +123,7 @@ class UsViewModelTest {
         val space = FakeSpaceRepository(Samples.spaceAlone)
         val reminders = FakeReminders().apply { alerts.value = true }
         val locks = com.rudnam.samfran.core.testing.FakeLocksRepository()
-        val vm = UsViewModel(user, space, FakeActivityRepository(), reminders, TestPreferences.repository(), locks)
+        val vm = UsViewModel(user, space, FakeActivityRepository(), reminders, TestPreferences.repository(), locks, FakeWatchRepository())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         assertEquals("Fran", vm.state.first { it.name != null }.name)
         vm.setName("Francis")

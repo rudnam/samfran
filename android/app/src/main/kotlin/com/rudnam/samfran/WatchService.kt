@@ -11,12 +11,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -25,14 +27,25 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import com.rudnam.samfran.core.data.SpaceRepository
 import com.rudnam.samfran.core.data.WatchPlayer
 import com.rudnam.samfran.core.data.WatchRepository
 import com.rudnam.samfran.core.data.valueOrNull
 import com.rudnam.samfran.core.model.PlayerSnapshot
+import com.rudnam.samfran.core.model.Space
 import com.rudnam.samfran.core.model.WatchAction
+import com.rudnam.samfran.core.model.WatchDid
+import com.rudnam.samfran.core.model.WatchNote
+import com.rudnam.samfran.core.model.WatchNotes
 import com.rudnam.samfran.core.model.WatchSession
 import com.rudnam.samfran.core.model.WatchState
 import com.rudnam.samfran.core.model.WatchSync
+import com.rudnam.samfran.core.model.WatchWait
 import com.rudnam.samfran.core.model.YouTube
 import com.rudnam.samfran.core.model.formatPlayTime
 import dagger.Binds
@@ -50,6 +63,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -66,8 +80,18 @@ import javax.inject.Singleton
 class WatchService : Service() {
     @Inject lateinit var watch: WatchRepository
 
+    @Inject lateinit var spaces: SpaceRepository
+
+    /** For the colour of whoever the pop-up is about. */
+    private var space: Space? = null
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sync = WatchSync()
+    private val notes = WatchNotes()
+    private val popup by lazy { WatchPopup(this, toneOf = { space?.toneOf(it) }, onDismiss = notes::dismiss) }
+
+    /** The last video added that a notification told of, on a phone that can't show the pop-up. */
+    private var notifiedOf = 0L
     private var running = false
     private var foreground = false
     private var controller: MediaController? = null
@@ -103,6 +127,7 @@ class WatchService : Service() {
             listen()
             // The stream keeps the state fresh; every answer updates it too.
             scope.launch { watch.live.collect { tick() } }
+            scope.launch { spaces.space.collect { space = it } }
             scope.launch {
                 while (isActive) {
                     tick()
@@ -151,7 +176,25 @@ class WatchService : Service() {
         blindSince = if (controller != null) 0 else if (blindSince == 0L) now else blindSince
         val actions = sync.step(s, controller?.let(::snapshot), watch.serverNow(), now)
         actions.forEach { perform(it, s) }
+        length.value = sync.lengthMs
+        say(notes.step(s, now))
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(state))
+    }
+
+    /**
+     * What the other person did, or why this phone waits, over YouTube. The
+     * pop-up needs "display over other apps"; without it only a video added
+     * to the queue is told, by a silent notification.
+     */
+    private fun say(note: WatchNote?) {
+        if (Settings.canDrawOverlays(this)) {
+            popup.show(note)
+            return
+        }
+        val did = (note as? WatchNote.Did)?.did ?: return
+        if (did.what != WatchDid.What.Queued || did.id == notifiedOf) return
+        notifiedOf = did.id
+        scope.launch { WatchNotifications.queued(this@WatchService, mapOf("who" to did.who, "title" to did.title, "video_id" to did.videoId), silent = true) }
     }
 
     private fun perform(action: WatchAction, s: WatchSession) {
@@ -162,8 +205,8 @@ class WatchService : Service() {
             WatchAction.Pause -> controls?.pause()
             is WatchAction.Seek -> controls?.seekTo(action.positionMs)
             is WatchAction.Report -> scope.launch { watch.control(action.seq, action.playing, action.positionMs) }
-            is WatchAction.Ready -> scope.launch { watch.ready(action.seq, action.ready) }
-            is WatchAction.Next -> scope.launch { watch.next(action.seq) }
+            is WatchAction.Ready -> scope.launch { watch.ready(action.seq, action.ready, action.why) }
+            is WatchAction.Next -> scope.launch { watch.next(action.seq, skipped = false) }
             is WatchAction.Elsewhere -> scope.launch { offer(action) }
         }
     }
@@ -239,27 +282,35 @@ class WatchService : Service() {
             blind && sessions == null -> getString(R.string.watch_no_access)
             blind -> getString(R.string.watch_no_youtube)
             waitingForPartner && s.partner?.invited == true -> getString(R.string.watch_asked_to_join, partner)
+            waitingForPartner && s.partner?.why == WatchWait.Ad -> getString(R.string.watch_note_ad, partner)
+            waitingForPartner && s.partner?.why == WatchWait.Elsewhere -> getString(R.string.watch_note_elsewhere, partner)
             waitingForPartner -> getString(R.string.watch_partner_loading, partner, formatPlayTime(s.positionMs))
             else -> video
         }
-        val next = state?.queue?.firstOrNull()?.let { getString(R.string.watch_next, it.title.ifEmpty { getString(R.string.watch_youtube_video) }) }
-        val text = listOfNotNull(body.ifEmpty { null }, next).joinToString("\n")
+        val time = if (s == null || blind) null else formatPlayTime(s.positionAt(watch.serverNow()), sync.lengthMs)
+        val queue = state?.queue.orEmpty()
+        val upNext = if (queue.isEmpty()) {
+            emptyList()
+        } else {
+            listOf(getString(R.string.watch_up_next, queue.size)) +
+                queue.take(NEXT_SHOWN).mapIndexed { i, it -> "${i + 1}. " + it.title.ifEmpty { getString(R.string.watch_youtube_video) }.oneLine() }
+        }
+        val text = (listOfNotNull(body.ifEmpty { null }, time) + upNext).joinToString("\n")
         val b = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_bear)
             .setContentTitle(title)
-            .setContentText(body)
+            .setContentText(listOfNotNull(time, body.ifEmpty { null }).joinToString(" · "))
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(ShiftPrompt.open(this, 61, "watch"))
-        controller?.let { c ->
-            val duration = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0
-            if (s != null && duration > 0 && !waitingForPartner) b.setProgress(duration.toInt(), s.positionAt(watch.serverNow()).coerceIn(0, duration).toInt(), false)
-        }
+        val duration = sync.lengthMs
+        if (s != null && !blind && duration > 0) b.setProgress(duration.toInt(), s.positionAt(watch.serverNow()).coerceIn(0, duration).toInt(), false)
         if (s != null && state.queue.isNotEmpty()) {
             b.addAction(Notification.Action.Builder(null, getString(R.string.watch_skip), WatchActionReceiver.intent(this, WatchActionReceiver.SKIP, s.seq)).build())
         }
+        b.addAction(Notification.Action.Builder(null, getString(R.string.watch_queue), ShiftPrompt.open(this, 61, "watch")).build())
         b.addAction(Notification.Action.Builder(null, getString(R.string.watch_leave), WatchActionReceiver.intent(this, WatchActionReceiver.LEAVE, 0)).build())
         return b.build()
     }
@@ -268,6 +319,8 @@ class WatchService : Service() {
         controller?.unregisterCallback(callback)
         sessions?.removeOnActiveSessionsChangedListener(sessionsChanged)
         scope.cancel()
+        popup.close()
+        length.value = 0
         getSystemService(NotificationManager::class.java).cancel(TAP_NOTIFICATION)
         getSystemService(NotificationManager::class.java).cancel(OFFER_NOTIFICATION)
         super.onDestroy()
@@ -278,6 +331,16 @@ class WatchService : Service() {
         private const val TAP_NOTIFICATION = 7_402
         const val INVITE_NOTIFICATION = 7_403
         const val OFFER_NOTIFICATION = 7_404
+        const val QUEUE_NOTIFICATION = 7_405
+
+        /** The playing video's length, for the Watch together page; 0 when not known. */
+        val length = MutableStateFlow(0L)
+
+        /** How many of the queue the notification lists. */
+        private const val NEXT_SHOWN = 3
+
+        /** Short enough not to wrap in a notification. */
+        private fun String.oneLine() = if (length <= 40) this else take(39).trimEnd() + "…"
 
         /** How long "Play for both?" stays up. */
         private const val OFFER_MS = 60_000L
@@ -286,11 +349,14 @@ class WatchService : Service() {
         const val BLIND_MS = 5_000L
         const val CHANNEL = "watch"
         const val CHANNEL_INVITES = "watch_invites"
+        const val CHANNEL_QUEUE = "watch_queue"
 
         fun ensureChannels(c: Context) {
             val nm = c.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel_watch), NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_INVITES, c.getString(R.string.channel_watch_invites), NotificationManager.IMPORTANCE_HIGH))
+            // A sound, without coming up over what's on screen.
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_QUEUE, c.getString(R.string.channel_watch_queue), NotificationManager.IMPORTANCE_DEFAULT))
         }
 
         fun youtube(videoId: String, positionMs: Long): Intent =
@@ -338,7 +404,7 @@ class WatchActionReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 when (intent.action) {
-                    SKIP -> watch.next(intent.getLongExtra(EXTRA_SEQ, 0))
+                    SKIP -> watch.next(intent.getLongExtra(EXTRA_SEQ, 0), skipped = true)
                     LEAVE -> watch.leave()
                     PLAY_FOR_BOTH -> {
                         context.getSystemService(NotificationManager::class.java).cancel(WatchService.OFFER_NOTIFICATION)
@@ -385,8 +451,46 @@ class WatchActionReceiver : BroadcastReceiver() {
     }
 }
 
-/** The other person asks to watch together (push type watch_invite). */
+/** The other person asks to watch together (push type watch_invite), or queued a video (watch_queued). */
 object WatchNotifications {
+    private const val EXTRA_TITLES = "com.rudnam.samfran.watch.titles"
+
+    /** Lines a grown notification shows; it still counts the rest. */
+    private const val TITLES_SHOWN = 6
+
+    /**
+     * A video added to the queue. While the last one's notification is still
+     * up, this joins it ("Sam added 3 videos"), without another sound.
+     */
+    suspend fun queued(c: Context, data: Map<String, String>, silent: Boolean = false) {
+        WatchService.ensureChannels(c)
+        val nm = c.getSystemService(NotificationManager::class.java)
+        val picture = data["video_id"]?.takeIf { it.isNotEmpty() }?.let { thumbnail(c, it) }
+        val who = data["who"].orEmpty()
+        val title = data["title"].orEmpty().ifEmpty { c.getString(R.string.watch_youtube_video) }
+        val before = nm.activeNotifications.firstOrNull { it.id == WatchService.QUEUE_NOTIFICATION }
+            ?.notification?.extras?.getStringArrayList(EXTRA_TITLES).orEmpty()
+        val titles = ArrayList(listOf(title) + before)
+        val b = Notification.Builder(c, if (silent) WatchService.CHANNEL else WatchService.CHANNEL_QUEUE)
+            .setSmallIcon(R.drawable.ic_stat_bear)
+            .setContentTitle(if (titles.size == 1) c.getString(R.string.watch_queued, who) else c.getString(R.string.watch_queued_many, who, titles.size))
+            .setContentText(title)
+            .setCategory(Notification.CATEGORY_SOCIAL)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(ShiftPrompt.open(c, 63, "watch"))
+            .addExtras(Bundle().apply { putStringArrayList(EXTRA_TITLES, titles) })
+        if (titles.size > 1) b.setStyle(Notification.InboxStyle().also { s -> titles.take(TITLES_SHOWN).forEach(s::addLine) })
+        picture?.let(b::setLargeIcon)
+        nm.notify(WatchService.QUEUE_NOTIFICATION, b.build())
+    }
+
+    /** The video's picture, or null when it doesn't come soon. */
+    private suspend fun thumbnail(c: Context, videoId: String): Bitmap? = withTimeoutOrNull(5_000) {
+        val request = ImageRequest.Builder(c).data(YouTube.thumbnail(videoId)).allowHardware(false).build()
+        (SingletonImageLoader.get(c).execute(request) as? SuccessResult)?.image?.toBitmap()
+    }
+
     fun invite(c: Context, data: Map<String, String>) {
         WatchService.ensureChannels(c)
         val who = data["who"].orEmpty()
@@ -413,6 +517,7 @@ object WatchNotifications {
 class AndroidWatchPlayer @Inject constructor(@ApplicationContext private val context: Context) : WatchPlayer {
     private val control = MutableStateFlow(false)
     private val overlay = MutableStateFlow(false)
+    override val lengthMs: StateFlow<Long> = WatchService.length
     override val canControl: StateFlow<Boolean> = control
     override val canOpen: StateFlow<Boolean> = overlay
 
@@ -450,6 +555,8 @@ class AndroidWatchPlayer @Inject constructor(@ApplicationContext private val con
         val i = context.packageManager.getLaunchIntentForPackage(YouTube.PACKAGE)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
         runCatching { context.startActivity(i) }
     }
+
+    override fun queueSeen() = context.getSystemService(NotificationManager::class.java).cancel(WatchService.QUEUE_NOTIFICATION)
 
     override fun begin() {
         runCatching { ContextCompat.startForegroundService(context, Intent(context, WatchService::class.java)) }
