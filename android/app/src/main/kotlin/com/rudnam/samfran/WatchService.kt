@@ -32,10 +32,12 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.rudnam.samfran.core.data.SpaceRepository
 import com.rudnam.samfran.core.data.WatchPlayer
 import com.rudnam.samfran.core.data.WatchRepository
 import com.rudnam.samfran.core.data.valueOrNull
 import com.rudnam.samfran.core.model.PlayerSnapshot
+import com.rudnam.samfran.core.model.Space
 import com.rudnam.samfran.core.model.WatchAction
 import com.rudnam.samfran.core.model.WatchDid
 import com.rudnam.samfran.core.model.WatchNote
@@ -78,10 +80,15 @@ import javax.inject.Singleton
 class WatchService : Service() {
     @Inject lateinit var watch: WatchRepository
 
+    @Inject lateinit var spaces: SpaceRepository
+
+    /** For the colour of whoever the pop-up is about. */
+    private var space: Space? = null
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sync = WatchSync()
     private val notes = WatchNotes()
-    private val popup by lazy { WatchPopup(this, onDismiss = notes::dismiss) }
+    private val popup by lazy { WatchPopup(this, toneOf = { space?.toneOf(it) }, onDismiss = notes::dismiss) }
 
     /** The last video added that a notification told of, on a phone that can't show the pop-up. */
     private var notifiedOf = 0L
@@ -120,6 +127,7 @@ class WatchService : Service() {
             listen()
             // The stream keeps the state fresh; every answer updates it too.
             scope.launch { watch.live.collect { tick() } }
+            scope.launch { spaces.space.collect { space = it } }
             scope.launch {
                 while (isActive) {
                     tick()

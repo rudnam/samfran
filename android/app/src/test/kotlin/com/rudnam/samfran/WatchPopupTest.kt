@@ -9,6 +9,7 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.rudnam.samfran.core.model.Tone
 import com.rudnam.samfran.core.model.WatchDid
 import com.rudnam.samfran.core.model.WatchNote
 import com.rudnam.samfran.core.model.WatchWait
@@ -33,7 +34,7 @@ class WatchPopupTest {
 
     private fun shot(name: String, note: WatchNote) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        val view = WatchPopup(activity) {}.content(note)
+        val view = WatchPopup(activity, toneOf = { Tone.B }) {}.content(note)
         val frame = FrameLayout(activity).apply { setBackgroundColor(Color.DKGRAY) }
         val wide = if ((note as? WatchNote.Did)?.did?.what == WatchDid.What.Queued) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT
         frame.addView(view, FrameLayout.LayoutParams(wide, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL))

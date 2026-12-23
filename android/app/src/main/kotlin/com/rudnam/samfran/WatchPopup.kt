@@ -2,6 +2,7 @@ package com.rudnam.samfran
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -17,9 +18,13 @@ import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.target
+import com.rudnam.samfran.core.designsystem.theme.DarkSamFranColors
+import com.rudnam.samfran.core.designsystem.theme.LightSamFranColors
+import com.rudnam.samfran.core.model.Tone
 import com.rudnam.samfran.core.model.WatchDid
 import com.rudnam.samfran.core.model.WatchNote
 import com.rudnam.samfran.core.model.WatchWait
@@ -57,7 +62,12 @@ fun WatchNote.text(c: Context): String = when (this) {
  * Queue. One at a time, with no sound; a swipe takes it away. It's a window of
  * plain views, which "display over other apps" allows.
  */
-class WatchPopup(private val context: Context, private val onDismiss: (WatchNote) -> Unit) {
+class WatchPopup(
+    private val context: Context,
+    /** Whose colour a pill's dot is, by name; null for no dot. */
+    private val toneOf: (String) -> Tone?,
+    private val onDismiss: (WatchNote) -> Unit,
+) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private var shown: WatchNote? = null
     private var view: View? = null
@@ -124,7 +134,18 @@ class WatchPopup(private val context: Context, private val onDismiss: (WatchNote
         }
     }
 
-    private fun pill(note: WatchNote): View = text(note.text(context), 14f, R.color.widget_text, DesignR.font.jakarta_semibold).apply {
+    private fun pill(note: WatchNote): View = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        toneOf(note.who)?.let { tone ->
+            val dot = View(context).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(solid(tone))
+                }
+            }
+            addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
+        }
+        addView(text(note.text(context), 14f, R.color.widget_text, DesignR.font.jakarta_semibold))
         setPadding(dp(18), dp(10), dp(18), dp(10))
         background = ground(24f)
         elevation = dp(6).toFloat()
@@ -174,6 +195,12 @@ class WatchPopup(private val context: Context, private val onDismiss: (WatchNote
         typeface = context.resources.getFont(font)
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
+    }
+
+    private fun solid(tone: Tone): Int {
+        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val colors = if (night) DarkSamFranColors else LightSamFranColors
+        return (if (tone == Tone.B) colors.b else colors.a).solid.toArgb()
     }
 
     private fun ground(radius: Float) = GradientDrawable().apply {
