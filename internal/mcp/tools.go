@@ -376,7 +376,7 @@ var toolList = []*tool{
 				if note != "" && !strings.Contains(v.Note, note) {
 					joined := strings.TrimSpace(v.Note + "\n" + note)
 					if _, joined, err = place.CheckVisit(on, joined, time.Now()); err == nil {
-						if err := c.h.places.UpdateVisit(ctx, sp, in.PlaceID, v.ID, on, joined); err != nil {
+						if err := c.h.places.UpdateVisit(ctx, sp, c.userID, in.PlaceID, v.ID, on, joined); err != nil {
 							return nil, asToolError(err, "place")
 						}
 					}

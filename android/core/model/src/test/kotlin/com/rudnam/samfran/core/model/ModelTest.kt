@@ -105,11 +105,11 @@ class PlacesTest {
     }
 
     @Test
-    fun `search looks in the place, not in old visits' notes`() {
+    fun `search looks in the place and its visits' notes`() {
         val p = place(1, "2026-10-01", notes = listOf(VisitNote(LocalDate.parse("2026-10-01"), "Spicy miso ramen")))
         assertTrue(p.matches("station"))
         assertTrue(p.matches("PLACE"))
-        assertFalse(p.matches("miso"))
+        assertTrue(p.matches("miso"))
         assertFalse(p.matches("pizza"))
     }
 

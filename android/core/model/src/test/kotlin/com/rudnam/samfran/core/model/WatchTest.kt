@@ -49,10 +49,11 @@ class WatchSyncTest {
         at: Long = 0,
         title: String = "Night trains",
         finished: Boolean = false,
+        ready: Boolean = true,
     ) = WatchSession(
         seq = seq, rev = rev, videoId = "abcdefghijk", title = title, channel = "", playing = playing,
         positionMs = position, atMs = at, paused = paused, finished = finished, startedBy = "Fran",
-        people = listOf(WatchPerson("Fran", me = true, joined = true, invited = false, ready = false)),
+        people = listOf(WatchPerson("Fran", me = true, joined = true, invited = false, ready = ready)),
     )
 
     private fun player(title: String? = "Night trains", playing: Boolean = false, position: Long = 190_000, buffering: Boolean = false, duration: Long = 1_122_000) =
@@ -223,7 +224,8 @@ class WatchSyncTest {
         // YouTube on an ad: the same title, the ad's 15 seconds, near its start.
         val ad = player(playing = true, position = 1_000, duration = 15_000)
         assertEquals(listOf(WatchAction.Ready(1, false, WatchWait.Ad)), sync.step(playing, ad, 16_000, 16_000))
-        assertEquals(emptyList<WatchAction>(), sync.step(playing, player(playing = true, position = 14_500, duration = 15_000), 29_500, 29_500))
+        val heard = playing.copy(people = session(ready = false).people)
+        assertEquals(emptyList<WatchAction>(), sync.step(heard, player(playing = true, position = 14_500, duration = 15_000), 29_500, 29_500))
         // The length shown stays the video's.
         assertEquals(1_122_000, sync.lengthMs)
         // Back on the video: ready again, and the jump back isn't told as hers.
@@ -244,8 +246,8 @@ class WatchSyncTest {
     fun `at the end it asks for the next video once`() {
         val sync = playingSync()
         val end = player(playing = false, position = 1_121_500)
-        assertEquals(listOf(WatchAction.Next(1)), sync.step(playing, end, 900_000, 900_000))
-        assertEquals(emptyList<WatchAction>(), sync.step(playing, end, 901_000, 901_000))
+        assertEquals(listOf(WatchAction.Next(1)), sync.step(playing, end, 940_000, 940_000))
+        assertEquals(emptyList<WatchAction>(), sync.step(playing, end, 941_000, 941_000))
     }
 
     @Test
@@ -262,11 +264,11 @@ class WatchSyncTest {
         val sync = playingSync()
         val elsewhere = player(title = "A cooking video", playing = true, position = 30_000, duration = 600_000)
         assertEquals(
-            listOf(WatchAction.Ready(1, false, WatchWait.Elsewhere), WatchAction.Elsewhere("A cooking video", null, 600_000, 30_000)),
+            listOf(WatchAction.Ready(1, false, WatchWait.Elsewhere), WatchAction.Elsewhere("A cooking video", null, 600_000, 30_000, 16_000)),
             sync.step(playing, elsewhere, 16_000, 16_000),
         )
         // Not the end of the session's video, and her other video isn't paused.
-        assertEquals(emptyList<WatchAction>(), sync.step(playing, elsewhere.copy(positionMs = 40_000), 26_000, 26_000))
+        assertEquals(emptyList<WatchAction>(), sync.step(playing.copy(people = session(ready = false).people), elsewhere.copy(positionMs = 40_000), 26_000, 26_000))
         val waiting = session(rev = 3, playing = false, position = 206_000)
         assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(waiting, player(position = 206_000), 40_000, 40_000))
     }
@@ -277,12 +279,12 @@ class WatchSyncTest {
         val first = player(title = "A cooking video", playing = true, position = 1_000, duration = 0).copy(artist = "Kitchen")
         assertEquals(listOf(WatchAction.Ready(1, false, WatchWait.Elsewhere)), sync.step(playing, first, 16_000, 16_000))
         assertEquals(
-            listOf(WatchAction.Elsewhere("A cooking video", "Kitchen", 600_000, 2_000)),
+            listOf(WatchAction.Elsewhere("A cooking video", "Kitchen", 600_000, 2_000, 17_000)),
             sync.step(playing, first.copy(positionMs = 2_000, durationMs = 600_000), 17_000, 17_000),
         )
         assertEquals(emptyList<WatchAction>(), sync.step(playing, first.copy(positionMs = 3_000, durationMs = 600_000), 18_000, 18_000))
         val second = player(title = "A travel video", playing = true, position = 0, duration = 300_000)
-        assertEquals(listOf(WatchAction.Elsewhere("A travel video", null, 300_000, 0)), sync.step(playing, second, 19_000, 19_000))
+        assertEquals(listOf(WatchAction.Elsewhere("A travel video", null, 300_000, 0, 19_000)), sync.step(playing, second, 19_000, 19_000))
     }
 
     @Test
@@ -323,6 +325,83 @@ class WatchSyncTest {
         assertEquals(listOf(WatchAction.Report(1, true, 190_000)), sync.step(s, player(playing = true), 5_000, 5_000))
         // ...and while it still waits, paused again.
         assertEquals(listOf(WatchAction.Pause), sync.step(s.copy(rev = 3), player(playing = true), 5_500, 5_500))
+    }
+
+    /** A short video or an ad of [length] from its start, looked at each second for [seconds]. */
+    private fun fromStart(sync: WatchSync, length: Long, seconds: Int): List<WatchAction> {
+        sync.step(session(position = 0), player(position = 0, duration = length), 0, 0)
+        val s = session(rev = 2, playing = true, position = 0, at = 1_000)
+        return (1..seconds).flatMap { i ->
+            val t = i * 1_000L
+            sync.step(s, player(playing = t - 1_000 < length, position = (t - 1_000).coerceAtMost(length), duration = length), t, t)
+        }
+    }
+
+    @Test
+    fun `the end of an ad before the video isn't the video's end`() {
+        val sync = WatchSync()
+        assertTrue(fromStart(sync, length = 15_000, seconds = 16).none { it is WatchAction.Next })
+        // The video itself, once the ad is over.
+        val s = session(rev = 2, playing = true, position = 0, at = 1_000)
+        assertTrue(sync.step(s, player(playing = true, position = 0), 17_000, 17_000).none { it is WatchAction.Next })
+        assertEquals(1_122_000, sync.lengthMs)
+    }
+
+    @Test
+    fun `a video as short as an ad still ends, a moment later`() {
+        assertEquals(1, fromStart(WatchSync(), length = 15_000, seconds = 19).count { it is WatchAction.Next })
+    }
+
+    @Test
+    fun `the next video is asked for again when the asking is lost`() {
+        val sync = playingSync()
+        val end = player(playing = false, position = 1_121_500)
+        assertEquals(listOf(WatchAction.Next(1)), sync.step(playing, end, 940_000, 940_000))
+        assertEquals(listOf(WatchAction.Next(1)), sync.step(playing, end, 945_000, 945_000))
+        // Nothing queued: it has ended, and isn't asked again.
+        val finished = session(rev = 3, position = 1_121_500, finished = true)
+        assertEquals(emptyList<WatchAction>(), sync.step(finished, end, 951_000, 951_000))
+    }
+
+    @Test
+    fun `played again after it ended, the other phone follows, and its end moves on again`() {
+        val sync = playingSync()
+        val end = player(playing = false, position = 1_121_500)
+        sync.step(playing, end, 940_000, 940_000)
+        sync.step(session(rev = 3, position = 1_121_500, finished = true), end, 941_000, 941_000)
+        // The other person plays it from the start.
+        val again = session(rev = 4, playing = true, position = 0, at = 950_000)
+        assertEquals(listOf(WatchAction.Play, WatchAction.Seek(0)), sync.step(again, end, 950_000, 950_000))
+        sync.step(again, player(playing = true, position = 1_000), 951_000, 951_000)
+        assertEquals(listOf(WatchAction.Next(1)), sync.step(again, end, 2_071_500, 2_071_500))
+    }
+
+    @Test
+    fun `played again after YouTube went on to another video, it's opened again`() {
+        val sync = playingSync()
+        sync.step(playing, player(playing = true, position = 1_110_000), 930_000, 930_000)
+        val picked = player(title = "Something YouTube picked", position = 2_000)
+        sync.step(playing, picked, 945_000, 945_000)
+        val again = session(rev = 4, playing = true, position = 0, at = 960_000)
+        assertEquals(listOf(WatchAction.Open("abcdefghijk", 0)), sync.step(again, picked, 960_000, 960_000))
+    }
+
+    @Test
+    fun `being ready is told again while the server hasn't heard it`() {
+        val sync = WatchSync()
+        val unheard = session(ready = false)
+        assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(unheard, player(), 0, 0))
+        assertEquals(emptyList<WatchAction>(), sync.step(unheard, player(), 3_000, 3_000))
+        assertEquals(listOf(WatchAction.Ready(1, true)), sync.step(unheard, player(), 5_000, 5_000))
+        assertEquals(emptyList<WatchAction>(), sync.step(session(rev = 2), player(), 11_000, 11_000))
+    }
+
+    @Test
+    fun `not being ready is told again too, and why`() {
+        val sync = playingSync()
+        val ad = player(playing = true, position = 1_000, duration = 60_000)
+        assertEquals(listOf(WatchAction.Ready(1, false, WatchWait.Ad)), sync.step(playing, ad, 16_000, 16_000))
+        assertEquals(listOf(WatchAction.Ready(1, false, WatchWait.Ad)), sync.step(playing, ad.copy(positionMs = 6_000), 21_000, 21_000))
     }
 
     @Test

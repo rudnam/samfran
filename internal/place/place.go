@@ -420,11 +420,12 @@ func (s *Store) AddVisit(ctx context.Context, spaceID, by, id int64, on, note st
 }
 
 // UpdateVisit changes a visit's date and note.
-func (s *Store) UpdateVisit(ctx context.Context, spaceID, id, visitID int64, on, note string) error {
+func (s *Store) UpdateVisit(ctx context.Context, spaceID, by, id, visitID int64, on, note string) error {
 	res, err := s.db.ExecContext(ctx, `
-		UPDATE place_visits SET visited_on = $4, note = $5
+		UPDATE place_visits SET visited_on = $4, note = $5,
+			note_by = CASE WHEN $5 = '' THEN NULL WHEN note = '' THEN $6 ELSE note_by END
 		WHERE id = $3 AND place_id = $1 AND EXISTS (SELECT 1 FROM places r WHERE r.id = $1 AND r.space_id = $2)`,
-		id, spaceID, visitID, on, note)
+		id, spaceID, visitID, on, note, by)
 	return oneRow(res, err)
 }
 
@@ -875,7 +876,7 @@ func (h *Handler) updateVisit(w http.ResponseWriter, r *http.Request) error {
 	if v, err = h.checkVisit(v); err != nil {
 		return err
 	}
-	if err := h.store.UpdateVisit(r.Context(), space.SpaceFrom(r), id, visit, v.VisitedOn, v.Note); errors.Is(err, db.ErrNotFound) {
+	if err := h.store.UpdateVisit(r.Context(), space.SpaceFrom(r), account.UserFrom(r).ID, id, visit, v.VisitedOn, v.Note); errors.Is(err, db.ErrNotFound) {
 		return errNoVisit
 	} else if err != nil {
 		return err

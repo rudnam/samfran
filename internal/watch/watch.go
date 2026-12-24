@@ -148,7 +148,8 @@ func (h *Handler) state(ctx context.Context, spaceID, userID int64) (State, erro
 	for _, m := range members {
 		names[m.UserID] = space.DisplayName(m.Name, m.Email)
 	}
-	return State{Session: h.hub.view(spaceID, userID, names), Queue: queue, NowMS: h.now().UnixMilli()}, nil
+	session, now := h.hub.viewNow(spaceID, userID, names)
+	return State{Session: session, Queue: queue, NowMS: now.UnixMilli()}, nil
 }
 
 func (h *Handler) writeState(w http.ResponseWriter, r *http.Request) error {

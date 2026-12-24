@@ -203,8 +203,9 @@ sealed interface WatchAction {
     /**
      * Its person opened another video in YouTube mid-way: offer to play it for both.
      * YouTube says only its title, channel and length; the server finds which video it is.
+     * It was at [positionMs] at [atMs] (this phone's clock, elapsed).
      */
-    data class Elsewhere(val title: String, val channel: String?, val durationMs: Long, val positionMs: Long) : WatchAction
+    data class Elsewhere(val title: String, val channel: String?, val durationMs: Long, val positionMs: Long, val atMs: Long) : WatchAction
 }
 
 /**
@@ -227,7 +228,16 @@ class WatchSync {
     private var localTitle: String? = null
     private var loaded = false
     private var readySent = false
-    private var nextSent = false
+
+    /** When the next video was last asked for: asked again after [RETRY_MS], as the asking may be lost. */
+    private var nextAt = Long.MIN_VALUE / 2
+
+    /** The last [WatchAction.Ready] told, and when: told again while the server says otherwise. */
+    private var told: WatchAction.Ready? = null
+    private var toldAt = 0L
+
+    /** Since when YouTube has been at the end of what it says is the video; 0 when it isn't. */
+    private var endSince = 0L
     private var bufferingSince = 0L
 
     /** The last command sent to YouTube, and what it should make the player do. */
@@ -273,6 +283,22 @@ class WatchSync {
      * [nowMs]: this phone's clock (elapsed), for its own timings.
      */
     fun step(session: WatchSession, player: PlayerSnapshot?, serverNowMs: Long, nowMs: Long): List<WatchAction> {
+        val out = look(session, player, serverNowMs, nowMs)
+        val ready = out.filterIsInstance<WatchAction.Ready>().lastOrNull()
+        if (ready != null) {
+            told = ready
+            toldAt = nowMs
+            return out
+        }
+        // What was told never reached the server (a request lost on the way), and it would wait for good.
+        val last = told ?: return out
+        val heard = session.me?.ready ?: return out
+        if (player == null || last.seq != session.seq || heard == last.ready || nowMs - toldAt < RETRY_MS) return out
+        toldAt = nowMs
+        return out + last
+    }
+
+    private fun look(session: WatchSession, player: PlayerSnapshot?, serverNowMs: Long, nowMs: Long): List<WatchAction> {
         val out = mutableListOf<WatchAction>()
         val target = session.positionAt(serverNowMs)
 
@@ -290,7 +316,8 @@ class WatchSync {
             seq = session.seq
             loaded = false
             readySent = false
-            nextSent = false
+            nextAt = Long.MIN_VALUE / 2
+            endSince = 0
             bufferingSince = 0
             playTries = 0
             tapTo = null
@@ -348,9 +375,22 @@ class WatchSync {
         // It ended: reached its end, or YouTube's autoplay moved on from its end. On to the next video, once.
         val reachedEnd = showing && !inAd && player.durationMs > 0 && player.positionMs >= player.durationMs - END_MS && !player.buffering
         val autoplayed = !showing && ownDuration > 0 && ownPosition >= ownDuration - AUTOPLAY_MS
-        if ((reachedEnd || autoplayed) && !settling) {
-            if (!nextSent && !session.finished) {
-                nextSent = true
+        // The session is well before the end: the other person plays it again, or she moved to the end
+        // herself (told as her move below, and then it is the end).
+        val length = if (reachedEnd) player.durationMs else ownDuration
+        val replayed = target < length - minOf(REPLAY_MS, length / 2)
+        endSince = if (!reachedEnd) 0 else if (endSince == 0L) nowMs else endSince
+        if (autoplayed && replayed) {
+            // YouTube has gone on to another video: back to this one.
+            if (nowMs - openedAt > REOPEN_MS) open(out, session, target, nowMs)
+            return out
+        }
+        // An ad before the video looks like a short video: YouTube says only the ad's length so far. After
+        // an ad the video comes, so what could be one must stay at its end.
+        if (reachedEnd && !replayed && videoDuration <= AD_MAX_MS && nowMs - endSince < END_HOLD_MS) return out
+        if ((reachedEnd && !replayed || autoplayed) && !settling) {
+            if (nowMs - nextAt >= RETRY_MS && !session.finished) {
+                nextAt = nowMs
                 out += WatchAction.Next(seq)
             }
             if (autoplayed && player.playing) {
@@ -374,7 +414,7 @@ class WatchSync {
             // Another video (not an ad, nor autoplay's: that is the end above), once YouTube says its length.
             if (!showing && player.durationMs > 0 && player.title != offered) {
                 offered = player.title
-                out += WatchAction.Elsewhere(player.title, player.artist, player.durationMs, player.positionMs)
+                out += WatchAction.Elsewhere(player.title, player.artist, player.durationMs, player.positionMs, nowMs)
             }
             return out
         }
@@ -547,6 +587,18 @@ class WatchSync {
 
         /** How near where it was opened a video already on YouTube must be to be the one opened. */
         const val OPENED_NEAR_MS = 10_000L
+
+        /** The longest an ad before the video is taken to be. */
+        const val AD_MAX_MS = 180_000L
+
+        /** How long something short enough to be an ad must stay at its end to be the video's end. */
+        const val END_HOLD_MS = 3_000L
+
+        /** How far before the end the session must be for the video to be playing again. */
+        const val REPLAY_MS = 30_000L
+
+        /** How long to wait for the server to take what it was told before telling it again. */
+        const val RETRY_MS = 5_000L
 
         /** How close to the end counts as the end. */
         const val END_MS = 1_000L

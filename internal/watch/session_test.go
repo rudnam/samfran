@@ -140,3 +140,37 @@ func TestDid(t *testing.T) {
 		t.Errorf("left: %+v", d)
 	}
 }
+
+// A phone that's gone, once played without, doesn't hold up the videos after
+// it either; once it's back, it's waited for again.
+func TestGonePhoneDoesNotHoldUpTheNextVideo(t *testing.T) {
+	now := time.Date(2026, 12, 25, 21, 0, 0, 0, time.UTC)
+	h := newHub(func() time.Time { return now })
+	const space, fran, sam = 1, 10, 20
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.start(space, fran, sam, Video{ID: "aaaaaaaaaaa"}, 0)
+	h.join(space, sam)
+	s := h.get(space)
+	must(h.ready(space, fran, s.seq, true, ""))
+	now = now.Add(StuckFor)
+	must(h.control(space, fran, s.seq, true, 0))
+	h.advance(space, s.seq, Video{ID: "bbbbbbbbbbb"}, 0)
+	if s.moving {
+		t.Fatal("playing before Fran's phone has the video")
+	}
+	must(h.ready(space, fran, s.seq, true, ""))
+	if !s.moving {
+		t.Fatal("the next video waits for a phone that's gone")
+	}
+	must(h.ready(space, sam, s.seq, true, ""))
+	h.advance(space, s.seq, Video{ID: "ccccccccccc"}, 0)
+	must(h.ready(space, fran, s.seq, true, ""))
+	if s.moving {
+		t.Fatal("not waiting for Sam's phone, which is back")
+	}
+}

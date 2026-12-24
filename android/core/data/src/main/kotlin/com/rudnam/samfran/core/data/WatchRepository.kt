@@ -14,10 +14,8 @@ import com.rudnam.samfran.core.network.model.asModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -81,11 +79,8 @@ internal class ServerWatchRepository @Inject constructor(
     @Dispatcher(SamFranDispatchers.IO) private val io: CoroutineDispatcher,
     @ApplicationScope scope: CoroutineScope,
 ) : WatchRepository {
-    private val current = MutableStateFlow<WatchState?>(null)
-    override val state: StateFlow<WatchState?> = current.asStateFlow()
-
-    /** The server's clock minus this phone's (elapsed), from the latest answer. */
-    @Volatile private var offset: Long? = null
+    private val inbox = WatchInbox()
+    override val state: StateFlow<WatchState?> = inbox.state
 
     override val live: Flow<WatchState> = events.stream()
         .map(::take)
@@ -94,20 +89,10 @@ internal class ServerWatchRepository @Inject constructor(
 
     override fun serverNow(): Long {
         val now = SystemClock.elapsedRealtime()
-        return now + (offset ?: (System.currentTimeMillis() - now))
+        return now + (inbox.offset ?: (System.currentTimeMillis() - now))
     }
 
-    private fun take(n: NetworkWatchState): WatchState {
-        val s = n.asModel()
-        // The answer left the server a moment ago: this is a little behind, never ahead.
-        if (s.nowMs > 0) offset = s.nowMs - SystemClock.elapsedRealtime()
-        // An answer and an event can cross: an older state of the same video doesn't replace a newer one.
-        val old = current.value?.session
-        val new = s.session
-        val stale = old != null && new != null && new.seq == old.seq && new.videoId == old.videoId && new.rev < old.rev
-        current.value = if (stale) s.copy(session = old) else s
-        return current.value ?: s
-    }
+    private fun take(n: NetworkWatchState): WatchState = inbox.take(n.asModel(), SystemClock.elapsedRealtime())
 
     private suspend fun call(block: suspend () -> NetworkWatchState) = outcome(io) { take(block()) }
 
