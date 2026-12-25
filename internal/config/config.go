@@ -64,9 +64,9 @@ type Config struct {
 	SMTPUsername string
 	SMTPPassword string
 	MailFrom     string
-	// AnthropicAPIKey, when set, lets the app read photos of shift sheets
-	// with Claude (internal/shift).
-	AnthropicAPIKey string
+	// GeminiAPIKey, when set, lets the app read photos of shift sheets
+	// with Gemini (internal/shift).
+	GeminiAPIKey string
 	// GooglePlacesAPIKey, when set, finds places to eat with Google Places
 	// as their names are typed (internal/place/google.go).
 	GooglePlacesAPIKey string
@@ -92,7 +92,7 @@ type Config struct {
 	// fake YouTube Data API. Empty means Google's own.
 	YouTubeAPIURL string
 	// ShiftReader is not read from the environment; tests set a fake. When
-	// nil, one is made from AnthropicAPIKey.
+	// nil, one is made from GeminiAPIKey.
 	ShiftReader shift.Reader
 	// Mailer is not read from the environment; tests set a fake. When nil,
 	// one is built from the SMTP settings.
@@ -130,7 +130,7 @@ func Load(getenv func(string) string) (Config, error) {
 		SMTPUsername:            r.str("SMTP_USERNAME", ""),
 		SMTPPassword:            r.str("SMTP_PASSWORD", ""),
 		MailFrom:                r.str("MAIL_FROM", ""),
-		AnthropicAPIKey:         r.str("ANTHROPIC_API_KEY", ""),
+		GeminiAPIKey:            r.str("GEMINI_API_KEY", ""),
 		GooglePlacesAPIKey:      r.str("GOOGLE_PLACES_API_KEY", ""),
 		YouTubeAPIKey:           r.str("YOUTUBE_API_KEY", ""),
 		GoogleMapsBrowserKey:    r.str("GOOGLE_MAPS_BROWSER_KEY", ""),

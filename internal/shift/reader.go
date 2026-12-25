@@ -1,20 +1,22 @@
 package shift
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/anthropics/anthropic-sdk-go/v2"
-	"github.com/anthropics/anthropic-sdk-go/v2/option"
 )
 
 // Sheet is what was read from a photo of a shift sheet: one person's row.
@@ -92,20 +94,32 @@ type Progress struct {
 // ErrRefused is a request the model declined to answer.
 var ErrRefused = errors.New("the photo couldn't be read")
 
-// Claude reads sheets with the Claude API (vision and structured outputs).
-type Claude struct {
-	client anthropic.Client
-	model  string
+const (
+	defaultGeminiURL   = "https://generativelanguage.googleapis.com"
+	defaultGeminiModel = "gemini-4-neon"
+)
+
+// Gemini reads sheets with the Gemini API (vision and structured outputs).
+type Gemini struct {
+	apiKey  string
+	model   string
+	baseURL string
+	client  *http.Client
 }
 
-func NewClaude(apiKey, model string) *Claude {
+func NewGemini(apiKey, model string) *Gemini {
 	if model == "" {
-		model = "claude-opus-5-5"
+		model = defaultGeminiModel
 	}
-	return &Claude{client: anthropic.NewClient(option.WithAPIKey(apiKey)), model: model}
+	return &Gemini{
+		apiKey:  apiKey,
+		model:   model,
+		baseURL: defaultGeminiURL,
+		client:  &http.Client{},
+	}
 }
 
-// The sheet is read by two calls to Claude side by side: one reads the
+// The sheet is read by two calls to Gemini side by side: one reads the
 // person's own row (small, so it's quick), the other who else is at work
 // around their shifts (long on a sheet with many people: on December 2026's
 // 22-person sheet one call doing both ran past readTimeout). The row is what
@@ -253,7 +267,7 @@ func progressOf(text string, hint Month) Progress {
 	return p
 }
 
-func (c *Claude) Read(ctx context.Context, image []byte, mediaType, name string, hint Month) (Sheet, error) {
+func (g *Gemini) Read(ctx context.Context, image []byte, mediaType, name string, hint Month) (Sheet, error) {
 	start := time.Now()
 	prompt := fmt.Sprintf("Read the row for %q. The sheet is probably for %d-%02d (check its title, e.g. \"2026年 11月度\").", name, hint.Year, hint.Month)
 
@@ -289,8 +303,8 @@ func (c *Claude) Read(ctx context.Context, image []byte, mediaType, name string,
 			p += "\n\nPeople on earlier sheets (spelling already checked): " + strings.Join(hint.Names, "、") +
 				". When a name is almost one of these, use this spelling; if it's clearly someone else, write it as printed."
 		}
-		// Medium effort: it's a lot to write, and only the row has to be exact.
-		text, err := c.ask(peopleCtx, peoplePrompt, p, image, mediaType, peopleSchema, "medium", func(sofar string) {
+		// Medium thinking: it's a lot to write, and only the row has to be exact.
+		text, err := g.ask(peopleCtx, peoplePrompt, p, image, mediaType, peopleSchema, "MEDIUM", func(sofar string) {
 			mu.Lock()
 			defer mu.Unlock()
 			// As for the row: a day is done once the next one starts.
@@ -318,7 +332,7 @@ func (c *Claude) Read(ctx context.Context, image []byte, mediaType, name string,
 		row = progressOf(sofar, hint)
 		report()
 	}
-	text, err := c.ask(ctx, rowPrompt, prompt, image, mediaType, rowSchema, "high", onText)
+	text, err := g.ask(ctx, rowPrompt, prompt, image, mediaType, rowSchema, "HIGH", onText)
 	if err != nil {
 		return Sheet{}, err
 	}
@@ -402,54 +416,133 @@ func addPeople(sheet *Sheet, days []SheetDay) {
 
 // ask streams one answer in schema's shape, telling onText (if not nil) the
 // text so far as it arrives.
-func (c *Claude) ask(ctx context.Context, system, prompt string, image []byte, mediaType string, schema map[string]any, effort string, onText func(string)) (string, error) {
-	stream := c.client.Beta.Messages.NewStreaming(ctx, anthropic.BetaMessageNewParams{
-		Model:     c.model,
-		MaxTokens: 32000,
-		// A refusal is re-served by another model in the same call.
-		Betas:     []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
-		Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
-		System:    []anthropic.BetaTextBlockParam{{Text: system}},
-		OutputConfig: anthropic.BetaOutputConfigParam{
-			Effort: anthropic.BetaOutputConfigEffort(effort),
-			Format: anthropic.BetaJSONOutputFormatParam{Schema: schema},
-		},
-		Messages: []anthropic.BetaMessageParam{
-			anthropic.NewBetaUserMessage(
-				anthropic.NewBetaImageBlock(anthropic.BetaBase64ImageSourceParam{
-					Data:      base64.StdEncoding.EncodeToString(image),
-					MediaType: anthropic.BetaBase64ImageSourceMediaType(mediaType),
-				}),
-				anthropic.NewBetaTextBlock(prompt),
-			),
-		},
-	})
-	defer stream.Close()
-	var resp anthropic.BetaMessage
-	var sofar strings.Builder
-	for stream.Next() {
-		event := stream.Current()
-		if err := resp.Accumulate(event); err != nil {
-			return "", fmt.Errorf("read shift sheet: %w", err)
-		}
-		if onText != nil && event.Type == "content_block_delta" && event.Delta.Type == "text_delta" {
-			sofar.WriteString(event.Delta.Text)
-			onText(sofar.String())
-		}
+func (g *Gemini) ask(ctx context.Context, system, prompt string, image []byte, mediaType string, schema map[string]any, thinkingLevel string, onText func(string)) (string, error) {
+	type textPart struct {
+		Text string `json:"text"`
 	}
-	if err := stream.Err(); err != nil {
+	type inlineData struct {
+		MimeType string `json:"mimeType"`
+		Data     string `json:"data"`
+	}
+	type imagePart struct {
+		InlineData inlineData `json:"inlineData"`
+	}
+	reqBody := struct {
+		SystemInstruction struct {
+			Parts []textPart `json:"parts"`
+		} `json:"systemInstruction"`
+		Contents []struct {
+			Role  string `json:"role"`
+			Parts []any  `json:"parts"`
+		} `json:"contents"`
+		GenerationConfig struct {
+			MaxOutputTokens    int            `json:"maxOutputTokens"`
+			ResponseMimeType   string         `json:"responseMimeType"`
+			ResponseJsonSchema map[string]any `json:"responseJsonSchema"`
+			ThinkingConfig     struct {
+				ThinkingLevel string `json:"thinkingLevel"`
+			} `json:"thinkingConfig"`
+		} `json:"generationConfig"`
+	}{}
+	reqBody.SystemInstruction.Parts = []textPart{{Text: system}}
+	reqBody.Contents = []struct {
+		Role  string `json:"role"`
+		Parts []any  `json:"parts"`
+	}{{
+		Role: "user",
+		Parts: []any{
+			imagePart{InlineData: inlineData{
+				MimeType: mediaType,
+				Data:     base64.StdEncoding.EncodeToString(image),
+			}},
+			textPart{Text: prompt},
+		},
+	}}
+	reqBody.GenerationConfig.MaxOutputTokens = 32000
+	reqBody.GenerationConfig.ResponseMimeType = "application/json"
+	reqBody.GenerationConfig.ResponseJsonSchema = schema
+	reqBody.GenerationConfig.ThinkingConfig.ThinkingLevel = thinkingLevel
+
+	raw, err := json.Marshal(reqBody)
+	if err != nil {
 		return "", fmt.Errorf("read shift sheet: %w", err)
 	}
-	if resp.StopReason == anthropic.BetaStopReasonRefusal {
-		return "", ErrRefused
+	endpoint := strings.TrimRight(g.baseURL, "/") + "/v1beta/models/" + url.PathEscape(g.model) + ":streamGenerateContent?alt=sse"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	if err != nil {
+		return "", fmt.Errorf("read shift sheet: %w", err)
 	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-goog-api-key", g.apiKey)
+
+	resp, err := g.client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("read shift sheet: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return "", fmt.Errorf("read shift sheet: gemini status %d: %s", resp.StatusCode, strings.TrimSpace(string(errBody)))
+	}
+
+	scanner := bufio.NewScanner(resp.Body)
+	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+
 	var text strings.Builder
-	for _, block := range resp.Content {
-		if t, ok := block.AsAny().(anthropic.BetaTextBlock); ok {
-			text.WriteString(t.Text)
+	var finishReason string
+	for scanner.Scan() {
+		line := scanner.Text()
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if payload == "" || payload == "[DONE]" {
+			continue
+		}
+		var chunk struct {
+			PromptFeedback struct {
+				BlockReason string `json:"blockReason"`
+			} `json:"promptFeedback"`
+			Candidates []struct {
+				FinishReason string `json:"finishReason"`
+				Content      struct {
+					Parts []struct {
+						Text    string `json:"text"`
+						Thought bool   `json:"thought"`
+					} `json:"parts"`
+				} `json:"content"`
+			} `json:"candidates"`
+		}
+		if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
+			return "", fmt.Errorf("read shift sheet: decode stream: %w", err)
+		}
+		if chunk.PromptFeedback.BlockReason != "" {
+			return "", ErrRefused
+		}
+		if len(chunk.Candidates) == 0 {
+			continue
+		}
+		cand := chunk.Candidates[0]
+		if cand.FinishReason != "" {
+			finishReason = cand.FinishReason
+		}
+		for _, part := range cand.Content.Parts {
+			if !part.Thought && part.Text != "" {
+				text.WriteString(part.Text)
+				if onText != nil {
+					onText(text.String())
+				}
+			}
 		}
 	}
-	if resp.StopReason == anthropic.BetaStopReasonMaxTokens {
+	if err := scanner.Err(); err != nil {
+		return "", fmt.Errorf("read shift sheet: %w", err)
+	}
+	switch finishReason {
+	case "SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT":
+		return "", ErrRefused
+	case "MAX_TOKENS":
 		return "", fmt.Errorf("read shift sheet: answer cut off at max tokens")
 	}
 	return text.String(), nil

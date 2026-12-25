@@ -132,8 +132,8 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) http.Han
 		}
 	}
 	reader := cfg.ShiftReader
-	if reader == nil && cfg.AnthropicAPIKey != "" {
-		reader = shift.NewClaude(cfg.AnthropicAPIKey, "")
+	if reader == nil && cfg.GeminiAPIKey != "" {
+		reader = shift.NewGemini(cfg.GeminiAPIKey, "")
 	}
 	shifts := shift.NewStore(conn)
 	shiftHandler := shift.NewHandler(shifts, reader)
