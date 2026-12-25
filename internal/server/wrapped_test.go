@@ -217,3 +217,42 @@ func TestWrappedMusic(t *testing.T) {
 		t.Errorf("after delete: %d, want 404", code)
 	}
 }
+
+// A note is its writer's in the recap, whoever logged the visit; changing it
+// later doesn't make it someone else's.
+func TestWrappedNoteWriter(t *testing.T) {
+	ts := newTestServer(t)
+	fran, sam := newClient(t, ts), newClient(t, ts)
+	fran.signup("fran@example.com")
+	fran.do("POST", "/api/space/invites", map[string]string{"email": "sam@example.com"}, nil)
+	sam.signup("sam@example.com")
+	var p placeJSON
+	if code := fran.do("POST", "/api/places", map[string]any{"name": "Nonhoi Park", "visit": map[string]string{"visited_on": "2026-04-26"}}, &p); code != 201 {
+		t.Fatalf("add: %d", code)
+	}
+	visit := "/api/places/" + itoa(p.ID) + "/visits/" + itoa(p.Visits[0].ID)
+	for _, step := range []struct {
+		by         *client
+		note, want string
+	}{
+		{sam, "the penguins!", "sam"},
+		{fran, "the penguins!!", "sam"},
+		{fran, "", ""},
+		{fran, "so many bears", "fran"},
+	} {
+		if code := step.by.do("PATCH", visit, map[string]string{"note": step.note}, nil); code != 200 {
+			t.Fatalf("note %q: %d", step.note, code)
+		}
+		var w wrappedJSON
+		fran.do("GET", "/api/wrapped/2026", nil, &w)
+		if step.note == "" {
+			if len(w.Words) != 0 {
+				t.Errorf("words after the note went: %+v", w.Words)
+			}
+			continue
+		}
+		if len(w.Words) != 1 || w.Words[0].Text != step.note || w.Words[0].By != step.want {
+			t.Errorf("note %q: %+v, want by %s", step.note, w.Words, step.want)
+		}
+	}
+}

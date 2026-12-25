@@ -219,7 +219,7 @@ class WatchService : Service() {
     private suspend fun offer(e: WatchAction.Elsewhere) {
         val video = watch.find(e.title, e.channel, e.durationMs).valueOrNull ?: return
         ensureChannels(this)
-        val play = WatchActionReceiver.playForBoth(this, video.videoId, e.positionMs, SystemClock.elapsedRealtime(), e.durationMs)
+        val play = WatchActionReceiver.playForBoth(this, video.videoId, e.positionMs, e.atMs, e.durationMs)
         val n = Notification.Builder(this, CHANNEL_INVITES)
             .setSmallIcon(R.drawable.ic_stat_bear)
             .setContentTitle(getString(R.string.watch_play_for_both_ask))

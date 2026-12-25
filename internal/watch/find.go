@@ -18,7 +18,8 @@ import (
 // apps about it (its title, channel and length, not its id), with the
 // YouTube Data API's search: so one person can open a video in YouTube and
 // play it for both. A result counts only when its length is within findSlack
-// of the one asked about and its title or channel is the same: never a guess.
+// of the one asked about and its title or channel is the same, and no other
+// result fits as well: never a guess.
 
 const findSlack = 2000 // ms
 
@@ -99,16 +100,39 @@ func (h *Handler) find(ctx context.Context, title, channel string, duration int6
 	if err := h.youtube(ctx, "videos", vq, &videos); err != nil {
 		return Video{}, false, err
 	}
+	// How well each fits: its title and channel, then its title, then only its
+	// channel (YouTube may show a title translated). The last two need the length.
+	const both, titled, byChannel = 0, 1, 2
+	var fits [3][]Video
 	for _, it := range videos.Items {
 		d := durationMS(it.ContentDetails.Duration)
 		if d < 0 || (duration > 0 && abs(d-duration) > findSlack) {
 			continue
 		}
 		named := same(it.Snippet.Title, title) || same(it.Snippet.Localized.Title, title)
-		if !named && !same(it.Snippet.ChannelTitle, channel) {
+		theirs := same(it.Snippet.ChannelTitle, channel)
+		how := both
+		switch {
+		case named && theirs:
+		case duration <= 0:
+			continue
+		case named:
+			how = titled
+		case theirs:
+			how = byChannel
+		default:
 			continue
 		}
-		return Video{ID: it.ID, Title: clip(it.Snippet.Title), Channel: clip(it.Snippet.ChannelTitle)}, true, nil
+		fits[how] = append(fits[how], Video{ID: it.ID, Title: clip(it.Snippet.Title), Channel: clip(it.Snippet.ChannelTitle)})
+	}
+	for how, vs := range fits {
+		// The same title on the same channel twice is the same video put up again: the first will do.
+		if len(vs) == 1 || (len(vs) > 1 && how == both) {
+			return vs[0], true, nil
+		}
+		if len(vs) > 1 {
+			return Video{}, false, nil
+		}
 	}
 	return Video{}, false, nil
 }

@@ -225,7 +225,7 @@ The Android app has its own strings, in each module's `res/values/strings.xml` a
 | GET | `/api/places/map` | user | `{key}`: the Google Maps key the web page's map uses (`GOOGLE_MAPS_BROWSER_KEY`), `""` without one. |
 | DELETE | `/api/places/{id}` | user | `204`. Its visits and ratings go with it. |
 | POST | `/api/places/{id}/visits` | user | `201` and the place. Body `{visited_on: "YYYY-MM-DD", note}`: another time you went. |
-| PATCH | `/api/places/{id}/visits/{visit}` | user | The place. Body `{visited_on, note}`, either left out to keep it. |
+| PATCH | `/api/places/{id}/visits/{visit}` | user | The place. Body `{visited_on, note}`, either left out to keep it. A note added to a visit without one is credited to who wrote it in the year's recap, not to who logged the visit. |
 | DELETE | `/api/places/{id}/visits/{visit}` | user | The place. Its photos go with it; the last visit puts the place back on the want-to-go list. |
 | POST | `/api/places/{id}/visits/{visit}/photos` | user | `201` and the place, whose visits carry `photos` (`{id, url, thumb_url, width, height, added_by}`). A multipart form: `width`, `height` (the original's pixels), `thumb` (a small JPEG or WebP the app made, up to 1 MB), then `photo`, the original file exactly as taken (JPEG, PNG, WebP, GIF or AVIF, up to 40 MB), never shrunk. `415` for anything else. |
 | DELETE | `/api/places/{id}/photos/{photo}` | user | The place. If it was the cover, the newest photo is again. |

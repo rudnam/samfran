@@ -160,7 +160,7 @@ func (s *Store) Wrapped(ctx context.Context, spaceID int64, year int) (Wrapped, 
 			(SELECT min(p.id) FROM place_photos p WHERE p.visit_id = v.id),
 			(SELECT count(*) FROM place_photos p WHERE p.visit_id = v.id)
 		FROM place_visits v JOIN places r ON r.id = v.place_id
-		LEFT JOIN users vu ON vu.id = v.added_by LEFT JOIN space_members vm ON vm.user_id = v.added_by
+		LEFT JOIN users vu ON vu.id = coalesce(v.note_by, v.added_by) LEFT JOIN space_members vm ON vm.user_id = vu.id
 		LEFT JOIN users pu ON pu.id = r.added_by LEFT JOIN space_members pm ON pm.user_id = r.added_by
 		WHERE r.space_id = $1 AND v.visited_on >= $2 AND v.visited_on < $3
 		ORDER BY v.visited_on, v.id`, spaceID, db.Day(from), db.Day(to))

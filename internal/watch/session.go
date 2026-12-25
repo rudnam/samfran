@@ -224,7 +224,8 @@ func (h *hub) play(s *session, v Video, position int64, now time.Time) {
 	s.position, s.at, s.moving = position, now, false
 	s.paused, s.finished = false, false
 	for _, m := range s.members {
-		m.ready, m.why, m.skipped, m.unreadyAt = false, WhyLoading, false, now
+		// Someone skipped stays skipped: a phone that's gone doesn't hold up every video.
+		m.ready, m.why, m.unreadyAt = false, WhyLoading, now
 	}
 }
 
@@ -476,8 +477,20 @@ func (h *hub) finished(spaceID, seq int64) {
 
 // view is the session as userID sees it; names are the members' names.
 func (h *hub) view(spaceID, userID int64, names map[int64]string) *Session {
+	s, _ := h.viewNow(spaceID, userID, names)
+	return s
+}
+
+// viewNow is view, and when it was so: read together, so of two answers the
+// one with the later time has the later session, however they cross on the way.
+func (h *hub) viewNow(spaceID, userID int64, names map[int64]string) (*Session, time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.see(spaceID, userID, names), h.now()
+}
+
+// see is view. Hold mu.
+func (h *hub) see(spaceID, userID int64, names map[int64]string) *Session {
 	s := h.get(spaceID)
 	if s == nil {
 		return nil

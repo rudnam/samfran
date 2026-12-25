@@ -195,7 +195,7 @@ jobs:
       # every module's tests (android/*/src/test, which also draw the screens into
       # build/outputs/roborazzi), Android Lint, and the release APK unsigned (building it checks
       # R8's shrinking). --continue: a failing test doesn't stop the rest; the job still fails.
-      - run: ./gradlew assembleRelease assemblePreview testDebugUnitTest lintNative --continue -Proborazzi.test.record=true
+      - run: ./gradlew assembleRelease assemblePreview testDebugUnitTest :core:model:test lintNative --continue -Proborazzi.test.record=true
         working-directory: android
       # On a pull request, the preview build as a pre-release asset: a plain download link a
       # phone can open, which artifacts aren't. Updated on every push;
