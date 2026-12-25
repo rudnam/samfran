@@ -48,7 +48,7 @@ To use it against `./preview.sh` instead of the real server:
 - **Build:** `./gradlew installDebug -Psamfran.server=http://10.0.2.2:8081` (10.0.2.2 is this machine as the emulator sees it).
 - **Allow plain HTTP:** for that build only, add a debug network security config that lets it reach 10.0.2.2 (`app/src/debug`, don't commit it).
 - **Sign in:** as the preview user.
-- **Reading a photo of the sheet:** the button shows only if the server has a reader, so give the preview's server any `ANTHROPIC_API_KEY`. With a fake key the read fails, but you see it start.
+- **Reading a photo of the sheet:** the button shows only if the server has a reader, so give the preview's server any `GEMINI_API_KEY`. With a fake key the read fails, but you see it start.
 
 Drive the app with `adb shell uiautomator dump` (what's on screen, with bounds), `adb shell input tap X Y` and `adb shell input text …`. Take screenshots with `adb exec-out screencap -p > shot.png`. To add a photo, `adb push` it to `/sdcard/Pictures`.
 
