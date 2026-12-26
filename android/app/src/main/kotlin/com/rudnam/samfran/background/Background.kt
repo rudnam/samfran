@@ -17,7 +17,6 @@ import androidx.core.content.edit
 import com.rudnam.samfran.ActivityJob
 import com.rudnam.samfran.BusTripService
 import com.rudnam.samfran.MealPrompt
-import com.rudnam.samfran.RideDevices
 import com.rudnam.samfran.ShiftPrompt
 import com.rudnam.samfran.core.data.ActivityRepository
 import com.rudnam.samfran.core.data.SpaceRepository
@@ -29,12 +28,9 @@ import com.rudnam.samfran.core.data.Outcome
 import com.rudnam.samfran.core.data.Reminders
 import com.rudnam.samfran.core.data.ShiftsRepository
 import com.rudnam.samfran.core.data.StopInput
-import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.Buzz
-import com.rudnam.samfran.core.model.Sound
-import com.rudnam.samfran.core.model.SoundAfter
 import com.rudnam.samfran.core.model.computeMealReminders
 import com.rudnam.samfran.core.model.newestId
 import com.rudnam.samfran.widget.Widgets
@@ -66,8 +62,6 @@ class AndroidBusAlarm @Inject constructor(@ApplicationContext private val contex
             .putExtra(BusTripService.EXTRA_RADIUS, stop.alertMeters.toFloat())
             .putExtra(BusTripService.EXTRA_NAME, stop.name)
             .putExtra(BusTripService.EXTRA_BUZZ, stop.buzz.api)
-            .putExtra(BusTripService.EXTRA_SOUND_AFTER, stop.soundAfter)
-            .putExtra(BusTripService.EXTRA_SOUND_ALOUD, stop.soundAloud)
             .putExtra(BusTripService.EXTRA_STOP_ID, stop.id)
             .putExtra(BusTripService.EXTRA_KIND, stop.kind.api)
         ContextCompat.startForegroundService(context, i)
@@ -79,16 +73,7 @@ class AndroidBusAlarm @Inject constructor(@ApplicationContext private val contex
 
     override fun stopBuzz() = BusTripService.stopBuzz(context)
 
-    override fun test(stopName: String, buzz: Buzz, sound: Sound) = BusTripService.ring(
-        context,
-        stopName,
-        buzz,
-        soundAfter = if (sound == Sound.Off) 0 else SoundAfter.PRACTICE,
-        soundAloud = sound == Sound.Aloud,
-    )
-
-    /** Six seconds of the alarm sound, rising faster than on a ride so it's heard at full volume; in earphones if they're in, else out loud (it's only a test). */
-    override fun hearSound() = BusTripService.sound(context, riseMs = 4_000, forMs = 6_000)
+    override fun test(stopName: String, buzz: Buzz) = BusTripService.ring(context, stopName, buzz)
 
     override fun issues(): List<RideIssue> = buildList {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -111,12 +96,6 @@ class AndroidBusAlarm @Inject constructor(@ApplicationContext private val contex
         }
         context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
-
-    override val devices: StateFlow<List<AudioDevice>?> = RideDevices.devices
-
-    override fun refreshDevices() = RideDevices.refresh(context)
-
-    override fun setEarphones(address: String, earphones: Boolean) = RideDevices.setEarphones(context, address, earphones)
 
     @SuppressLint("MissingPermission") // checked first
     override suspend fun here(): Pair<Double, Double>? {

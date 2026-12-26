@@ -13,7 +13,7 @@
     <string name="step2_title">乗ったら開始</string>
     <string name="step2_body">「バスに乗った」か「電車に乗った」をタップ。あとはスマホをロックして休めます。</string>
     <string name="step3_title">降りる手前で振動</string>
-    <string name="step3_body">「止める」をタップするまで振動し続け、止めないとイヤホンで音も鳴ります。</string>
+    <string name="step3_body">「止める」をタップするまで振動し続け、止めないと音も鳴ります。</string>
     <string name="practice_hint">うとうとしているつもりで…%s手前で振動します。</string>
     <string name="end_practice">練習をやめる</string>
     <string name="thats_it">✓ これだけです</string>
@@ -75,7 +75,7 @@
     <string name="settings">設定</string>
     <string name="stop_where">場所</string>
     <string name="ask_when_these_end">シフトが終わったら確認</string>
-    <!-- Bus or train, and the sound when the buzz isn't stopped -->
+    <!-- Bus or train -->
     <string name="on_the_train">電車に乗車中</string>
     <string name="on_train">電車に乗った</string>
     <string name="early_one_minute">およそ1分前です。</string>
@@ -84,21 +84,12 @@
     <string name="kind_label">バスか電車か</string>
     <string name="kind_bus">バス停</string>
     <string name="kind_train">駅</string>
-    <string name="hear_sound">音を聞いてみる</string>
     <string name="search_hint">名前（よくある名前なら町名も）</string>
     <string name="buzz_before">振動する距離</string>
     <string name="use_after_short">使うシフト</string>
     <string name="no_shifts">なし</string>
     <string name="add_stop">追加する</string>
     <string name="just_added">追加しました</string>
-    <string name="sound_row">止めないときの音</string>
-    <string name="sound_title">%1$sでの音</string>
-    <string name="sound_off">オフ</string>
-    <string name="sound_earphones">イヤホン</string>
-    <string name="sound_aloud">スピーカー</string>
-    <string name="sound_off_about">振動だけです。</string>
-    <string name="sound_earphones_about">1分振動しても止めないと、イヤホン・ヘッドホンでアラーム音が鳴り、だんだん大きくなります。つけていないときは振動だけです。</string>
-    <string name="sound_aloud_about">1分振動しても止めないと、スピーカーからアラーム音が鳴り、だんだん大きくなります。マナーモードでも鳴ります。</string>
     <string name="place_name">名前</string>
     <string name="use_this">これにする</string>
     <string name="buzz_before_title">%1$sのどれくらい手前で振動するか</string>
@@ -113,10 +104,4 @@
     <string name="issue_restricted">SamFranのバッテリー使用が「制限」です</string>
     <string name="issue_restricted_body">画面が消えている間にAndroidがアラームを止めることがあります。「最適化」か「制限なし」にしてください。</string>
     <string name="issue_open_settings">設定を開く</string>
-    <string name="bt_allow_title">Bluetoothイヤホンを使う</string>
-    <string name="bt_allow_body">Bluetoothイヤホンでは鳴らし、カーオーディオやスピーカーでは鳴らさないために使います。有線イヤホンはこの許可なしで使えます。</string>
-    <string name="device_earphones">イヤホン</string>
-    <string name="device_speaker">スピーカー</string>
-    <string name="device_unsure">未設定</string>
-    <string name="devices_hint">音は「イヤホン」の機器でだけ鳴ります。タップで切り替えられます。</string>
 </resources>

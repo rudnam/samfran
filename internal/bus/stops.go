@@ -32,13 +32,6 @@ type SavedStop struct {
 	Kind string `json:"kind"`
 	// Buzz is how the phone buzzes at this stop: one of Buzzes.
 	Buzz string `json:"buzz"`
-	// SoundAfter is how many seconds the phone buzzes before it adds its
-	// alarm sound, if the buzz isn't stopped: one of SoundAfters; 0 never.
-	SoundAfter int `json:"sound_after"`
-	// SoundAloud is whether that sound also plays out loud (through the
-	// speaker, even on silent); false, it plays only in earphones or
-	// headphones, and not at all without them.
-	SoundAloud bool `json:"sound_aloud"`
 	// Shifts are the kinds of shift this is the stop for (ShiftKinds); each
 	// kind is on at most one of a person's stops.
 	Shifts []string `json:"shifts"`
@@ -62,11 +55,6 @@ type Stops struct {
 // Kinds are the kinds of stop: a bus stop, or a train station.
 var Kinds = []string{"bus", "train"}
 
-// SoundAfters are the choices for SavedStop.SoundAfter, in seconds.
-var SoundAfters = []int{0, 30, 60, 120}
-
-const defaultSoundAfter = 60
-
 // ShiftKinds are the kinds of working shift a stop can be for, as
 // internal/shift labels them by when they start.
 var ShiftKinds = []string{"Early", "Middle", "Late", "Night"}
@@ -76,7 +64,6 @@ const MaxStops = 10
 
 var (
 	errBuzz   = httpx.Errorf(http.StatusBadRequest, "buzz must be gentle, strong or strongest")
-	errSound  = httpx.Errorf(http.StatusBadRequest, "sound_after must be 0, 30, 60 or 120")
 	errNoStop = httpx.Errorf(http.StatusNotFound, "no such stop")
 )
 
@@ -101,7 +88,7 @@ func (h *Handler) load(ctx context.Context, q querier, user int64) (Stops, error
 		return all, err
 	}
 	// The one used last comes first here, then they're put in the order they were added.
-	rows, err := q.QueryContext(ctx, `SELECT id, name, lat, lng, alert_meters, kind, buzz, sound_after, sound_aloud, shifts, ask FROM bus_saved_stops
+	rows, err := q.QueryContext(ctx, `SELECT id, name, lat, lng, alert_meters, kind, buzz, shifts, ask FROM bus_saved_stops
 		WHERE user_id = $1 ORDER BY used_at DESC, id DESC`, user)
 	if err != nil {
 		return all, err
@@ -110,7 +97,7 @@ func (h *Handler) load(ctx context.Context, q querier, user int64) (Stops, error
 	for rows.Next() {
 		var x SavedStop
 		var shifts string
-		if err := rows.Scan(&x.ID, &x.Name, &x.Lat, &x.Lng, &x.AlertMeters, &x.Kind, &x.Buzz, &x.SoundAfter, &x.SoundAloud, &shifts, &x.Ask); err != nil {
+		if err := rows.Scan(&x.ID, &x.Name, &x.Lat, &x.Lng, &x.AlertMeters, &x.Kind, &x.Buzz, &shifts, &x.Ask); err != nil {
 			return all, err
 		}
 		if err := json.Unmarshal([]byte(shifts), &x.Shifts); err != nil {
@@ -226,10 +213,6 @@ type savedInput struct {
 	Kind *string `json:"kind"`
 	// Left out, a changed stop keeps its own (a new one is "strong").
 	Buzz *string `json:"buzz"`
-	// Left out, a changed stop keeps its own (a new one's is a minute).
-	SoundAfter *int `json:"sound_after"`
-	// Left out (as older apps do), a changed stop keeps its own (a new one's is earphones only).
-	SoundAloud *bool `json:"sound_aloud"`
 }
 
 func (h *Handler) readSaved(w http.ResponseWriter, r *http.Request) (savedInput, error) {
@@ -245,9 +228,6 @@ func (h *Handler) readSaved(w http.ResponseWriter, r *http.Request) (savedInput,
 	}
 	if in.Buzz != nil && !slices.Contains(Buzzes, *in.Buzz) {
 		return in, errBuzz
-	}
-	if in.SoundAfter != nil && !slices.Contains(SoundAfters, *in.SoundAfter) {
-		return in, errSound
 	}
 	if in.Shifts != nil {
 		for _, k := range *in.Shifts {
@@ -341,9 +321,9 @@ func (h *Handler) addStop(w http.ResponseWriter, r *http.Request) error {
 		}
 		var id int64
 		if err := tx.QueryRowContext(r.Context(), `
-			INSERT INTO bus_saved_stops (user_id, name, lat, lng, alert_meters, shifts, used_at, ask, kind, buzz, sound_after, sound_aloud)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, FALSE), COALESCE($9, 'bus'), COALESCE($10, 'strong'), COALESCE($11, $12), COALESCE($13, FALSE)) RETURNING id`,
-			user, in.Name, *in.Lat, *in.Lng, in.AlertMeters, jsonList(kinds), usedAt, in.Ask, in.Kind, in.Buzz, in.SoundAfter, defaultSoundAfter, in.SoundAloud).Scan(&id); err != nil {
+			INSERT INTO bus_saved_stops (user_id, name, lat, lng, alert_meters, shifts, used_at, ask, kind, buzz)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, FALSE), COALESCE($9, 'bus'), COALESCE($10, 'strong')) RETURNING id`,
+			user, in.Name, *in.Lat, *in.Lng, in.AlertMeters, jsonList(kinds), usedAt, in.Ask, in.Kind, in.Buzz).Scan(&id); err != nil {
 			return err
 		}
 		return takeShifts(r.Context(), tx, user, id, &kinds)
@@ -390,9 +370,9 @@ func (h *Handler) changeStop(w http.ResponseWriter, r *http.Request) error {
 	}
 	return h.changeOne(w, r, func(tx *sql.Tx, user, id int64) error {
 		if _, err := tx.ExecContext(r.Context(), `UPDATE bus_saved_stops SET name = $3, lat = $4, lng = $5, alert_meters = $6,
-			shifts = COALESCE($7, shifts), ask = COALESCE($8, ask), kind = COALESCE($9, kind), buzz = COALESCE($10, buzz),
-			sound_after = COALESCE($11, sound_after), sound_aloud = COALESCE($12, sound_aloud) WHERE user_id = $1 AND id = $2`,
-			user, id, in.Name, *in.Lat, *in.Lng, in.AlertMeters, nullArray(in.Shifts), in.Ask, in.Kind, in.Buzz, in.SoundAfter, in.SoundAloud); err != nil {
+			shifts = COALESCE($7, shifts), ask = COALESCE($8, ask), kind = COALESCE($9, kind), buzz = COALESCE($10, buzz)
+			WHERE user_id = $1 AND id = $2`,
+			user, id, in.Name, *in.Lat, *in.Lng, in.AlertMeters, nullArray(in.Shifts), in.Ask, in.Kind, in.Buzz); err != nil {
 			return err
 		}
 		return takeShifts(r.Context(), tx, user, id, in.Shifts)

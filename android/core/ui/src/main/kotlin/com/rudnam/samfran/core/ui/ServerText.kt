@@ -111,7 +111,6 @@ object ServerText {
         "the place search isn’t answering; try again in a moment" to "場所の検索が応答しません。少し待ってからもう一度お試しください",
         "the stop search isn’t answering; try again in a moment" to "駅・バス停の検索が応答しません。少し待ってからもう一度お試しください",
         "kind must be bus or train" to "種類はバスか電車にしてください",
-        "sound_after must be 0, 30, 60 or 120" to "音を鳴らすまでの時間は0・30・60・120秒のどれかにしてください",
         "a push token is needed" to "プッシュ通知のトークンが必要です",
         "an app's package name is needed, like com.example.app" to "アプリのパッケージ名が必要です（例: com.example.app）",
         "an app's name must be at most {max} characters" to "アプリ名は{max}文字以内にしてください",
