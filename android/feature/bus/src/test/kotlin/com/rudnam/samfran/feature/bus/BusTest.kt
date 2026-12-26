@@ -7,12 +7,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.testing.invoke
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
-import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.Buzz
-import com.rudnam.samfran.core.model.Sound
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.TripStatus
@@ -69,8 +67,6 @@ class BusScreenshotTest {
         override fun endPractice() {}
         override fun openSettings() {}
         override fun back() {}
-        override fun setSound(sound: Sound) {}
-        override fun hearSound() {}
         override fun pickStop(id: Long) {}
         override fun endChoosing() {}
         override fun edit(id: Long) {}
@@ -192,12 +188,9 @@ class BusScreenshotTest {
         none.copy(search = WhereSearch(otherWays = true, link = "https://maps.app.goo.gl/x", place = Picked("上島", 34.71, 137.72, StopKind.Train))),
     ))
 
-    // A saved stop's page: a row for each setting. 実家 has the sound off.
+    // A saved stop's page: a row for each setting.
     @Test
     fun stopPage() = shot("stop", content = screen(several.copy(settings = true, editing = 2)))
-
-    @Test
-    fun stopPageNoSound() = shot("stop-no-sound", content = screen(several.copy(settings = true, editing = 3)))
 
     @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
@@ -212,26 +205,7 @@ class BusScreenshotTest {
     fun distanceSheet() = shot("sheet-distance", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Distance)))
 
     @Test
-    fun soundSheet() = shot("sheet-sound", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Sound)))
-
-    private val devices = listOf(
-        AudioDevice("AA", "Pixel Buds Pro 2", announced = true),
-        AudioDevice("BB", "TOYOTA Audio", announced = false),
-        AudioDevice("CC", "QCY T13", announced = null),
-    )
-
-    @Test
-    fun soundSheetDevices() = shot("sheet-sound-devices", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Sound, devices = devices)))
-
-    @Test
-    fun soundSheetAllowBluetooth() = shot("sheet-sound-allow", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Sound, devices = null)))
-
-    @Test
     fun readyIssue() = shot("ready-issue", content = screen(ready.copy(issues = listOf(RideIssue.NoNotifications, RideIssue.Restricted))))
-
-    @Test
-    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
-    fun soundSheetJapanese() = shot("sheet-sound-ja", content = screen(several.copy(settings = true, editing = 2, sheet = StopSheet.Sound)))
 
     @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
@@ -327,7 +301,7 @@ class BusViewModelTest {
         vm.addStop()
         assertFalse(vm.state.value.isEditing)
         val saved = bus.stopsFlow.value!!.stops.single()
-        assertEquals(listOf("葵西", "600", "Strong", "60"), listOf(saved.name, saved.alertMeters.toString(), saved.buzz.name, saved.soundAfter.toString()))
+        assertEquals(listOf("葵西", "600", "Strong"), listOf(saved.name, saved.alertMeters.toString(), saved.buzz.name))
         assertEquals(saved, vm.state.value.stop)
         assertEquals(1, reminders.syncs)
     }
@@ -384,20 +358,6 @@ class BusViewModelTest {
         vm.toggleAsk()
         assertTrue(bus.stopsFlow.value!!.byId(3)!!.ask)
         assertFalse(vm.state.value.askBlocked)
-        // The sound, this stop's: off, then in earphones after a minute, then out loud too, then off; and heard.
-        assertEquals(Sound.Off, vm.state.value.pageStop?.sound)
-        vm.openSheet(StopSheet.Sound)
-        vm.setSound(Sound.Earphones)
-        assertEquals(null, vm.state.value.sheet)
-        assertEquals(60 to false, bus.stopsFlow.value!!.byId(3)!!.let { it.soundAfter to it.soundAloud })
-        assertEquals(60, bus.stopsFlow.value!!.byId(1)!!.soundAfter) // another's as it was
-        vm.setSound(Sound.Aloud)
-        assertEquals(60 to true, bus.stopsFlow.value!!.byId(3)!!.let { it.soundAfter to it.soundAloud })
-        assertFalse(bus.stopsFlow.value!!.byId(1)!!.soundAloud)
-        vm.setSound(Sound.Off)
-        assertEquals(0 to false, bus.stopsFlow.value!!.byId(3)!!.let { it.soundAfter to it.soundAloud })
-        vm.hearSound()
-        assertEquals(1, alarm.heard)
         // Where: the search, and the stop moves to what's picked (a station now, with a station's distance).
         vm.openWhere()
         assertTrue(vm.state.value.searching)
@@ -428,7 +388,7 @@ class BusViewModelTest {
     }
 
     @Test
-    fun `try it now rides for six seconds, then really buzzes and sounds the stop's way, and Stop ends it`() = runTest {
+    fun `try it now rides for six seconds, then really buzzes the stop's way, and Stop ends it`() = runTest {
         bus.stopsFlow.value = Samples.stops.copy(lastId = 2)
         val vm = vm()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
@@ -438,7 +398,6 @@ class BusViewModelTest {
         assertEquals(Practice.Buzzing, vm.state.value.practice)
         assertEquals(listOf("静岡駅"), alarm.tests)
         assertEquals(Buzz.Strongest, alarm.testBuzz) // the stop's
-        assertEquals(Sound.Earphones, alarm.testSound) // the stop's sound, in earphones only
         vm.stopBuzz()
         assertEquals(Practice.Done, vm.state.value.practice)
         vm.endPractice()

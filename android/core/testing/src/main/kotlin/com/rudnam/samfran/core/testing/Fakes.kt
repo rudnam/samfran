@@ -8,7 +8,6 @@ import com.rudnam.samfran.core.data.PlacesRepository
 import com.rudnam.samfran.core.data.PickedPhoto
 import com.rudnam.samfran.core.data.Photos
 import com.rudnam.samfran.core.data.UnreadablePhotoException
-import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.Photo
 import com.rudnam.samfran.core.data.GoogleResult
@@ -29,7 +28,6 @@ import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.Buzz
-import com.rudnam.samfran.core.model.Sound
 import com.rudnam.samfran.core.model.DayMeals
 import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.McpToken
@@ -373,7 +371,7 @@ class FakeBusRepository(stops: BusStops? = Samples.stops) : BusRepository {
         val id = (all.stops.maxOfOrNull { it.id } ?: 0) + 1
         val s = BusStop(
             set = true, name = stop.name.trim(), lat = stop.lat, lng = stop.lng, alertMeters = stop.alertMeters, buzz = stop.buzz ?: Buzz.Strong,
-            id = id, shifts = stop.shifts.orEmpty(), ask = stop.ask ?: false, kind = stop.kind ?: StopKind.Bus, soundAfter = stop.soundAfter ?: 60, soundAloud = stop.soundAloud ?: false,
+            id = id, shifts = stop.shifts.orEmpty(), ask = stop.ask ?: false, kind = stop.kind ?: StopKind.Bus,
         )
         return set(take(all.copy(stops = all.stops + s, lastId = if (all.stops.isEmpty()) id else all.lastId), id, stop.shifts))
     }
@@ -383,7 +381,7 @@ class FakeBusRepository(stops: BusStops? = Samples.stops) : BusRepository {
         val all = now()
         val changed = all.copy(
             stops = all.stops.map {
-                if (it.id != id) it else it.copy(name = stop.name.trim(), lat = stop.lat, lng = stop.lng, alertMeters = stop.alertMeters, shifts = stop.shifts ?: it.shifts, ask = stop.ask ?: it.ask, kind = stop.kind ?: it.kind, buzz = stop.buzz ?: it.buzz, soundAfter = stop.soundAfter ?: it.soundAfter, soundAloud = stop.soundAloud ?: it.soundAloud)
+                if (it.id != id) it else it.copy(name = stop.name.trim(), lat = stop.lat, lng = stop.lng, alertMeters = stop.alertMeters, shifts = stop.shifts ?: it.shifts, ask = stop.ask ?: it.ask, kind = stop.kind ?: it.kind, buzz = stop.buzz ?: it.buzz)
             },
         )
         return set(take(changed, id, stop.shifts))
@@ -427,15 +425,9 @@ class FakeBusAlarm(status: TripStatus = TripStatus()) : BusAlarm {
     override fun stopBuzz() {
         status.value = TripStatus()
     }
-    var testSound: Sound? = null
-    override fun test(stopName: String, buzz: Buzz, sound: Sound) {
+    override fun test(stopName: String, buzz: Buzz) {
         tests += stopName
         testBuzz = buzz
-        testSound = sound
-    }
-    var heard = 0
-    override fun hearSound() {
-        heard++
     }
     override suspend fun here() = here
 
@@ -444,11 +436,6 @@ class FakeBusAlarm(status: TripStatus = TripStatus()) : BusAlarm {
     override fun issues() = issues
     override fun openSettings(issue: RideIssue) {
         opened += issue
-    }
-    override val devices = MutableStateFlow<List<AudioDevice>?>(null)
-    override fun refreshDevices() {}
-    override fun setEarphones(address: String, earphones: Boolean) {
-        devices.value = devices.value?.map { if (it.address == address) it.copy(earphones = earphones) else it }
     }
 }
 

@@ -12,7 +12,6 @@ import com.rudnam.samfran.core.data.Reminders
 import com.rudnam.samfran.core.data.ShiftsRepository
 import com.rudnam.samfran.core.data.SpaceRepository
 import com.rudnam.samfran.core.data.StopInput
-import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.BusStops
@@ -21,8 +20,6 @@ import com.rudnam.samfran.core.model.Distances
 import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.ShiftDay
 import com.rudnam.samfran.core.model.ShiftKinds
-import com.rudnam.samfran.core.model.Sound
-import com.rudnam.samfran.core.model.SoundAfter
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.TripStatus
 import com.rudnam.samfran.core.model.stopNameFromMaps
@@ -50,14 +47,8 @@ data class StopDraft(
     val buzz: Buzz = Buzz.Strong,
     val shifts: List<String> = emptyList(),
     val ask: Boolean = false,
-    /** Seconds of buzzing before the sound joins in, if it isn't stopped (0: never). */
-    val soundAfter: Int = SoundAfter.DEFAULT,
-    /** Whether the sound also plays out loud, not only in earphones. */
-    val soundAloud: Boolean = false,
 ) {
-    val sound: Sound get() = Sound.of(soundAfter, soundAloud)
-
-    fun input() = StopInput(name, lat, lng, meters, shifts, ask, kind, buzz, soundAfter, soundAloud)
+    fun input() = StopInput(name, lat, lng, meters, shifts, ask, kind, buzz)
 }
 
 /** A place picked for a stop: from the search, a link, or where the phone is. */
@@ -87,7 +78,7 @@ sealed interface StopProblem {
 }
 
 /** One of a stop's choices, opened from its row. */
-enum class StopSheet { Distance, Buzz, Sound, Shifts }
+enum class StopSheet { Distance, Buzz, Shifts }
 
 /** "Try it now": a pretend ride of a few seconds that ends the way a real one does, with the phone really buzzing. */
 sealed interface Practice {
@@ -132,8 +123,6 @@ data class BusUiState(
     val choosing: Boolean = false,
     /** Phone settings that could stop the alarm from coming, worst first (the tab shows the first). */
     val issues: List<RideIssue> = emptyList(),
-    /** The paired Bluetooth audio devices for the "Earphones" sound; null without the Nearby devices permission. */
-    val devices: List<AudioDevice>? = null,
     /** The space uses Shifts: a stop can be the one for some kinds of shift, and ask when they end. */
     val shiftsOn: Boolean = true,
 ) {
@@ -147,7 +136,7 @@ data class BusUiState(
     val editingStop: BusStop? get() = editing?.takeIf { it != NEW }?.let { stops?.byId(it) }
     /** The stop whose page is open, as its page shows it. */
     val pageStop: StopDraft?
-        get() = draft?.takeIf { editing == NEW } ?: editingStop?.let { StopDraft(it.name, it.lat, it.lng, it.kind, it.alertMeters, it.buzz, it.shifts, it.ask, it.soundAfter, it.soundAloud) }
+        get() = draft?.takeIf { editing == NEW } ?: editingStop?.let { StopDraft(it.name, it.lat, it.lng, it.kind, it.alertMeters, it.buzz, it.shifts, it.ask) }
     /** The stop's page shows (not the search): a saved one, or a new one picked. */
     val stopPage: Boolean get() = !where && (editingStop != null || (editing == NEW && draft != null))
     /** The search shows: moving a stop, adding one, or the first. */
@@ -173,10 +162,6 @@ interface BusActions {
     fun openSettings()
     /** "‹": back a page (a sheet closes first). */
     fun back()
-    /** The sound when the buzz isn't stopped, at the stop whose page is open: off, in earphones only, or out loud too. */
-    fun setSound(sound: Sound)
-    /** "Hear the sound": a few seconds of it. */
-    fun hearSound()
     /** Where to get off, for this ride. */
     fun pickStop(id: Long)
     /** "Other stop" is done with. */
@@ -206,12 +191,10 @@ interface BusActions {
     fun setPlaceKind(kind: StopKind)
     /** "Use this": the place from a link or where the phone is. */
     fun usePlace()
-    /** Back in the app: looks at the phone's settings and paired devices again. */
+    /** Back in the app: looks at the phone's settings again. */
     fun recheck() {}
     /** "Open settings" on the status card. */
     fun openIssue(issue: RideIssue) {}
-    /** A device's row in the Sound sheet: earphones (the sound plays on it) or a speaker. */
-    fun setEarphones(address: String, earphones: Boolean) {}
 }
 
 @HiltViewModel
@@ -229,8 +212,8 @@ class BusViewModel @Inject constructor(
         MutableStateFlow(BusUiState(autoStart = route.start, picked = route.stop.takeIf { it > 0 }, choosing = route.pick))
     }
 
-    val state: StateFlow<BusUiState> = combine(local, bus.stops, alarm.status, alarm.devices, spaces.space) { s, stops, trip, devices, space ->
-        s.copy(stops = stops ?: s.stops, trip = trip, devices = devices, shiftsOn = space?.features?.shifts ?: true)
+    val state: StateFlow<BusUiState> = combine(local, bus.stops, alarm.status, spaces.space) { s, stops, trip, space ->
+        s.copy(stops = stops ?: s.stops, trip = trip, shiftsOn = space?.features?.shifts ?: true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
     init {
@@ -298,7 +281,7 @@ class BusViewModel @Inject constructor(
             }
             local.update { it.copy(practice = Practice.Buzzing) }
             val stop = state.value.stop
-            alarm.test(stop?.name.orEmpty(), stop?.buzz ?: Buzz.Strong, stop?.let { Sound.of(it.soundAfter, it.soundAloud) } ?: Sound.Off)
+            alarm.test(stop?.name.orEmpty(), stop?.buzz ?: Buzz.Strong)
         }
     }
 
@@ -322,18 +305,12 @@ class BusViewModel @Inject constructor(
         }
     }
 
-    override fun setSound(sound: Sound) = changeStop { d -> sound.fields(d.soundAfter).let { (after, aloud) -> d.copy(soundAfter = after, soundAloud = aloud) } }
-
-    override fun hearSound() = alarm.hearSound()
 
     override fun recheck() {
         local.update { it.copy(issues = alarm.issues()) }
-        alarm.refreshDevices()
     }
 
     override fun openIssue(issue: RideIssue) = alarm.openSettings(issue)
-
-    override fun setEarphones(address: String, earphones: Boolean) = alarm.setEarphones(address, earphones)
 
     override fun pickStop(id: Long) {
         if (state.value.trip.running) return

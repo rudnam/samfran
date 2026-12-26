@@ -19,13 +19,4 @@ class RideTest {
         assertFalse(Pace.usable(2_500f, 800f))
         assertTrue(Pace.usable(2_500f, 3_000f))
     }
-
-    @Test fun onlyEarphonesPlay() {
-        assertTrue(AudioDevice("a", "Buds", announced = true).playsSound)
-        assertFalse(AudioDevice("b", "Car", announced = false).playsSound)
-        assertFalse(AudioDevice("c", "QCY", announced = null).playsSound)
-        assertTrue(AudioDevice("c", "QCY", announced = null).unsure)
-        assertTrue(AudioDevice("c", "QCY", announced = null, earphones = true).playsSound)
-        assertFalse(AudioDevice("a", "Buds", announced = true, earphones = false).playsSound)
-    }
 }

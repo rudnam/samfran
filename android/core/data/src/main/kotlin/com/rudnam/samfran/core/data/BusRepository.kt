@@ -2,13 +2,10 @@ package com.rudnam.samfran.core.data
 
 import com.rudnam.samfran.core.common.Dispatcher
 import com.rudnam.samfran.core.common.SamFranDispatchers
-import com.rudnam.samfran.core.model.AudioDevice
 import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.RideIssue
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.Buzz
-import com.rudnam.samfran.core.model.Sound
-import com.rudnam.samfran.core.model.SoundAfter
 import com.rudnam.samfran.core.model.FoundStop
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.TripStatus
@@ -22,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** A stop as it's saved: [shifts], [ask], [kind], [buzz], [soundAfter] or [soundAloud] null keeps a changed stop's own. */
+/** A stop as it's saved: [shifts], [ask], [kind] or [buzz] null keeps a changed stop's own. */
 data class StopInput(
     val name: String,
     val lat: Double,
@@ -32,10 +29,6 @@ data class StopInput(
     val ask: Boolean? = null,
     val kind: StopKind? = null,
     val buzz: Buzz? = null,
-    /** Seconds of buzzing before the sound joins in (0: never). */
-    val soundAfter: Int? = null,
-    /** Whether the sound also plays out loud, not only in earphones. */
-    val soundAloud: Boolean? = null,
 )
 
 /** Where the signed-in person gets off the bus or the train; the server only ever knows the stops, never the phone's position. */
@@ -72,7 +65,7 @@ internal class OfflineFirstBusRepository @Inject constructor(
 
     private suspend fun keep(f: suspend () -> NetworkBusStops) = outcome(io) { f().also { documents.put(Keys.BUS_STOPS, serializer, it) }.asModel() }
 
-    private fun StopInput.body() = NetworkBusStopInput(name.trim(), lat, lng, alertMeters, shifts, ask, kind?.api, buzz?.api, soundAfter, soundAloud)
+    private fun StopInput.body() = NetworkBusStopInput(name.trim(), lat, lng, alertMeters, shifts, ask, kind?.api, buzz?.api)
 
     override suspend fun refresh() = keep { network.busStops() }
 
@@ -106,15 +99,8 @@ interface BusAlarm {
     /** "I'm up": stops buzzing, and the trip with it. */
     fun stopBuzz()
 
-    /**
-     * Buzzes now, the way [buzz] says, to feel what it's like. Unless [sound]
-     * is off, the sound joins in as on a ride (in earphones only, or out
-     * loud), but after [SoundAfter.PRACTICE] seconds instead of a minute.
-     */
-    fun test(stopName: String, buzz: Buzz, sound: Sound = Sound.Off)
-
-    /** Plays the alarm sound for a few seconds, rising as it does when the buzz isn't stopped. */
-    fun hearSound()
+    /** Buzzes now, the way [buzz] says, and adds the sound if it isn't stopped, as on a ride. */
+    fun test(stopName: String, buzz: Buzz)
 
     /** Where the phone is now (to choose the stop while standing at it); null if it can't tell. */
     suspend fun here(): Pair<Double, Double>?
@@ -124,17 +110,4 @@ interface BusAlarm {
 
     /** Opens the phone's settings page that fixes [issue]. */
     fun openSettings(issue: RideIssue)
-
-    /**
-     * The paired Bluetooth audio devices, with whether the sound may play on
-     * each; null when SamFran may not read them (the Nearby devices
-     * permission, Android 12+), when Bluetooth counts as a speaker.
-     */
-    val devices: StateFlow<List<AudioDevice>?>
-
-    /** Reads the paired devices again (after the permission is granted, or on coming back to the app). */
-    fun refreshDevices()
-
-    /** Your choice for a device in the Sound sheet. */
-    fun setEarphones(address: String, earphones: Boolean)
 }

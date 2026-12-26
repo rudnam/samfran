@@ -22,10 +22,6 @@ data class BusStop(
     val ask: Boolean = false,
     /** A bus stop or a train station. */
     val kind: StopKind = StopKind.Bus,
-    /** If the buzz isn't stopped, the alarm sound joins in after this many seconds (0: never). */
-    val soundAfter: Int = SoundAfter.DEFAULT,
-    /** Whether that sound also plays out loud (through the speaker, even on silent); false, only in earphones or headphones. */
-    val soundAloud: Boolean = false,
 ) {
     /** The stop on Google Maps. */
     val mapLink: String get() = mapLink(lat, lng)
@@ -97,45 +93,6 @@ enum class StopKind(val api: String) {
     companion object {
         /** An unknown one (from a newer server) is a bus stop. */
         fun from(api: String?): StopKind = entries.firstOrNull { it.api == api } ?: Bus
-    }
-}
-
-/** How long it buzzes before the alarm sound joins in, if it isn't stopped ("sound_after" in /api/bus/stops). */
-object SoundAfter {
-    /** The choices, in seconds; 0 is never. */
-    val choices = listOf(0, 30, 60, 120)
-    const val DEFAULT = 60
-    /** In a practice run ("Try it now"): soon, so it's heard without a minute's wait. */
-    const val PRACTICE = 5
-}
-
-/**
- * Whether a stop adds the alarm sound when the buzz isn't stopped, and where
- * it plays: one setting on the stop's page, kept as "sound_after" and
- * "sound_aloud" in /api/bus/stops.
- */
-enum class Sound {
-    Off,
-    /** Only in earphones or headphones; without them, it only buzzes. */
-    Earphones,
-    /** Through the speaker too, even on silent. */
-    Aloud;
-
-    /** The fields this sets: on again, the sound comes after [soundAfter], or a minute when that was off. */
-    fun fields(soundAfter: Int): Pair<Int, Boolean> = when (this) {
-        Off -> 0 to false
-        Earphones -> soundAfter.takeIf { it > 0 }.orDefault() to false
-        Aloud -> soundAfter.takeIf { it > 0 }.orDefault() to true
-    }
-
-    companion object {
-        fun of(soundAfter: Int, soundAloud: Boolean): Sound = when {
-            soundAfter == 0 -> Off
-            soundAloud -> Aloud
-            else -> Earphones
-        }
-
-        private fun Int?.orDefault() = this ?: SoundAfter.DEFAULT
     }
 }
 
@@ -220,26 +177,6 @@ enum class RideIssue {
     NoNotifications,
     /** Battery set to Restricted: Android may stop the ride with the screen off. */
     Restricted,
-}
-
-/**
- * A Bluetooth audio device the phone has paired, and whether the alarm sound
- * may play on it ("Earphones" only). Android routes a car stereo or speaker
- * like earbuds, so it goes by what the device announces itself as
- * ([announced]: true headphones, false car audio or a speaker, null didn't
- * say), unless [earphones] says otherwise (your choice in the Sound sheet).
- */
-data class AudioDevice(
-    val address: String,
-    val name: String,
-    val announced: Boolean?,
-    val earphones: Boolean? = null,
-) {
-    /** Whether the sound may play on it; a device that didn't say counts as a speaker until you choose. */
-    val playsSound: Boolean get() = earphones ?: announced ?: false
-
-    /** Nobody knows yet whether it's earphones. */
-    val unsure: Boolean get() = earphones == null && announced == null
 }
 
 /** GPS pace for a ride: how often to ask for a fix at [distance] metres from a stop that buzzes at [alert]. */
