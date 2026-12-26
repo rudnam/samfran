@@ -3,6 +3,7 @@ package com.rudnam.samfran
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -10,6 +11,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.google.common.collect.ImmutableList
 import com.rudnam.samfran.core.model.Buzz
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,7 +31,7 @@ import java.util.concurrent.TimeUnit
 
 /** When and where the ride alarm's sound plays, if the buzz isn't stopped. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [32], application = Application::class) // the last where the shadow's connected devices decide the route
+@Config(application = Application::class)
 class RideSoundTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val am = context.getSystemService(AudioManager::class.java)
@@ -50,7 +52,11 @@ class RideSoundTest {
     @After
     fun tearDown() = BusTripService.stopBuzz(context)
 
-    private fun connect(vararg types: Int) = shadowOf(am).setOutputDevices(types.map { AudioDeviceInfoBuilder.newBuilder().setType(it).build() })
+    /** What media plays on now. */
+    private fun connect(type: Int) {
+        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        shadowOf(am).setAudioDevicesForAttributes(media, ImmutableList.of(AudioDeviceInfoBuilder.newBuilder().setType(type).build()))
+    }
 
     private fun ring() = BusTripService.ring(context, "葵西", Buzz.Strong)
 
@@ -85,7 +91,7 @@ class RideSoundTest {
 
     @Test
     fun `in earphones only, then out loud after 20 more seconds, and Stop ends it`() {
-        connect(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        connect(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
         ring()
         pass(RideSound.AFTER_MS + 100)
         assertEquals(RideSound.Where.Earphones, RideSound.where)
@@ -104,7 +110,7 @@ class RideSoundTest {
 
     @Test
     fun `out loud at once when the earphones disconnect`() {
-        connect(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+        connect(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
         ring()
         pass(RideSound.AFTER_MS + 1_000)
         assertEquals(RideSound.Where.Earphones, RideSound.where)
