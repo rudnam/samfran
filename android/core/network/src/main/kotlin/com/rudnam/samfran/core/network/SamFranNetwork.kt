@@ -23,6 +23,8 @@ import com.rudnam.samfran.core.network.model.NetworkReadStarted
 import com.rudnam.samfran.core.network.model.NetworkBeen
 import com.rudnam.samfran.core.network.model.NetworkVisitInput
 import com.rudnam.samfran.core.network.model.NetworkRideDone
+import com.rudnam.samfran.core.network.model.NetworkOnceDone
+import com.rudnam.samfran.core.network.model.NetworkOnceStarted
 import com.rudnam.samfran.core.network.model.NetworkPlace
 import com.rudnam.samfran.core.network.model.NetworkPlaceInput
 import com.rudnam.samfran.core.network.model.NetworkSaveShifts
@@ -188,6 +190,8 @@ internal interface SamFranApi {
     @DELETE("api/bus/stops/{id}") suspend fun deleteBusStop(@Path("id") id: Long): NetworkBusStops
     @POST("api/bus/stops/{id}/use") suspend fun useBusStop(@Path("id") id: Long): NetworkBusStops
     @POST("api/bus/stops/{id}/done") suspend fun busRideDone(@Path("id") id: Long, @Body body: NetworkRideDone): NetworkBusStops
+    @POST("api/bus/rides") suspend fun onceStarted(@Body body: NetworkOnceStarted): Response<Unit>
+    @POST("api/bus/rides/done") suspend fun onceDone(@Body body: NetworkOnceDone): Response<Unit>
     @GET("api/bus/search") suspend fun searchStops(@Query("q") q: String, @Query("lat") lat: Double?, @Query("lng") lng: Double?): List<NetworkFoundStop>
 
     @GET("api/activity") suspend fun activity(@Query("bus") bus: Int? = null): List<NetworkActivity>
@@ -347,6 +351,8 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     suspend fun deleteBusStop(id: Long) = call { api.deleteBusStop(id) }
     suspend fun useBusStop(id: Long) = call { api.useBusStop(id) }
     suspend fun busRideDone(id: Long, arrived: Boolean) = call { api.busRideDone(id, NetworkRideDone(arrived)) }
+    suspend fun onceStarted(name: String) = call { api.onceStarted(NetworkOnceStarted(name)).orThrow() }
+    suspend fun onceDone(name: String, arrived: Boolean) = call { api.onceDone(NetworkOnceDone(name, arrived)).orThrow() }
     suspend fun searchStops(q: String, lat: Double?, lng: Double?) = call { api.searchStops(q, lat, lng) }
 
     suspend fun activity() = call { api.activity() }

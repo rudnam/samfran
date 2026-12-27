@@ -406,6 +406,16 @@ class FakeBusRepository(stops: BusStops? = Samples.stops) : BusRepository {
         return Outcome.Done(now())
     }
 
+    /** The names of the stops ridden to without being saved. */
+    val once = mutableListOf<String>()
+
+    override suspend fun startedOnce(name: String): Outcome<Unit> {
+        once += name
+        return Outcome.Done(Unit)
+    }
+
+    override suspend fun doneOnce(name: String, arrived: Boolean): Outcome<Unit> = Outcome.Done(Unit)
+
     override suspend fun search(query: String, near: Pair<Double, Double>?): Outcome<List<FoundStop>> =
         next ?: Outcome.Done(found.filter { it.name.contains(query) })
 }
@@ -417,7 +427,7 @@ class FakeBusAlarm(status: TripStatus = TripStatus()) : BusAlarm {
     var testBuzz: Buzz? = null
 
     override fun start(stop: BusStop) {
-        status.value = TripStatus(running = true)
+        status.value = TripStatus(running = true, stop = stop)
     }
     override fun stop() {
         status.value = TripStatus()

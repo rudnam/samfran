@@ -68,6 +68,9 @@ class BusScreenshotTest {
         override fun openSettings() {}
         override fun back() {}
         override fun pickStop(id: Long) {}
+        override fun findOnce() {}
+        override fun clearOnce() {}
+        override fun useOnce() {}
         override fun endChoosing() {}
         override fun edit(id: Long) {}
         override fun add() {}
@@ -126,6 +129,31 @@ class BusScreenshotTest {
 
     @Test
     fun pickedForTheRide() = shot("stops-picked", content = screen(several.copy(picked = 3)))
+
+    // A stop for this ride only: searched for, set, and ridden to.
+    private val once = StopDraft("豊橋", 34.7629, 137.3831, StopKind.Train).once()
+
+    @Test
+    fun findingOnce() = shot("once-search", content = screen(several.copy(finding = true, search = WhereSearch(query = "静岡", found = Samples.found))))
+
+    @Test
+    fun once() = shot("once", content = screen(several.copy(once = once)))
+
+    @Test
+    fun onceDark() = shot("once-dark", dark = true, content = screen(several.copy(once = once)))
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun onceJapanese() = shot("once-ja", content = screen(several.copy(once = once)))
+
+    @Test
+    fun onceRiding() = shot("once-trip", content = screen(none.copy(trip = TripStatus(running = true, distance = 8400f, stop = once), from = 12000f)))
+
+    @Test
+    fun onceFromTheQuestion() = shot("once-choose", content = screen(several.copy(choosing = true, once = once)))
+
+    @Test
+    fun firstStopOrOnce() = shot("once-first", content = screen(none.copy(editing = BusUiState.NEW, draft = draft)))
 
     // From "Other stop" on the question at the end of a shift.
     @Test
@@ -262,6 +290,65 @@ class BusViewModelTest {
         assertFalse(vm.state.value.byShift)
         vm.startTrip()
         assertEquals(listOf(3L), bus.used)
+    }
+
+    @Test
+    fun `another stop is for one ride, and isn't saved`() = runTest {
+        val vm = vm()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        val before = bus.stopsFlow.value
+        val usual = vm.state.value.stop
+        vm.findOnce()
+        assertTrue(vm.state.value.searching)
+        vm.back()
+        assertFalse(vm.state.value.searching)
+        vm.findOnce()
+        vm.pick(Samples.found.single { it.train })
+        assertFalse(vm.state.value.searching)
+        assertEquals("静岡" to 2000, vm.state.value.stop?.let { it.name to it.alertMeters })
+        // Its distance can be changed, for the ride.
+        vm.openSheet(StopSheet.Distance)
+        vm.setMeters(3000)
+        assertEquals(null, vm.state.value.sheet)
+        assertEquals(3000, vm.state.value.stop?.alertMeters)
+        // ✕, or a saved one, takes its place.
+        vm.clearOnce()
+        assertEquals(usual, vm.state.value.stop)
+        vm.findOnce()
+        vm.pick(Samples.found.single { it.train })
+        vm.pickStop(3)
+        assertEquals("実家", vm.state.value.stop?.name)
+        vm.findOnce()
+        vm.pick(Samples.found.single { it.train })
+        vm.startTrip()
+        assertEquals(listOf("静岡"), bus.once)
+        assertEquals(emptyList<Long>(), bus.used)
+        assertEquals("静岡", vm.state.value.stop?.name)
+        // The Ride tab opened again during the ride: still that stop.
+        val again = vm()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { again.state.collect {} }
+        assertEquals("静岡", again.state.value.stop?.name)
+        // Over: gone, and nothing was saved.
+        vm.stopTrip()
+        assertEquals("実家", vm.state.value.stop?.name)
+        assertEquals(before, bus.stopsFlow.value)
+    }
+
+    @Test
+    fun `the first stop can be for one ride`() = runTest {
+        bus.stopsFlow.value = BusStops()
+        val vm = vm()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        vm.pick(Samples.found.single { it.train })
+        assertTrue(vm.state.value.stopPage)
+        vm.useOnce()
+        assertFalse(vm.state.value.stopPage)
+        assertFalse(vm.state.value.searching)
+        vm.startTrip()
+        assertEquals(listOf("静岡"), bus.once)
+        vm.stopTrip()
+        assertTrue(vm.state.value.searching)
+        assertEquals(emptyList<BusStop>(), bus.stopsFlow.value!!.stops)
     }
 
     @Test

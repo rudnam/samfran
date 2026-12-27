@@ -62,9 +62,13 @@ var ShiftKinds = []string{"Early", "Middle", "Late", "Night"}
 // MaxStops is how many stops a person can keep.
 const MaxStops = 10
 
+// maxName is how long a stop's name can be, in characters.
+const maxName = 80
+
 var (
-	errBuzz   = httpx.Errorf(http.StatusBadRequest, "buzz must be gentle, strong or strongest")
-	errNoStop = httpx.Errorf(http.StatusNotFound, "no such stop")
+	errLongName = httpx.Errorf(http.StatusBadRequest, "a stop's name must be at most %d characters", maxName)
+	errBuzz     = httpx.Errorf(http.StatusBadRequest, "buzz must be gentle, strong or strongest")
+	errNoStop   = httpx.Errorf(http.StatusNotFound, "no such stop")
 )
 
 func (s Stops) legacy() Stop {
@@ -192,8 +196,8 @@ func (in *stopInput) check() error {
 	switch {
 	case in.Lat == nil || in.Lng == nil || *in.Lat < -90 || *in.Lat > 90 || *in.Lng < -180 || *in.Lng > 180:
 		return httpx.Errorf(http.StatusBadRequest, "choose where the stop is")
-	case utf8.RuneCountInString(in.Name) > 80:
-		return httpx.Errorf(http.StatusBadRequest, "a stop's name must be at most 80 characters")
+	case utf8.RuneCountInString(in.Name) > maxName:
+		return errLongName
 	case in.AlertMeters == 0:
 		in.AlertMeters = 800
 	case in.AlertMeters < 200 || in.AlertMeters > 5000:
@@ -429,6 +433,48 @@ func (h *Handler) rideDone(w http.ResponseWriter, r *http.Request) error {
 		h.logRide(r, activity.BusEnded, map[string]any{"name": name, "arrived": in.Arrived})
 	}
 	return err
+}
+
+// onceStarted says a ride to a stop that isn't saved has started: {name}.
+// Only the name is told, and only the history keeps it ("bus_started"); the
+// person's stops, and which was used last, stay as they were.
+func (h *Handler) onceStarted(w http.ResponseWriter, r *http.Request) error {
+	in, err := readOnce(w, r)
+	if err != nil {
+		return err
+	}
+	h.logStarted(r, in.Name)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// onceDone says a ride to a stop that isn't saved has ended: {name,
+// arrived}, as rideDone does for a saved one.
+func (h *Handler) onceDone(w http.ResponseWriter, r *http.Request) error {
+	in, err := readOnce(w, r)
+	if err != nil {
+		return err
+	}
+	h.logRide(r, activity.BusEnded, map[string]any{"name": in.Name, "arrived": in.Arrived})
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+type onceInput struct {
+	Name    string `json:"name"`
+	Arrived bool   `json:"arrived"`
+}
+
+func readOnce(w http.ResponseWriter, r *http.Request) (onceInput, error) {
+	var in onceInput
+	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {
+		return in, err
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	if utf8.RuneCountInString(in.Name) > maxName {
+		return in, errLongName
+	}
+	return in, nil
 }
 
 func (h *Handler) logStarted(r *http.Request, stop string) {

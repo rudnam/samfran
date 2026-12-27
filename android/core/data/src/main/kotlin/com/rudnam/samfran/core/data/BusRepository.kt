@@ -49,6 +49,12 @@ interface BusRepository {
     /** The trip to it has ended: [arrived] when the phone got there and buzzed, so the other person is told. */
     suspend fun done(id: Long, arrived: Boolean): Outcome<BusStops>
 
+    /** A trip to a stop that isn't saved has started; the stops stay as they were. */
+    suspend fun startedOnce(name: String): Outcome<Unit>
+
+    /** The trip to a stop that isn't saved has ended, as [done] says for a saved one. */
+    suspend fun doneOnce(name: String, arrived: Boolean): Outcome<Unit>
+
     /** Stops and stations whose names match [query] (2+ characters); near ones first when [near] is given. */
     suspend fun search(query: String, near: Pair<Double, Double>?): Outcome<List<FoundStop>>
 }
@@ -78,6 +84,10 @@ internal class OfflineFirstBusRepository @Inject constructor(
     override suspend fun use(id: Long) = keep { network.useBusStop(id) }
 
     override suspend fun done(id: Long, arrived: Boolean) = keep { network.busRideDone(id, arrived) }
+
+    override suspend fun startedOnce(name: String) = outcome(io) { network.onceStarted(name) }
+
+    override suspend fun doneOnce(name: String, arrived: Boolean) = outcome(io) { network.onceDone(name, arrived) }
 
     override suspend fun search(query: String, near: Pair<Double, Double>?) = outcome(io) {
         network.searchStops(query.trim(), near?.first, near?.second).map { it.asModel() }

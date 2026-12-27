@@ -49,6 +49,9 @@ data class StopDraft(
     val ask: Boolean = false,
 ) {
     fun input() = StopInput(name, lat, lng, meters, shifts, ask, kind, buzz)
+
+    /** The stop for one ride, not saved. */
+    fun once() = BusStop(set = true, name = name.trim(), lat = lat, lng = lng, alertMeters = meters, buzz = buzz, kind = kind)
 }
 
 /** A place picked for a stop: from the search, a link, or where the phone is. */
@@ -94,6 +97,10 @@ data class BusUiState(
     val shift: ShiftDay? = null,
     /** A stop picked for this ride, instead of the one for the shift. */
     val picked: Long? = null,
+    /** A stop for this ride only, not saved, instead of any of the saved ones. */
+    val once: BusStop? = null,
+    /** The search shows, to choose [once]. */
+    val finding: Boolean = false,
     val trip: TripStatus = TripStatus(),
     /** Where the ride started from, for the progress line: the first distance the phone knew. */
     val from: Float = -1f,
@@ -126,21 +133,21 @@ data class BusUiState(
     /** The space uses Shifts: a stop can be the one for some kinds of shift, and ask when they end. */
     val shiftsOn: Boolean = true,
 ) {
-    /** Where to get off: the one picked, or the shift's, or the one used last. */
-    val stop: BusStop? get() = stops?.let { all -> picked?.let(all::byId) ?: all.pick(shift) }
+    /** Where to get off: the ride's, once it's on; before that the one for this ride, or picked, or the shift's, or the one used last. */
+    val stop: BusStop? get() = trip.stop ?: once ?: stops?.let { all -> picked?.let(all::byId) ?: all.pick(shift) }
     /** The stop is the shift's (not picked, nor the one used last). */
-    val byShift: Boolean get() = stop != null && picked == null && stop == stops?.forShift(shift)
+    val byShift: Boolean get() = stop != null && once == null && picked == null && stop == stops?.forShift(shift)
     val ready: Boolean get() = stops?.stops?.isNotEmpty() == true
     val isEditing: Boolean get() = editing != null
     /** The saved stop whose page is open. */
     val editingStop: BusStop? get() = editing?.takeIf { it != NEW }?.let { stops?.byId(it) }
-    /** The stop whose page is open, as its page shows it. */
+    /** The stop whose settings can be changed, as they're shown: the one whose page is open, or on the ride's card the one for this ride. */
     val pageStop: StopDraft?
-        get() = draft?.takeIf { editing == NEW } ?: editingStop?.let { StopDraft(it.name, it.lat, it.lng, it.kind, it.alertMeters, it.buzz, it.shifts, it.ask) }
+        get() = draft?.takeIf { editing == NEW } ?: (editingStop ?: once?.takeIf { editing == null })?.let { StopDraft(it.name, it.lat, it.lng, it.kind, it.alertMeters, it.buzz, it.shifts, it.ask) }
     /** The stop's page shows (not the search): a saved one, or a new one picked. */
     val stopPage: Boolean get() = !where && (editingStop != null || (editing == NEW && draft != null))
-    /** The search shows: moving a stop, adding one, or the first. */
-    val searching: Boolean get() = where || (editing == NEW && draft == null) || (stops != null && !ready && draft == null)
+    /** The search shows: moving a stop, adding one, the first, or one for this ride. */
+    val searching: Boolean get() = finding || where || (editing == NEW && draft == null) || (stops != null && !ready && draft == null && stop == null && !settings)
     val buzzing: Boolean get() = trip.buzzing || practice == Practice.Buzzing
     val riding: Boolean get() = trip.running && !trip.buzzing
 
@@ -164,7 +171,13 @@ interface BusActions {
     fun back()
     /** Where to get off, for this ride. */
     fun pickStop(id: Long)
-    /** "Other stop" is done with. */
+    /** "Other stop", beside the saved ones: the search, for a stop for this ride only. */
+    fun findOnce()
+    /** The stop for this ride is done with: back to the saved ones. */
+    fun clearOnce()
+    /** "Just this ride", on the first stop's page: rides to it without saving it. */
+    fun useOnce()
+    /** "Other stop" on the question is done with. */
     fun endChoosing()
     /** A saved stop's page. */
     fun edit(id: Long)
@@ -229,6 +242,7 @@ class BusViewModel @Inject constructor(
         }
         viewModelScope.launch {
             var sawBuzz = false
+            var ridden = false
             alarm.status.collect { trip ->
                 local.update { s ->
                     // The ride's start, for the progress line.
@@ -240,8 +254,11 @@ class BusViewModel @Inject constructor(
                     } else {
                         s.practice
                     }
-                    s.copy(from = from, practice = practice)
+                    // The ride is over, and so is its stop.
+                    val once = s.once.takeIf { trip.running || !ridden }
+                    s.copy(from = from, practice = practice, once = once)
                 }
+                ridden = trip.running
             }
         }
     }
@@ -255,8 +272,8 @@ class BusViewModel @Inject constructor(
         practiceRun?.cancel()
         local.update { it.copy(locationDenied = false, problem = null, practice = null, choosing = false) }
         alarm.start(stop)
-        // The one used last, for when no shift says (and for older apps).
-        viewModelScope.launch { bus.use(stop.id) }
+        // A saved one is then the one used last, for when no shift says (and for older apps).
+        viewModelScope.launch { if (stop.id > 0) bus.use(stop.id) else bus.startedOnce(stop.name) }
     }
 
     override fun locationDenied() = local.update { it.copy(locationDenied = true) }
@@ -296,6 +313,7 @@ class BusViewModel @Inject constructor(
     override fun back() = local.update { s ->
         when {
             s.sheet != null -> s.copy(sheet = null)
+            s.finding -> s.copy(finding = false)
             // From moving a stop, back to its page.
             s.where && s.editing != BusUiState.NEW -> s.copy(where = false)
             // From a new stop's page, back to the search.
@@ -315,7 +333,23 @@ class BusViewModel @Inject constructor(
     override fun pickStop(id: Long) {
         if (state.value.trip.running) return
         endPractice()
-        local.update { it.copy(picked = id) }
+        local.update { it.copy(picked = id, once = null) }
+    }
+
+    override fun findOnce() {
+        if (state.value.trip.running) return
+        endPractice()
+        local.update { it.copy(finding = true, search = WhereSearch(), problem = null) }
+    }
+
+    override fun clearOnce() {
+        endPractice()
+        local.update { it.copy(once = null) }
+    }
+
+    override fun useOnce() = local.update { s ->
+        val d = s.draft ?: return@update s
+        s.copy(once = d.once(), editing = null, draft = null, where = false, problem = null)
     }
 
     override fun endChoosing() = local.update { it.copy(choosing = false) }
@@ -332,10 +366,15 @@ class BusViewModel @Inject constructor(
 
     /**
      * A change to the stop whose page is open: a new one's draft changes;
-     * a saved one is saved straight away.
+     * a saved one is saved straight away. With no page open, to the one for
+     * this ride.
      */
     private fun changeStop(f: (StopDraft) -> StopDraft) {
         val s = local.value
+        if (s.editing == null && s.once != null) {
+            local.update { it.copy(once = state.value.pageStop?.let(f)?.once(), sheet = null) }
+            return
+        }
         s.draft?.takeIf { s.editing == BusUiState.NEW }?.let { d ->
             local.update { it.copy(draft = f(d), sheet = null) }
             return
@@ -426,8 +465,12 @@ class BusViewModel @Inject constructor(
         place(Picked(stop.name, stop.lat, stop.lng, stop.kind))
     }
 
-    /** The place for the stop is chosen: a new one's page, filled in; or a saved one moved there. */
+    /** The place for the stop is chosen: one for this ride; a new one's page, filled in; or a saved one moved there. */
     private fun place(p: Picked) {
+        if (local.value.finding) {
+            local.update { it.copy(finding = false, once = StopDraft(p.name, p.lat, p.lng, p.kind).once()) }
+            return
+        }
         if (local.value.editing == BusUiState.NEW || !state.value.ready) {
             local.update { it.copy(editing = BusUiState.NEW, where = false, draft = StopDraft(p.name, p.lat, p.lng, p.kind)) }
             return

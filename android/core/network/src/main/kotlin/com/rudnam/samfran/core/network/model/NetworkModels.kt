@@ -267,6 +267,14 @@ data class NetworkNewVisit(@SerialName("visited_on") val visitedOn: String, val 
 @Serializable
 data class NetworkRideDone(val arrived: Boolean)
 
+/** A ride to a stop that isn't saved started (POST /api/bus/rides). */
+@Serializable
+data class NetworkOnceStarted(val name: String)
+
+/** A ride to a stop that isn't saved ended (POST /api/bus/rides/done). */
+@Serializable
+data class NetworkOnceDone(val name: String, val arrived: Boolean)
+
 /** When you went (PUT /api/places/{id}/been): the one date a place shows. */
 @Serializable
 data class NetworkBeen(@SerialName("visited_on") val visitedOn: String)

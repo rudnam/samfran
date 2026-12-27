@@ -66,6 +66,9 @@
     <string name="where_today">どこで降りますか？</string>
     <string name="after_shifts">%1$sのあと</string>
     <string name="start_to">%1$sまでスタート</string>
+    <!-- A stop for one ride, not saved -->
+    <string name="other_stop">別の場所</string>
+    <string name="this_ride">今回だけ</string>
     <string name="your_stops">登録した駅・バス停</string>
     <string name="use_after_taken">%1$sはこのシフトでは使わなくなります。</string>
     <string name="remove_stop">この駅・バス停を削除</string>

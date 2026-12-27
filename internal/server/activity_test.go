@@ -1,6 +1,9 @@
 package server_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 type activityJSON struct {
 	Who     string
@@ -112,6 +115,35 @@ func TestActivityPushesToTheOther(t *testing.T) {
 		if p.data["type"] == "activity" {
 			t.Errorf("extra push %+v (to whoever made the change?)", p)
 		}
+	}
+}
+
+// A ride to a stop that isn't saved is told like any other, and leaves the
+// rider's stops as they were.
+func TestRideToAnUnsavedStop(t *testing.T) {
+	sam, fran, fake, _ := lockPair(t)
+
+	if code := sam.do("POST", "/api/bus/rides", map[string]any{"name": strings.Repeat("あ", 81)}, nil); code != 400 {
+		t.Errorf("long name: %d, want 400", code)
+	}
+	if code := sam.do("POST", "/api/bus/rides", map[string]any{"name": " 豊橋 "}, nil); code != 204 {
+		t.Fatalf("start: %d", code)
+	}
+	if got := fake.waitFor(t, "fran-phone", "activity"); got["kind"] != "bus_started" {
+		t.Errorf("push %v", got)
+	}
+	if code := sam.do("POST", "/api/bus/rides/done", map[string]any{"name": "豊橋", "arrived": true}, nil); code != 204 {
+		t.Fatalf("done: %d", code)
+	}
+	var list []activityJSON
+	fran.do("GET", "/api/activity?bus=1", nil, &list)
+	if len(list) < 2 || list[0].Kind != "bus_ended" || list[0].Details["arrived"] != true || list[0].Details["name"] != "豊橋" ||
+		list[1].Kind != "bus_started" || list[1].Details["name"] != "豊橋" {
+		t.Errorf("newest %+v", list)
+	}
+	var stops struct{ Stops []struct{ ID int64 } }
+	if sam.do("GET", "/api/bus/stops", nil, &stops); len(stops.Stops) != 0 {
+		t.Errorf("saved: %+v", stops)
 	}
 }
 
