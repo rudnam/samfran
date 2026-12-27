@@ -27,6 +27,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import com.rudnam.samfran.core.common.ApplicationScope
 import com.rudnam.samfran.core.data.BusRepository
+import com.rudnam.samfran.core.model.BusStop
 import com.rudnam.samfran.core.model.Buzz
 import com.rudnam.samfran.core.model.StopKind
 import com.rudnam.samfran.core.model.Distances
@@ -54,7 +55,7 @@ import javax.inject.Inject
  * runs, and Android doesn't stop it while the screen is off. It stops itself
  * after ringing, or after three hours. Positions never leave the phone.
  * When it ends, however it ends, it tells the server whether it got there
- * (POST /api/bus/stops/{id}/done), so the other person is told.
+ * (POST /api/bus/stops/{id}/done, or /api/bus/rides/done for a stop that isn't saved), so the other person is told.
  *
  * (The class keeps the Capacitor build's name: a trip running during the
  * update is the same service.)
@@ -65,8 +66,9 @@ class BusTripService : Service(), LocationListener {
 
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
-    /** The saved stop this ride is to (0: none, or already told), and whether the phone got there. */
+    /** The saved stop this ride is to (0: one that isn't saved), whether its end is still to be told, and whether the phone got there. */
     private var stopId = 0L
+    private var untold = false
     private var arrived = false
     private var lat = 0.0
     private var lng = 0.0
@@ -96,6 +98,7 @@ class BusTripService : Service(), LocationListener {
         buzz = Buzz.from(intent.getStringExtra(EXTRA_BUZZ))
         kind = StopKind.from(intent.getStringExtra(EXTRA_KIND))
         stopId = intent.getLongExtra(EXTRA_STOP_ID, 0L)
+        untold = true
         arrived = false
         from = -1f
         channels(this)
@@ -105,7 +108,9 @@ class BusTripService : Service(), LocationListener {
         } else {
             startForeground(TRIP_NOTIFICATION, n)
         }
-        state.value = TripStatus(running = true, distance = -1f, buzzing = state.value.buzzing)
+        state.value = TripStatus(running = true, distance = -1f, buzzing = state.value.buzzing, stop = BusStop(
+            set = true, name = stopName, lat = lat, lng = lng, alertMeters = radius.toInt(), buzz = buzz, id = stopId, kind = kind,
+        ))
         Widgets.updateBus(this)
         locations = getSystemService(LocationManager::class.java)
         pace = null
@@ -166,7 +171,7 @@ class BusTripService : Service(), LocationListener {
     override fun onProviderDisabled(provider: String) {}
 
     override fun onDestroy() {
-        state.update { it.copy(running = false, distance = -1f) }
+        state.update { it.copy(running = false, distance = -1f, stop = null) }
         handler.removeCallbacks(timeout)
         locations?.removeUpdates(this)
         stopBuzz(this) // a trip stopped while buzzing stops the buzz too
@@ -177,10 +182,12 @@ class BusTripService : Service(), LocationListener {
 
     /** Tells the server the ride has ended, once; outlives the service, as the app's scope does. Offline: not told. */
     private fun tellEnded() {
-        val id = stopId.takeIf { it > 0 } ?: return
-        stopId = 0
+        if (!untold) return
+        untold = false
+        val id = stopId
+        val name = stopName
         val got = arrived
-        appScope.launch { bus.done(id, got) }
+        appScope.launch { if (id > 0) bus.done(id, got) else bus.doneOnce(name, got) }
     }
 
     /**

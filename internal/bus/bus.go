@@ -64,6 +64,8 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("DELETE /api/bus/stops/{id}", h.deleteStop)
 	route("POST /api/bus/stops/{id}/use", h.useStop)
 	route("POST /api/bus/stops/{id}/done", h.rideDone)
+	route("POST /api/bus/rides", h.onceStarted)
+	route("POST /api/bus/rides/done", h.onceDone)
 	route("PUT /api/bus/buzz", h.setBuzz)
 	route("GET /api/bus/search", h.search)
 }

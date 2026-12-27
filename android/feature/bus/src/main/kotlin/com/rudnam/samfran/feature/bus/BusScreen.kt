@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -185,13 +186,20 @@ fun BusScreen(
 ) {
     val all = state.stops
     // Back closes a sheet, then goes back a page: a stop's search to its page, its page to Settings, Settings to the ride.
-    BackHandler(enabled = state.sheet != null || (state.ready && (state.isEditing || state.where || state.settings))) { actions.back() }
+    BackHandler(enabled = state.sheet != null || state.finding || ((state.ready || state.stop != null) && (state.isEditing || state.where || state.settings))) { actions.back() }
     Box(Modifier.fillMaxSize()) {
         TabPage {
             when {
                 all == null -> {
                     item(key = "head") { PageTitle(stringResource(R.string.bus_alarm)) }
                     item(key = "loading") { Skeleton(rows = 3) }
+                    return@TabPage
+                }
+                // For this ride only.
+                state.finding -> {
+                    item(key = "back") { BackLink(stringResource(R.string.bus_alarm), actions::back) }
+                    problems(state)
+                    item(key = "where") { WherePage(state, actions, onHere, map, title = stringResource(R.string.this_ride)) }
                     return@TabPage
                 }
                 // The first stop: how it works, then where.
@@ -240,7 +248,7 @@ fun BusScreen(
             val stop = state.stop ?: return@TabPage
             when {
                 state.buzzing -> item(key = "buzz") { BuzzCard(stop, practice = state.practice != null, onStop = actions::stopBuzz) }
-                state.choosing && !state.trip.running -> item(key = "choose") { ChooseCard(all!!, stop, actions, onStartTrip) }
+                state.choosing && !state.trip.running -> item(key = "choose") { ChooseCard(all!!, stop, state.once, actions, onStartTrip) }
                 else -> item(key = "ride") { RideCard(state, all!!, stop, actions, onStartTrip, onPractice) { lat, lng, name -> map(lat, lng, name, 280.dp) } }
             }
         }
@@ -375,7 +383,7 @@ private fun RideCard(
             else -> {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Eyebrow(stringResource(R.string.get_off_at))
-                    StopChips(all, stop, actions)
+                    StopChips(all, stop, state.once, actions)
                     val shift = state.shift
                     if (state.byShift && shift?.end != null) {
                         Text(
@@ -386,7 +394,11 @@ private fun RideCard(
                     } else if (state.picked != null && all.forShift(shift) != null && all.forShift(shift) != stop) {
                         Hint(stringResource(R.string.just_this_ride))
                     }
-                    Hint(stringResource(R.string.buzzes_before, Distances.format(alert.toFloat())) + " " + stringResource(earlyText(Distances.early(alert, stop.kind))))
+                    if (state.once != null) {
+                        SettingRow(SamFranIcons.ruler, stringResource(R.string.buzz_before), Distances.format(alert.toFloat())) { actions.openSheet(StopSheet.Distance) }
+                    } else {
+                        Hint(stringResource(R.string.buzzes_before, Distances.format(alert.toFloat())) + " " + stringResource(earlyText(Distances.early(alert, stop.kind))))
+                    }
                 }
                 map(stop.lat, stop.lng, stop.name)
                 PrimaryButton(stringResource(if (stop.kind == StopKind.Train) R.string.on_train else R.string.on_bus), onStartTrip, Modifier.fillMaxWidth(), big = true)
@@ -520,38 +532,65 @@ private fun buzzAbout(b: Buzz) = when (b) {
     Buzz.Strongest -> R.string.buzz_strongest_about
 }
 
-/** Where to get off: one chip for each stop, with the shifts it's for. Stops are added in Alarm settings. */
+/** Where to get off: one chip for each stop, with the shifts it's for; then "Other stop", or the one chosen for this ride. Stops are saved in Settings. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StopChips(all: BusStops, stop: BusStop, actions: BusActions) {
+private fun StopChips(all: BusStops, stop: BusStop, once: BusStop?, actions: BusActions) {
     val colors = SamFranTheme.colors
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (s in all.stops) {
-            val on = s.id == stop.id
+        for (s in all.stops) StopChip(s, on = s.id == stop.id, onClick = { actions.pickStop(s.id) })
+        if (once != null) {
+            StopChip(once, on = true, onClick = actions::findOnce, onClear = actions::clearOnce)
+        } else {
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .background(if (on) colors.accent else colors.sunken)
-                    .clickable(role = Role.RadioButton) { actions.pickStop(s.id) }
+                    .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    .clickable(role = Role.Button, onClick = actions::findOnce)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                val ink = if (on) colors.accentText else colors.text
-                // The picked one's badge shows a check instead of the vehicle (still in the kind's colour), so picking doesn't change any chip's width.
-                val k = kindColors(s.kind)
-                Box(Modifier.size(22.dp).clip(CircleShape).background(k.bg), contentAlignment = Alignment.Center) {
-                    LineIcon(if (on) SamFranIcons.check else vehicle(s.kind), kindName(s.kind), size = 14.dp, tint = k.ink, stroke = 2.4f)
-                }
-                Text(s.name.ifBlank { stringResource(R.string.unnamed_stop) }, color = ink, fontWeight = FontWeight.SemiBold)
-                if (s.shifts.isNotEmpty()) {
-                    Text(
-                        s.shifts.joinToString("・") { ShiftCodes.labelOf(it) },
-                        Modifier.clip(CircleShape).background(ink.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 2.dp),
-                        color = ink,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
+                // As wide as a stop's badge, so the chips are the same height.
+                Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { LineIcon(SamFranIcons.search, null, size = 18.dp, tint = colors.accentInk) }
+                Text(stringResource(R.string.other_stop), color = colors.accentInk, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** A stop to pick, filled in when it's the one; with [onClear], a ✕ at its end. */
+@Composable
+private fun StopChip(s: BusStop, on: Boolean, onClick: () -> Unit, onClear: (() -> Unit)? = null) {
+    val colors = SamFranTheme.colors
+    val ink = if (on) colors.accentText else colors.text
+    Row(Modifier.clip(CircleShape).background(if (on) colors.accent else colors.sunken), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .weight(1f, fill = false)
+                .clickable(role = Role.RadioButton, onClick = onClick)
+                .padding(start = 14.dp, end = if (onClear != null) 4.dp else 14.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // The picked one's badge shows a check instead of the vehicle (still in the kind's colour), so picking doesn't change any chip's width.
+            val k = kindColors(s.kind)
+            Box(Modifier.size(22.dp).clip(CircleShape).background(k.bg), contentAlignment = Alignment.Center) {
+                LineIcon(if (on) SamFranIcons.check else vehicle(s.kind), kindName(s.kind), size = 14.dp, tint = k.ink, stroke = 2.4f)
+            }
+            Text(s.name.ifBlank { stringResource(R.string.unnamed_stop) }, color = ink, fontWeight = FontWeight.SemiBold)
+            if (s.shifts.isNotEmpty()) {
+                Text(
+                    s.shifts.joinToString("・") { ShiftCodes.labelOf(it) },
+                    Modifier.clip(CircleShape).background(ink.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 2.dp),
+                    color = ink,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+        if (onClear != null) {
+            Box(Modifier.size(width = 42.dp, height = 44.dp).clickable(role = Role.Button, onClick = onClear), contentAlignment = Alignment.Center) {
+                LineIcon(SamFranIcons.close, stringResource(R.string.remove), size = 16.dp, tint = ink, stroke = 2.4f)
             }
         }
     }
@@ -559,7 +598,7 @@ private fun StopChips(all: BusStops, stop: BusStop, actions: BusActions) {
 
 /** From "Other stop" on the question at the end of a shift: where to get off, then start. */
 @Composable
-private fun ChooseCard(all: BusStops, stop: BusStop, actions: BusActions, onStartTrip: () -> Unit) {
+private fun ChooseCard(all: BusStops, stop: BusStop, once: BusStop?, actions: BusActions, onStartTrip: () -> Unit) {
     val colors = SamFranTheme.colors
     SamFranCard(spacing = 4) {
         CardTitle(stringResource(R.string.where_today))
@@ -574,6 +613,22 @@ private fun ChooseCard(all: BusStops, stop: BusStop, actions: BusActions, onStar
                     if (s.shifts.isNotEmpty()) Hint(stringResource(R.string.after_shifts, s.shifts.joinToString("・") { ShiftCodes.labelOf(it) }))
                 }
                 RadioButton(selected = s.id == stop.id, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = colors.accent))
+            }
+        }
+        if (all.stops.isNotEmpty()) HorizontalDivider(color = colors.divider)
+        // One for this ride: the search; then the one chosen, and a tap searches again.
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = actions::findOnce).padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(once?.let { it.name.ifBlank { stringResource(R.string.unnamed_stop) } } ?: stringResource(R.string.other_stop), style = MaterialTheme.typography.titleMedium)
+                if (once != null) Hint(stringResource(R.string.this_ride))
+            }
+            if (once != null) {
+                RadioButton(selected = true, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = colors.accent))
+            } else {
+                LineIcon(SamFranIcons.search, null, size = 20.dp, tint = colors.muted)
             }
         }
         PrimaryButton(stringResource(R.string.start_to, stop.name.ifBlank { stringResource(R.string.your_stop_lower) }), onStartTrip, Modifier.fillMaxWidth().padding(top = 8.dp), big = true)
@@ -674,6 +729,8 @@ private fun StopPage(state: BusUiState, all: BusStops, actions: BusActions, onAs
         }
         if (new) {
             PrimaryButton(stringResource(R.string.add_stop), actions::addStop, Modifier.fillMaxWidth(), enabled = !state.saving, big = true)
+            // With saved stops, "Other stop" beside them does this.
+            if (!state.ready) SecondaryButton(stringResource(R.string.this_ride), actions::useOnce, Modifier.fillMaxWidth(), enabled = !state.saving)
         } else {
             LinkButton(stringResource(R.string.remove_stop), { confirmRemove = true }, Modifier.align(Alignment.CenterHorizontally), enabled = !state.saving, danger = true)
         }

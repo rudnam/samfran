@@ -14,7 +14,7 @@ data class BusStop(
     val alertMeters: Int = 800,
     /** How the phone buzzes there. */
     val buzz: Buzz = Buzz.Strong,
-    /** The server's id for it; 0 for none. */
+    /** The server's id for it; 0 for one that isn't saved (just for one ride). */
     val id: Long = 0,
     /** The kinds of shift it's the stop for ([ShiftKinds]); each is on one stop at most. */
     val shifts: List<String> = emptyList(),
@@ -115,6 +115,8 @@ data class TripStatus(
     val distance: Float = -1f,
     /** Buzzing now, until stopped. */
     val buzzing: Boolean = false,
+    /** Where the ride on now goes; null when there's none. */
+    val stop: BusStop? = null,
 )
 
 /**

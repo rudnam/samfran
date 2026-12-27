@@ -66,6 +66,9 @@
     <string name="where_today">Where are you getting off?</string>
     <string name="after_shifts">After %1$s</string>
     <string name="start_to">Start to %1$s</string>
+    <!-- A stop for one ride, not saved -->
+    <string name="other_stop">Other stop</string>
+    <string name="this_ride">Just this ride</string>
     <string name="your_stops">Your stops</string>
     <string name="use_after_taken">%1$s won’t be used for them any more.</string>
     <string name="remove_stop">Remove this stop</string>
