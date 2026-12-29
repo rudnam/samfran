@@ -98,6 +98,7 @@ func lockPair(t *testing.T) (*client, *client, *fakePush, *sql.DB) {
 }
 
 func TestLockingNeedsSomeoneToAsk(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alone := newClient(t, ts)
 	alone.signup("alone@example.com")
@@ -112,6 +113,7 @@ func TestLockingNeedsSomeoneToAsk(t *testing.T) {
 }
 
 func TestAskingToOpenALockedApp(t *testing.T) {
+	t.Parallel()
 	sam, fran, fake, _ := lockPair(t)
 
 	var p lockPageJSON
@@ -208,6 +210,7 @@ func TestAskingToOpenALockedApp(t *testing.T) {
 }
 
 func TestOpeningWithoutAskingAndUnlocking(t *testing.T) {
+	t.Parallel()
 	sam, fran, fake, conn := lockPair(t)
 	var p lockPageJSON
 	sam.do("POST", "/api/locks", map[string]string{"package": "com.zhiliaoapp.musically", "label": "TikTok"}, &p)
@@ -260,6 +263,7 @@ func TestOpeningWithoutAskingAndUnlocking(t *testing.T) {
 }
 
 func TestPushTokenMovesWithTheSignIn(t *testing.T) {
+	t.Parallel()
 	sam, fran, fake, conn := lockPair(t)
 	// Fran's phone is signed in as Sam now: its pushes go to Sam.
 	fran.do("PUT", "/api/push/token", map[string]string{"token": "sam-phone"}, nil)
@@ -278,6 +282,7 @@ func TestPushTokenMovesWithTheSignIn(t *testing.T) {
 }
 
 func TestCheckInsTellThePartner(t *testing.T) {
+	t.Parallel()
 	sam, fran, fake, conn := lockPair(t)
 	sam.do("POST", "/api/locks", map[string]string{"package": "com.instagram.android", "label": "Instagram"}, nil)
 	fake.waitFor(t, "fran-phone", "lock_added")
@@ -362,6 +367,7 @@ func TestCheckInsTellThePartner(t *testing.T) {
 // Screen time: each phone sends its locked apps' minutes for today and
 // yesterday with its check-ins; both people see them, and so does Claude.
 func TestScreenTimeInLockedApps(t *testing.T) {
+	t.Parallel()
 	fake := &fakePush{}
 	ts, db := newTestServerDB(t, closed, func(c *config.Config) { c.Push = fake })
 	sam, fran := newClient(t, ts), newClient(t, ts)

@@ -74,6 +74,7 @@ func (c *client) put(path, contentType string, body []byte) int {
 }
 
 func TestWrapped(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	fran, sam, other := newClient(t, ts), newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")
@@ -160,6 +161,7 @@ func TestWrapped(t *testing.T) {
 }
 
 func TestWrappedMusic(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	fran, sam, other := newClient(t, ts), newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")
@@ -221,6 +223,7 @@ func TestWrappedMusic(t *testing.T) {
 // A note is its writer's in the recap, whoever logged the visit; changing it
 // later doesn't make it someone else's.
 func TestWrappedNoteWriter(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	fran, sam := newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")

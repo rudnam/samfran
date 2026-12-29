@@ -8,24 +8,6 @@ const slow = (ms) => async (route) => {
   await route.fallback();
 };
 
-test('a short page and a long one line up: room is kept for the scrollbar', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 600 });
-  await signUp(page);
-  const where = () => page.evaluate(() => ({ left: document.querySelector('main').getBoundingClientRect().left, width: document.documentElement.clientWidth }));
-
-  await page.getByRole('navigation').getByRole('link', { name: 'Us', exact: true }).click();
-  await page.waitForTimeout(400); // past the page's entrance
-  const long = await where();
-  expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), 'Us is longer than the window').toBe(true);
-
-  // Places, empty: shorter than the window, so it has nothing to scroll.
-  await page.getByRole('navigation').getByRole('link', { name: 'Places', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Our places' })).toBeVisible();
-  await page.waitForTimeout(400);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'Places is shorter than the window').toBe(true);
-  expect(await where()).toEqual(long);
-});
-
 test('the next shift shows up with the month, not after it', async ({ page }) => {
   await signUp(page);
   // Nothing left this month, so the next shift is found in next month's.

@@ -207,7 +207,6 @@ test('photos: added to a visit as they were taken, shown in a strip, opened full
   await expect(menu).toHaveCount(0);
   await more.click();
   await expect(menu.getByRole('menuitem', { name: 'Cover photo' })).toBeDisabled();
-  await page.screenshot({ path: test.info().outputPath('photo-menu.png') });
   expect((await (await page.request.get(`/api/places/${id}`)).json()).cover).toBe(photos[0].thumb_url);
 
   // Deleting one asks first; deleting the cover goes back to the newest.
@@ -626,7 +625,6 @@ test('order: newest, oldest, best rated or by name, and remembered', async ({ pa
   await page.getByRole('button', { name: 'Order: Top rated' }).click();
   await expect(page.getByRole('radio', { name: 'Top rated', checked: true }).locator('svg')).toHaveCount(1);
   await expect(page.getByRole('radio', { name: 'Newest' }).locator('svg')).toHaveCount(0);
-  await page.screenshot({ path: test.info().outputPath('order-menu.png') });
   await page.keyboard.press('Escape');
   await expect(been).toHaveText([/Ramen Tsubaki/, /Bento Box/, /Gyoza Komachi/, /Unrated Udon/]);
 

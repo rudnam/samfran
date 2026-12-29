@@ -21,6 +21,7 @@ func openLink(t *testing.T, c *client, path string) string {
 }
 
 func TestInviteLink(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, closed)
 	fran, sam, stranger := newClient(t, ts), newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")

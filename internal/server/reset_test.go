@@ -40,6 +40,7 @@ func (f *fakeMail) waitResetToken(t *testing.T, to string, n int) string {
 }
 
 func TestPasswordReset(t *testing.T) {
+	t.Parallel()
 	f := &fakeMail{}
 	ts := newTestServer(t, withMail(f))
 	ada := newClient(t, ts)
@@ -115,6 +116,7 @@ func TestPasswordReset(t *testing.T) {
 }
 
 func TestPasswordResetOnlyNewestLinkWorks(t *testing.T) {
+	t.Parallel()
 	f := &fakeMail{}
 	ts, conn := newTestServerDB(t, withMail(f))
 	newClient(t, ts).signup("ada@example.com")
@@ -136,6 +138,7 @@ func TestPasswordResetOnlyNewestLinkWorks(t *testing.T) {
 }
 
 func TestNoPasswordResetWithoutMail(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	var opts struct{ Reset bool }

@@ -122,6 +122,7 @@ func ids(q []watchItemJSON) string {
 }
 
 func TestWatchFind(t *testing.T) {
+	t.Parallel()
 	fran, _, _, _ := watchPair(t)
 	find := func(title, channel string, ms int64) (int, map[string]string) {
 		var v map[string]string
@@ -150,6 +151,7 @@ func TestWatchFind(t *testing.T) {
 }
 
 func TestWatchVideo(t *testing.T) {
+	t.Parallel()
 	fran, _, _, _ := watchPair(t)
 	var v map[string]string
 	if code := fran.do("GET", "/api/watch/video/aaaaaaaaaaa", nil, &v); code != 200 || v["title"] != "Video aaaaaaaaaaa" || v["channel"] != "Channel" {
@@ -164,6 +166,7 @@ func TestWatchVideo(t *testing.T) {
 }
 
 func TestWatchQueue(t *testing.T) {
+	t.Parallel()
 	fran, sam, _, ts := watchPair(t)
 	var st watchStateJSON
 	for _, id := range []string{"aaaaaaaaaaa", "bbbbbbbbbbb", "privateVid1"} {
@@ -208,6 +211,7 @@ func TestWatchQueue(t *testing.T) {
 // Queueing a video tells the other person: with a push, or, when they're
 // watching, through the session.
 func TestWatchQueuedTold(t *testing.T) {
+	t.Parallel()
 	fran, sam, push, _ := watchPair(t)
 	fran.do("POST", "/api/watch/queue", map[string]string{"video_id": "aaaaaaaaaaa"}, nil)
 	if got := push.waitFor(t, "sam-phone", "watch_queued"); got["who"] != "Fran" || got["title"] != "Video aaaaaaaaaaa" || got["video_id"] != "aaaaaaaaaaa" {
@@ -247,6 +251,7 @@ func TestWatchQueuedTold(t *testing.T) {
 }
 
 func TestWatchTogether(t *testing.T) {
+	t.Parallel()
 	fran, sam, push, _ := watchPair(t)
 	var st watchStateJSON
 	if code := fran.do("POST", "/api/watch/start", map[string]any{"video_id": "aaaaaaaaaaa", "position_ms": 190_000}, &st); code != 200 {
@@ -336,6 +341,7 @@ func TestWatchTogether(t *testing.T) {
 }
 
 func TestWatchDecline(t *testing.T) {
+	t.Parallel()
 	fran, sam, _, _ := watchPair(t)
 	var st watchStateJSON
 	fran.do("POST", "/api/watch/start", map[string]any{"video_id": "aaaaaaaaaaa"}, &st)
@@ -348,6 +354,7 @@ func TestWatchDecline(t *testing.T) {
 }
 
 func TestWatchEvents(t *testing.T) {
+	t.Parallel()
 	fran, sam, _, _ := watchPair(t)
 	req, _ := http.NewRequest("GET", sam.base+"/api/watch/events", nil)
 	resp, err := sam.http.Do(req)

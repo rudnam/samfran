@@ -24,6 +24,7 @@ func sseEvent(t *testing.T, v any) string {
 }
 
 func TestGeminiReadHappyPath(t *testing.T) {
+	t.Parallel()
 	imgBytes := []byte("fake-jpeg-data")
 	wantB64 := base64.StdEncoding.EncodeToString(imgBytes)
 
@@ -224,6 +225,7 @@ func TestGeminiReadHappyPath(t *testing.T) {
 }
 
 func TestGeminiAskSafetyRefusal(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		event map[string]any
@@ -264,6 +266,7 @@ func TestGeminiAskSafetyRefusal(t *testing.T) {
 }
 
 func TestGeminiAskMaxTokens(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprint(w, sseEvent(t, map[string]any{
@@ -287,6 +290,7 @@ func TestGeminiAskMaxTokens(t *testing.T) {
 }
 
 func TestGeminiAskHTTPError(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		fmt.Fprint(w, `{"error":{"message":"rate limit"}}`)

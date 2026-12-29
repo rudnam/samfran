@@ -7,6 +7,7 @@ import (
 )
 
 func TestOverlapping(t *testing.T) {
+	t.Parallel()
 	zone, _ := time.LoadLocation("Asia/Tokyo")
 	lengths := map[string]float64{"F": 9, "D": 6}      // not the defaults: the hours below are worked out from these
 	sam := Explain("2026-11-18", "13F", lengths, zone) // 13:00–22:00
@@ -50,6 +51,7 @@ func TestOverlapping(t *testing.T) {
 }
 
 func TestFileOthers(t *testing.T) {
+	t.Parallel()
 	s := Sheet{Days: []SheetDay{{Day: 2, Code: "13F",
 		Same:         []Coworker{{Name: "タナカ", Code: "13Ｆ"}, {Name: "ヤマダ", Code: "9F"}},
 		NightBefore:  []Coworker{{Name: "ヨル", Code: "22F"}},
@@ -63,6 +65,7 @@ func TestFileOthers(t *testing.T) {
 }
 
 func TestProgressOf(t *testing.T) {
+	t.Parallel()
 	hint := Month{Year: 2026, Month: 12}
 	if p := progressOf(`{"found": true, "name_as_r`, hint); p.NameAsRead != "" || p.DaysRead != 0 || p.DaysInMonth != 31 {
 		t.Errorf("before the name: %+v", p)
@@ -79,6 +82,7 @@ func TestProgressOf(t *testing.T) {
 }
 
 func TestRegistered(t *testing.T) {
+	t.Parallel()
 	zone, _ := time.LoadLocation("Asia/Tokyo")
 	lengths := DefaultLengths
 	sam := Explain("2026-11-18", "13F", lengths, zone) // 13:00–22:00
@@ -106,6 +110,7 @@ func TestRegistered(t *testing.T) {
 }
 
 func TestAddPeople(t *testing.T) {
+	t.Parallel()
 	s := Sheet{Found: true, Days: []SheetDay{
 		{Day: 1, Code: "HPA 13LE"},
 		{Day: 2, Code: "普"},

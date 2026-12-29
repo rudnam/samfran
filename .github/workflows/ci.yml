@@ -31,6 +31,9 @@ jobs:
   verify:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    concurrency:
+      group: verify-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     permissions:
       contents: write # the ci-pr pre-release with the screenshots
       pull-requests: write # PR artifact publishing
@@ -178,9 +181,34 @@ jobs:
           echo "status: $status"
           [ "$status" = Success ]
 
-  android:
-    if: github.event_name != 'workflow_dispatch'
+  # Skip the Android Gradle build on pull requests that don't touch Android
+  # (always run on pushes to main).
+  android-changes:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- android/ .github/workflows/ci.yml | grep -q .; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  android:
+    needs: android-changes
+    if: >-
+      always() && github.event_name != 'workflow_dispatch' &&
+      (github.event_name != 'pull_request' || needs.android-changes.outputs.run == 'true')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: android-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     permissions:
       contents: write # the pull request's preview APK and screenshots, as pre-releases
       pull-requests: write # the comment linking to it

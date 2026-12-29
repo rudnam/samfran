@@ -10,6 +10,7 @@ import (
 )
 
 func TestSearch(t *testing.T) {
+	t.Parallel()
 	var calls atomic.Int32
 	var lastQuery string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +52,7 @@ func TestSearch(t *testing.T) {
 // A common name and its town: that town's stops come first, and the others
 // of the name elsewhere don't crowd them out.
 func TestSearchInTown(t *testing.T) {
+	t.Parallel()
 	var queries []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
