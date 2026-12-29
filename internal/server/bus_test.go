@@ -6,6 +6,7 @@ import (
 )
 
 func TestBusStop(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	sam, fran := newClient(t, ts), newClient(t, ts)
 	sam.signup("sam@example.com")
@@ -81,6 +82,7 @@ func (s savedStops) named(name string) savedStop {
 }
 
 func TestSavedStops(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	sam, fran := newClient(t, ts), newClient(t, ts)
 	sam.signup("sam@example.com")

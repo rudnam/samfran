@@ -10,6 +10,7 @@ import (
 )
 
 func TestLocate(t *testing.T) {
+	t.Parallel()
 	var googleAsked, nominatimAsked []string
 	google := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/places:searchText" || r.Header.Get("X-Goog-FieldMask") != "places.location" {
@@ -75,6 +76,7 @@ func TestLocate(t *testing.T) {
 }
 
 func TestLocateSoonIsOffUnlessOnAndWaitsBetweenRounds(t *testing.T) {
+	t.Parallel()
 	h := NewHandler(nil)
 	h.lookUpSoon(1, true) // off: nothing happens (with no store, a round would panic)
 	h.Locate = true

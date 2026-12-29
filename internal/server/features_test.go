@@ -8,6 +8,7 @@ type featuresJSON struct {
 }
 
 func TestFeatures(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, closed)
 	fran, sam := newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")

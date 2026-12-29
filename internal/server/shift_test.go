@@ -83,6 +83,7 @@ func uploadTo(t *testing.T, c *client, path string, out any) int {
 }
 
 func TestShifts(t *testing.T) {
+	t.Parallel()
 	reader := &fakeReader{}
 	ts := newTestServer(t, func(c *config.Config) { c.ShiftReader = reader })
 	c := newClient(t, ts)
@@ -292,6 +293,7 @@ func (s *slowReader) Read(ctx context.Context, image []byte, mediaType, name str
 // A read is started, then asked after until it's done, so no request has to
 // last as long as Claude takes.
 func TestShiftReadInBackground(t *testing.T) {
+	t.Parallel()
 	reader := &slowReader{letGo: make(chan struct{})}
 	ts := newTestServer(t, func(c *config.Config) { c.ShiftReader = reader })
 	c := newClient(t, ts)
@@ -367,6 +369,7 @@ func TestShiftReadInBackground(t *testing.T) {
 }
 
 func TestShiftReadingNeedsAKey(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t) // no ShiftReader, no API key
 	c := newClient(t, ts)
 	c.signup("fran@example.com")
@@ -401,6 +404,7 @@ func (m *misreader) Read(_ context.Context, _ []byte, _, name string, hint shift
 }
 
 func TestShiftNameMemory(t *testing.T) {
+	t.Parallel()
 	reader := &misreader{}
 	ts := newTestServer(t, func(c *config.Config) { c.ShiftReader = reader })
 	c := newClient(t, ts)
@@ -442,6 +446,7 @@ func TestShiftNameMemory(t *testing.T) {
 // server lets other requests take (cmd/server). Cut off, the app could only
 // say the server couldn't be reached.
 func TestShiftPhotoOnASlowUpload(t *testing.T) {
+	t.Parallel()
 	const limit = 300 * time.Millisecond // cmd/server: 30 s
 	ts := newTimedTestServer(t, limit, func(c *config.Config) { c.ShiftReader = &fakeReader{} })
 	c := newClient(t, ts)
@@ -479,6 +484,7 @@ func TestShiftPhotoOnASlowUpload(t *testing.T) {
 }
 
 func TestShiftMealRemindersAndPush(t *testing.T) {
+	t.Parallel()
 	push := &fakePush{}
 	ts := newTestServer(t, func(c *config.Config) { c.Push = push })
 	fran := newClient(t, ts)

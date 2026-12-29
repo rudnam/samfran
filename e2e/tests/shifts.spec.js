@@ -328,14 +328,12 @@ test('read a photo of the sheet: the page waits for the read, then opens the mon
   await expect(progress).toContainText('Reading the days: 12 of 30');
   await expect(progress).not.toContainText('isn’t kept');
   await expect(progress.locator('.day-progress span.on')).toHaveCount(12);
-  await page.screenshot({ path: test.info().outputPath('reading-progress.png'), animations: 'disabled' });
   // Then, the row done, who else is working: the bar starts again, over the working days.
   phase = 'people';
   await expect(progress).toContainText('Read all 30 days');
   await expect(progress).toContainText('Who else is working: 7 of 18 days');
   await expect(progress.locator('.day-progress span')).toHaveCount(18);
   await expect(progress.locator('.day-progress span.on')).toHaveCount(7);
-  await page.screenshot({ path: test.info().outputPath('reading-people.png'), animations: 'disabled' });
   phase = 'done';
 
   await expect(page.getByRole('heading', { name: 'Check the shifts' })).toBeVisible({ timeout: 15_000 });
@@ -409,7 +407,6 @@ test('see everyone there during a shift, not only those on the same one', async 
   }));
   expect(bars).toHaveLength(3);
   expect(new Set(bars.map(String)).size).toBe(1);
-  await detail.screenshot({ path: test.info().outputPath('everyone-there.png'), animations: 'disabled' });
 
   // A night shift from the day before shows on an early shift.
   await cal.getByRole('button', { name: /^2 / }).click();
@@ -436,7 +433,6 @@ test('see everyone there during a shift, not only those on the same one', async 
   await expect(everyone.nth(1)).not.toHaveClass('away');
   await expect(sheet).not.toContainText('コバヤシ');
   await expect(sheet).not.toContainText('ヨル');
-  await page.screenshot({ path: test.info().outputPath('people-sheet.png'), animations: 'disabled' });
   await sheet.getByRole('button', { name: 'Done' }).click();
   // A 9F: the one on 13F is still there, now on another shift.
   await days.nth(0).getByRole('combobox').fill('9F');
@@ -475,7 +471,6 @@ test('the next shift stays above every month, and opens its day when tapped', as
   const cal = page.getByRole('group', { name: 'Calendar' });
   await expect(cal.getByRole('button', { name: /^10 / })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.cal-detail')).toContainText('13F');
-  await page.screenshot({ path: test.info().outputPath('next-shift-opened.png') });
 
   // Another day tapped goes in the address, without moving the page; the card picks its day again.
   await page.evaluate(() => window.scrollTo(0, 200));

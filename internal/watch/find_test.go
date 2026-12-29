@@ -11,6 +11,7 @@ import (
 
 // A channel's videos can be the same length: only the one asked about counts.
 func TestFindNeverGuesses(t *testing.T) {
+	t.Parallel()
 	yt := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/search") {
 			fmt.Fprint(w, `{"items":[{"id":{"videoId":"episode0001"}},{"id":{"videoId":"episode0002"}},{"id":{"videoId":"special0001"}}]}`)

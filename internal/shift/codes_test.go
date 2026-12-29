@@ -7,6 +7,7 @@ import (
 )
 
 func TestExplain(t *testing.T) {
+	t.Parallel()
 	tokyo, _ := time.LoadLocation("Asia/Tokyo")
 	for _, c := range []struct {
 		code, kind, label, start, end, problem string
@@ -42,6 +43,7 @@ func TestExplain(t *testing.T) {
 }
 
 func TestCellCode(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ code, note, want string }{
 		{"13F", "", "13F"},
 		{"13F", "有休", "有休"}, // a small 有休 under the code: paid leave
@@ -55,6 +57,7 @@ func TestCellCode(t *testing.T) {
 }
 
 func TestICS(t *testing.T) {
+	t.Parallel()
 	tokyo, _ := time.LoadLocation("Asia/Tokyo")
 	days := []Day{
 		Explain("2026-11-06", "22F", DefaultLengths, tokyo),
@@ -89,6 +92,7 @@ func TestICS(t *testing.T) {
 }
 
 func TestClosingDates(t *testing.T) {
+	t.Parallel()
 	from := time.Date(2026, 1, 20, 0, 0, 0, 0, time.UTC)
 	to := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
 	got := strings.Join(ClosingDates(from, to, []int{31, 15, 30}, nil), " ")

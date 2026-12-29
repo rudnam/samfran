@@ -3,6 +3,7 @@ package shift
 import "testing"
 
 func TestResolve(t *testing.T) {
+	t.Parallel()
 	known := []string{"タナカ ユイ", "スズキ ケン", "スズキ ケイ", "オオバヤシ ミドリ"}
 	fixes := map[string]string{nameKey("ヤマタ"): "山田 太郎"}
 	for _, c := range []struct{ in, want string }{

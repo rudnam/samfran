@@ -8,6 +8,7 @@ import (
 )
 
 func TestGeocoder(t *testing.T) {
+	t.Parallel()
 	answers := map[string]string{
 		// Two stops, one each side of the road, and a school of nearly the same name.
 		"葵西小学校入口": `[{"lat":"34.7695178","lon":"137.7123915","type":"bus_stop","name":"葵西小学校入口"},

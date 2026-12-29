@@ -10,6 +10,7 @@ import (
 )
 
 func TestMapsHost(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]bool{
 		"https://maps.app.goo.gl/AbC123":                      true,
 		"https://goo.gl/maps/AbC123":                          true,
@@ -31,6 +32,7 @@ func TestMapsHost(t *testing.T) {
 }
 
 func TestPlaceName(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]string{
 		"https://www.google.com/maps/place/Taco+Loco/@35.7,137.7,17z/data=!3m1":          "Taco Loco",
 		"https://www.google.com/maps/place/%E9%A4%83%E5%AD%90%E5%B0%8F%E7%94%BA/@35,137": "餃子小町",
@@ -48,6 +50,7 @@ func TestPlaceName(t *testing.T) {
 
 // A short link is followed to the place page, but never off Google Maps.
 func TestLookupFollowsOnlyMaps(t *testing.T) {
+	t.Parallel()
 	var hits []string
 	google := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits = append(hits, r.URL.Path)
@@ -98,6 +101,7 @@ func (to rewrite) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestPlaceCoords(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string][2]float64{
 		"https://www.google.com/maps/place/X/@34.7108,137.7261,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x1!8m2!3d34.7111!4d137.7265": {34.7111, 137.7265},
 		"https://www.google.com/maps/@34.70,137.73,15z":                                                                      {34.70, 137.73},
@@ -116,6 +120,7 @@ func TestPlaceCoords(t *testing.T) {
 }
 
 func TestLookupDetailsWithGoogle(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"places":[{

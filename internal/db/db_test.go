@@ -11,6 +11,7 @@ import (
 // and silently skip the other on every database that already ran it. CI
 // runs on a pull request merged with main, so this catches the clash there.
 func TestMigrationNumbersAreUnique(t *testing.T) {
+	t.Parallel()
 	entries, err := migrationFiles.ReadDir("migrations")
 	if err != nil {
 		t.Fatal(err)

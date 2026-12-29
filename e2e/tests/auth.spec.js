@@ -42,7 +42,6 @@ test('a new account is asked to confirm its email, and the emailed link does it'
   await page.getByRole('button', { name: 'Create account' }).click();
   const reminder = page.getByText('Confirm your email: open the link we sent to');
   await expect(reminder).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('confirm-email-reminder.png'), fullPage: true });
 
   const first = await confirmationLink(page.request, email);
   await page.getByRole('button', { name: 'Send again' }).click();
@@ -74,7 +73,6 @@ test('a forgotten password is reset with the emailed link, which signs out every
   const link = await resetLink(page.request, email);
   await page.goto(link);
   await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('reset-password.png'), fullPage: true });
   await page.getByLabel('New password').fill('a brand new password');
   await page.getByRole('button', { name: 'Save password' }).click();
   await expect(page.getByRole('status')).toHaveText('Your new password is saved.');

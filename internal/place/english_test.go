@@ -8,6 +8,7 @@ import (
 )
 
 func TestEnglish(t *testing.T) {
+	t.Parallel()
 	google := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			TextQuery    string

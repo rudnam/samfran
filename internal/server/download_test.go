@@ -13,6 +13,7 @@ import (
 )
 
 func TestAndroidDownload(t *testing.T) {
+	t.Parallel()
 	// None configured: nothing offered.
 	ts := newTestServer(t)
 	if _, body := get(t, ts.URL+"/api/downloads"); body != `{"android":null}`+"\n" {

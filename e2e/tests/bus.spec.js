@@ -7,7 +7,6 @@ test('choose the first stop from a Google Maps link, then try a practice run', a
   // First time: how it works, then where you get off.
   await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Where do you get off?' })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('bus-setup.png'), fullPage: true });
 
   // A link is one of the other ways, folded away; then its name and kind are asked.
   await page.getByText('Can’t find it? Other ways').click();
@@ -22,12 +21,10 @@ test('choose the first stop from a Google Maps link, then try a practice run', a
   await expect(page.getByTitle('Kamijima Station on the map')).toHaveAttribute('src', /maps\?q=34\.7111%2C137\.7265&z=17/);
   await expect(page.getByRole('button', { name: /^Buzz before\s*800 m/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^How it buzzes\s*Strong/ })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('bus-new-stop.png'), fullPage: true });
   // A row opens just its choice; picking one closes it.
   await page.getByRole('button', { name: /^Buzz before/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Buzz before Kamijima Station' });
   await expect(sheet.getByText('About one stop early.')).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('bus-sheet.png'), fullPage: true });
   await sheet.getByRole('radio', { name: '1.0 km' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: /^Buzz before\s*1\.0 km/ })).toBeVisible();
@@ -36,16 +33,13 @@ test('choose the first stop from a Google Maps link, then try a practice run', a
   // Ready: the stop, and on the web a practice run and the app.
   await expect(page.getByText('Buzzes 1.0 km before the stop. About two stops early.')).toBeVisible();
   await expect(page.getByRole('radio', { name: /Kamijima Station/ })).toHaveAttribute('aria-checked', 'true');
-  await page.screenshot({ path: test.info().outputPath('bus.png'), fullPage: true });
 
   // The practice run: a pretend ride, then the buzz, then "Stop".
   await page.getByRole('button', { name: 'Try it now' }).click();
   await expect(page.getByText('Practice run')).toBeVisible();
   await expect(page.getByText(/to Kamijima Station$/)).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('bus-practice.png'), fullPage: true });
   const buzz = page.getByRole('alertdialog', { name: 'Your stop is next' });
   await expect(buzz).toBeVisible({ timeout: 10_000 });
-  await page.screenshot({ path: test.info().outputPath('bus-buzzing.png'), fullPage: true });
   await buzz.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.getByText('✓ That’s it')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
@@ -65,12 +59,10 @@ test('a saved stop changes as it is changed, with its own buzz', async ({ page }
   await expect(how.getByRole('radio', { name: 'Strong', exact: true })).toHaveAttribute('aria-checked', 'true');
   await how.getByRole('radio', { name: 'Strongest' }).click();
   await expect(page.getByRole('button', { name: /^How it buzzes\s*Strongest/ })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('bus-stop.png'), fullPage: true });
   // A reload stays on the stop's page: each page of the ride alarm has its own address.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Kamijima Station' })).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.screenshot({ path: test.info().outputPath('bus-settings.png'), fullPage: true });
   await page.getByText('How it works').click();
   await expect(page.getByRole('link', { name: 'OpenStreetMap' })).toBeVisible();
   await page.getByRole('button', { name: 'Change Kamijima Station' }).click();
@@ -119,7 +111,6 @@ test('find the stop by typing part of its name', async ({ page }) => {
   await expect(list.getByRole('button', { name: /葵西小前/ }).locator('.kind-tile.train')).toBeVisible();
   // OpenStreetMap is credited in How it works, not under every search.
   await expect(page.getByRole('link', { name: 'OpenStreetMap' })).toHaveCount(0);
-  await page.screenshot({ path: test.info().outputPath('bus-search.png'), fullPage: true });
   await list.getByRole('button', { name: /葵西小学校入口/ }).click();
 
   await expect(page.getByRole('heading', { name: '葵西小学校入口' })).toBeVisible();
@@ -162,12 +153,10 @@ test('keep a stop for each kind of shift, and pick another for a day', async ({ 
   await expect(page.getByRole('button', { name: /^Use after\s*遅番/ })).toBeVisible();
   // A new stop doesn't ask when its shifts end, until switched on.
   await expect(page.getByRole('switch', { name: 'Ask when these end' })).not.toBeChecked();
-  await page.screenshot({ path: test.info().outputPath('bus-stop-shifts.png'), fullPage: true });
   await page.getByRole('button', { name: 'Add stop' }).click();
   // Back in Settings, with the new one marked.
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Change 静岡駅' })).toContainText('Station · Just added');
-  await page.screenshot({ path: test.info().outputPath('bus-stops-added.png'), fullPage: true });
 
   // Today's shift is late, so it's that stop, and the page says why.
   await page.getByRole('link', { name: 'Ride alarm', exact: true }).click();
@@ -179,7 +168,6 @@ test('keep a stop for each kind of shift, and pick another for a day', async ({ 
   await expect(picker.getByRole('radio', { name: /葵西小学校入口/ }).getByRole('img', { name: 'Bus stop' })).toBeVisible();
   await expect(page.getByText(/^遅番 until \d\d:\d\d, so it’s 静岡駅\.$/)).toBeVisible();
   await expect(page.getByText('Buzzes 2.0 km before the stop. About one to two minutes early.')).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('bus-stops.png'), fullPage: true });
 
   // Another for today: one tap, and no reason given. Picking doesn't change any chip's width (no layout shift).
   const widths = () => picker.getByRole('radio').evaluateAll((chips) => chips.map((c) => c.getBoundingClientRect().width));

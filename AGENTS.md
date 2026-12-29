@@ -18,10 +18,10 @@ Go API (`internal/`, one package per feature), SQLite (README.md, "Writing SQL")
 
 ### Targeted local checks (fast host checks only)
 
-Run only fast, lightweight host checks while iterating, and let CI run `./verify.sh` and the browser tests:
+Run `./scripts/check.sh` after every edit (`go vet ./...`, `go test -race -count=1 ./...`, and `web` TypeScript typecheck), and let CI run `./verify.sh` and the browser tests:
 
-- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Every test, integration tests included, runs with plain `go test` (each makes its own SQLite file). After changing a `queries.sql` or an `api.go`, run `scripts/gen.sh` and commit what it writes.
-- **Web:** `cd web && npm run typecheck` (or `cd web && npm run build` to also verify the Vite bundle; the Docker build type-checks the frontend, so a TypeScript error fails verify).
+- **Go:** `go vet ./internal/<pkg>` and `go test -race -count=1 ./internal/<pkg> -run <TestName>` for narrower runs. Every test, integration tests included, runs with plain `go test` against its own SQLite file (`internal/testdb`). After changing a `queries.sql` or an `api.go`, run `scripts/gen.sh` and commit what it writes.
+- **Web:** `cd web && npm run typecheck` (included in `./scripts/check.sh`; the Docker build type-checks the frontend, so a TypeScript error fails verify).
 - **Android:** `cd android && ./gradlew :<module>:testDebugUnitTest --tests '*<TestName>'` (JDK 21 and the Android SDK). `verify.sh` doesn't cover the native Android app (`android/`, android/README.md). Let CI's `android` job run the full suite and keep screenshots as `native-screenshots`.
 
 ### Local verify (only if explicitly requested or offline)
@@ -55,6 +55,8 @@ The user reviews changes in the pull request—not by deploying them, and not in
 - **A pull request that changes the Android app (`android/`, not only its tests or docs) gets the `android-release` label**, so merging it releases the app to phones (`.github/workflows/android-release.yml`, android/README.md "Releases and updates"); without it, the change sits on `main` and never reaches anyone. `.github/workflows/android-release-label.yml` adds it when the pull request is opened or pushed to, but check it's there before merging, and add it with `gh pr edit <number> --add-label android-release` if not. A merge without it can still be released by hand (Actions › Android release). Leave it off only if the user says not to release. For user-visible Android changes, include a `## What's new` (and optionally `## 新機能`) bullet list in the PR description — `android/changelog.py` packages those into the update notice and Play Store release notes, and omits PRs without them so technical changes stay internal.
 - **The API may change freely.** Its only users are the two people in the space, both on the latest Android build, and MCP clients read the tool list each time they connect, so endpoints, fields and tools can be renamed or removed when that makes them clearer. Ship the server and Android sides in the same pull request (with `android-release`) so they change together. The database is different: a deploy briefly runs the old and new server side by side, so migrations still keep the previous release working (README.md, "Production").
 - Every query on shared data is scoped by space ID (`space.SpaceFrom(r)`) in the feature's `Store`; only truly personal rows (a rating) also carry the user. Another space's row is a 404, not a 403.
+- **Test against real SQLite via `internal/testdb` (`testdb.Open(t)`).** Never introduce mocked DB/Store interfaces.
+- **Never weaken test assertions, skip tests, loosen linters, or delete checks** to make failing tests pass.
 - Handlers return errors: `httpx.Errorf(status, msg)` for messages the user should see, and any other error for a logged 500. Don't leak internal errors to the client.
 - Keep dependencies minimal: standard library first in Go; no new npm packages without a clear reason.
 - When you add or change an endpoint, a setting or a package, update its table in README.md (API, Configuration, or How the code is organized).

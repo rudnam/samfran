@@ -87,6 +87,7 @@ func fakeGoogle(t *testing.T, fail bool) (*httptest.Server, *googleCalls) {
 }
 
 func TestGoogleSuggestAndDetails(t *testing.T) {
+	t.Parallel()
 	srv, calls := fakeGoogle(t, false)
 	h := NewHandler(nil)
 	h.UseGoogle("k", srv.URL+"/")
@@ -182,6 +183,7 @@ func TestGoogleSuggestAndDetails(t *testing.T) {
 }
 
 func TestSuggestFallsBackToPhoton(t *testing.T) {
+	t.Parallel()
 	google, _ := fakeGoogle(t, true)
 	photon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"features":[{"geometry":{"coordinates":[137.734,34.704]},"properties":{"name":"すき家","osm_value":"fast_food","city":"浜松市"}}]}`))
@@ -213,6 +215,7 @@ func TestSuggestFallsBackToPhoton(t *testing.T) {
 }
 
 func TestGoogleCategory(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		want  string
 		types []string
@@ -237,6 +240,7 @@ func TestGoogleCategory(t *testing.T) {
 }
 
 func TestOSMCategory(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ key, value, want string }{
 		{"amenity", "cafe", CategoryEat},
 		{"leisure", "park", CategoryNature},
@@ -255,6 +259,7 @@ func TestOSMCategory(t *testing.T) {
 }
 
 func TestShortAddress(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"日本、〒430-0926 静岡県浜松市中央区砂山町":                          "静岡県浜松市中央区砂山町",
 		"日本、静岡県浜松市浜名区":                                       "静岡県浜松市浜名区",
@@ -267,6 +272,7 @@ func TestShortAddress(t *testing.T) {
 }
 
 func TestSuggestedKind(t *testing.T) {
+	t.Parallel()
 	for want, types := range map[string][]string{
 		"ramen_restaurant":    {"food", "point_of_interest", "ramen_restaurant", "cafe"},
 		"cafe":                {"store", "cafe", "food"},
@@ -281,6 +287,7 @@ func TestSuggestedKind(t *testing.T) {
 }
 
 func TestDetailsAlwaysInJapaneseFoodInTheAppsLanguage(t *testing.T) {
+	t.Parallel()
 	srv, calls := fakeGoogle(t, false)
 	h := NewHandler(nil)
 	h.UseGoogle("k", srv.URL+"/")
@@ -311,6 +318,7 @@ func TestDetailsAlwaysInJapaneseFoodInTheAppsLanguage(t *testing.T) {
 }
 
 func TestSuggestWithoutWellKnown(t *testing.T) {
+	t.Parallel()
 	// Text Search failing: the nearby suggestions still come, from Google.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/places:autocomplete" {
@@ -334,6 +342,7 @@ func TestSuggestWithoutWellKnown(t *testing.T) {
 }
 
 func TestOrdered(t *testing.T) {
+	t.Parallel()
 	at := func(name string, km float64) FoundPlace {
 		m := int(km * 1000)
 		return FoundPlace{Name: name, PlaceID: "id-" + name, Meters: &m, Category: CategoryCulture}

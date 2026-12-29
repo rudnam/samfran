@@ -11,6 +11,7 @@ import (
 )
 
 func TestMapPage(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, func(c *config.Config) { c.PublicOrigin = "https://samfran.example" })
 	res, err := http.Get(ts.URL + "/map.html")
 	if err != nil {

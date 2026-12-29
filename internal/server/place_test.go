@@ -55,6 +55,7 @@ type placeJSON struct {
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 func TestPlaces(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -227,6 +228,7 @@ func TestPlaces(t *testing.T) {
 }
 
 func TestPlaceValidation(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -263,6 +265,7 @@ func TestPlaceValidation(t *testing.T) {
 }
 
 func TestPlaceComments(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	fran, sam, other := newClient(t, ts), newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")

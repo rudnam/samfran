@@ -3,6 +3,7 @@ package shift
 import "testing"
 
 func TestMealRemindersValidation(t *testing.T) {
+	t.Parallel()
 	defs := DefaultMealReminders()
 	if !mealRemindersEqual(defs, DefaultMealReminders()) {
 		t.Fatal("defaults should equal themselves")

@@ -17,7 +17,6 @@ test('Claude asks to connect', async ({ page }) => {
   await page.goto(`/oauth/authorize?${q}`);
   await expect(page.getByRole('heading', { name: 'Connect Claude' })).toBeVisible();
   await expect(page.getByText('see and save the shifts')).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('connect.png'), fullPage: true });
 
   // Allowing sends the browser back to Claude with a code.
   const back = page.waitForRequest((r) => r.url().startsWith(callback));

@@ -35,6 +35,7 @@ func serviceAccountJSON(t *testing.T, key *rsa.PrivateKey, tokenURL string) stri
 }
 
 func TestFCMSignsInAndSends(t *testing.T) {
+	t.Parallel()
 	key, _ := rsa.GenerateKey(rand.Reader, 2048)
 	var signIns, sends atomic.Int32
 	var got map[string]any
@@ -106,6 +107,7 @@ func TestFCMSignsInAndSends(t *testing.T) {
 }
 
 func TestNewFCMRefusesWhatIsntAKey(t *testing.T) {
+	t.Parallel()
 	for _, in := range []string{"not base64!", `{"project_id":"x"}`, base64.StdEncoding.EncodeToString([]byte("{}"))} {
 		if _, err := NewFCM(in); err == nil {
 			t.Errorf("NewFCM(%q) took it", in)

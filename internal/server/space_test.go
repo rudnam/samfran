@@ -22,6 +22,7 @@ func closed(c *config.Config) {
 }
 
 func TestInviteSharesTheSpace(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, closed)
 	fran, sam, stranger := newClient(t, ts), newClient(t, ts), newClient(t, ts)
 
@@ -72,6 +73,7 @@ func TestInviteSharesTheSpace(t *testing.T) {
 }
 
 func TestUninvite(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, closed)
 	fran := newClient(t, ts)
 	fran.signup("fran@example.com")
@@ -89,6 +91,7 @@ func TestUninvite(t *testing.T) {
 }
 
 func TestInvitationsBelongToOneSpace(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t) // open sign-up: two separate spaces
 	a, b := newClient(t, ts), newClient(t, ts)
 	a.signup("a@example.com")
@@ -108,6 +111,7 @@ func TestInvitationsBelongToOneSpace(t *testing.T) {
 }
 
 func TestDeletingAMemberKeepsTheSpace(t *testing.T) {
+	t.Parallel()
 	ts, conn := newTestServerDB(t, closed)
 	fran, sam := newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")
@@ -135,6 +139,7 @@ func TestDeletingAMemberKeepsTheSpace(t *testing.T) {
 }
 
 func TestGoogleSignUpNeedsAnInvitation(t *testing.T) {
+	t.Parallel()
 	ts, g := newGoogleServer(t, closed)
 	fran, sam := newClient(t, ts), newClient(t, ts)
 	if to := googleSignIn(t, sam, g, "sub-sam", "sam@gmail.com"); to != "/app/?signin_error=closed" {

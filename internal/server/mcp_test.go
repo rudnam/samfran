@@ -64,6 +64,7 @@ func connect(t *testing.T, base string, c *client) string {
 }
 
 func TestMCPTools(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, closed)
 	fran, sam := newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")

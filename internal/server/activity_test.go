@@ -14,6 +14,7 @@ type activityJSON struct {
 }
 
 func TestActivity(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, closed)
 	fran, sam := newClient(t, ts), newClient(t, ts)
 	fran.signup("fran@example.com")
@@ -86,6 +87,7 @@ func TestActivity(t *testing.T) {
 // Each change tells the other person's phones at once, and not the phones of
 // whoever made it.
 func TestActivityPushesToTheOther(t *testing.T) {
+	t.Parallel()
 	sam, fran, fake, _ := lockPair(t)
 
 	var r struct{ ID int64 }
@@ -121,6 +123,7 @@ func TestActivityPushesToTheOther(t *testing.T) {
 // A ride to a stop that isn't saved is told like any other, and leaves the
 // rider's stops as they were.
 func TestRideToAnUnsavedStop(t *testing.T) {
+	t.Parallel()
 	sam, fran, fake, _ := lockPair(t)
 
 	if code := sam.do("POST", "/api/bus/rides", map[string]any{"name": strings.Repeat("あ", 81)}, nil); code != 400 {
@@ -150,6 +153,7 @@ func TestRideToAnUnsavedStop(t *testing.T) {
 // A ride ending reaches the other person's phone at once, like its start;
 // only the rider's own stop can be ended.
 func TestRideEndedPushes(t *testing.T) {
+	t.Parallel()
 	sam, fran, fake, _ := lockPair(t)
 
 	var stops struct{ Stops []struct{ ID int64 } }

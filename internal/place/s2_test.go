@@ -7,6 +7,7 @@ import (
 )
 
 func TestFeatureCoords(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		path     string
 		lat, lng float64 // where OpenStreetMap has it

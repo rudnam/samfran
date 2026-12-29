@@ -81,6 +81,7 @@ func googleSignIn(t *testing.T, c *client, g *fakeGoogle, sub, email string) str
 }
 
 func TestGoogleSignIn(t *testing.T) {
+	t.Parallel()
 	ts, g := newGoogleServer(t)
 
 	var opts struct{ Google bool }
@@ -162,6 +163,7 @@ func TestGoogleSignIn(t *testing.T) {
 }
 
 func TestGoogleSignInRefusals(t *testing.T) {
+	t.Parallel()
 	ts, g := newGoogleServer(t, func(c *config.Config) { c.AllowSignup = false })
 	c := newClient(t, ts)
 	c.http.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
@@ -192,6 +194,7 @@ func TestGoogleSignInRefusals(t *testing.T) {
 }
 
 func TestGoogleOffByDefault(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	var opts struct{ Google bool }
 	if newClient(t, ts).do("GET", "/api/auth/options", nil, &opts); opts.Google {

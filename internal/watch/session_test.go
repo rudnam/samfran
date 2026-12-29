@@ -8,6 +8,7 @@ import (
 // A phone that can't get ready holds the session up only for StuckFor:
 // pressing play after that plays it for the others.
 func TestStuckPhoneIsNotWaitedForever(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 21, 21, 0, 0, 0, time.UTC)
 	h := newHub(func() time.Time { return now })
 	const space, fran, sam = 1, 10, 20
@@ -49,6 +50,7 @@ func TestStuckPhoneIsNotWaitedForever(t *testing.T) {
 // What one of you does is kept for the other's phone to say: moves in a row
 // as one, and nothing for phones a little out of step or pressing play.
 func TestDid(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 23, 21, 0, 0, 0, time.UTC)
 	h := newHub(func() time.Time { return now })
 	const space, fran, sam = 1, 10, 20
@@ -144,6 +146,7 @@ func TestDid(t *testing.T) {
 // A phone that's gone, once played without, doesn't hold up the videos after
 // it either; once it's back, it's waited for again.
 func TestGonePhoneDoesNotHoldUpTheNextVideo(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 25, 21, 0, 0, 0, time.UTC)
 	h := newHub(func() time.Time { return now })
 	const space, fran, sam = 1, 10, 20
