@@ -229,7 +229,7 @@ fun WrappedStory(
                     )
                 },
         ) {
-            Crossfade(page, animationSpec = tween(320), label = "page") { p ->
+            Crossfade(page, animationSpec = tween(240), label = "page") { p ->
                 val time: Time = if (still) ({ frozenAt ?: THE_END }) else if (p == page) ({ elapsed }) else ({ leaves[p].length(w) ?: THE_END })
                 LeafContent(leaves[p], leafContext, time)
             }

@@ -1,15 +1,16 @@
 package com.rudnam.samfran.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.shrinkVertically
+import com.rudnam.samfran.core.designsystem.theme.SamFranMotion
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -163,7 +164,11 @@ fun SamFranApp(
             }
         },
         bottomBar = {
-            AnimatedVisibility(visible = signedIn && tab != null && !setup, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            AnimatedVisibility(
+                visible = signedIn && tab != null && !setup,
+                enter = expandVertically(SamFranMotion.spatialDefault()) + fadeIn(SamFranMotion.effectsDefault()),
+                exit = shrinkVertically(SamFranMotion.spatialFast()) + fadeOut(SamFranMotion.effectsFast()),
+            ) {
                 TabBar(TopLevelDestination.entries.filter { it.shownWith(state.features) }, tab ?: TopLevelDestination.Places, state.unseen, appState::navigateToTab)
             }
         },
@@ -175,16 +180,16 @@ fun SamFranApp(
                 appState.navController,
                 startDestination = start,
                 modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
-                // Tabs cross-fade; a page opened from one slides in a little from the right, and back out to it.
+                // Tabs cross-fade; a page opened from one springs in a little from the right, and exits faster.
                 enterTransition = {
-                    val fade = fadeIn(tween(220, delayMillis = 60))
-                    if (targetState.destination.isTab()) fade else fade + slideInHorizontally(tween(320, easing = EaseOut)) { it / 12 }
+                    val fade = fadeIn(tween(180, delayMillis = 40))
+                    if (targetState.destination.isTab()) fade else fade + slideInHorizontally(SamFranMotion.spatialDefault()) { it / 14 }
                 },
-                exitTransition = { fadeOut(tween(120)) },
-                popEnterTransition = { fadeIn(tween(220, delayMillis = 60)) },
+                exitTransition = { fadeOut(tween(110)) },
+                popEnterTransition = { fadeIn(tween(180, delayMillis = 40)) },
                 popExitTransition = {
-                    val fade = fadeOut(tween(160))
-                    if (initialState.destination.isTab()) fade else fade + slideOutHorizontally(tween(260, easing = EaseOut)) { it / 12 }
+                    val fade = fadeOut(tween(130))
+                    if (initialState.destination.isTab()) fade else fade + slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { it / 14 }
                 },
                 // The back gesture: the page follows the finger off to the right, over the one it goes back
                 // to, which slides in a little from the left (Navigation's own shrinks the page to the middle).

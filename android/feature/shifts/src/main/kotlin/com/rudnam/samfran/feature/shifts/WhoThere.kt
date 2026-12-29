@@ -37,6 +37,7 @@ import com.rudnam.samfran.core.designsystem.component.Hint
 import com.rudnam.samfran.core.designsystem.component.SamFranCard
 import com.rudnam.samfran.core.designsystem.icon.LineIcon
 import com.rudnam.samfran.core.designsystem.icon.SamFranIcons
+import com.rudnam.samfran.core.designsystem.theme.SamFranMotion
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.designsystem.theme.ShiftDotColors
 import com.rudnam.samfran.core.model.ReadProgress
@@ -50,8 +51,8 @@ import java.time.OffsetDateTime
 @Composable
 fun EveryoneToggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = SamFranTheme.colors
-    val fill by animateColorAsState(if (on) colors.accent else colors.sunken, label = "everyone")
-    val ink by animateColorAsState(if (on) colors.accentText else colors.muted, label = "everyone-ink")
+    val fill by animateColorAsState(if (on) colors.accent else colors.sunken, SamFranMotion.effectsFast(), label = "everyone")
+    val ink by animateColorAsState(if (on) colors.accentText else colors.muted, SamFranMotion.effectsFast(), label = "everyone-ink")
     val label = stringResource(R.string.everyone_there)
     Box(
         modifier
