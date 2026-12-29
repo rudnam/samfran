@@ -8,6 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import com.rudnam.samfran.core.designsystem.theme.SamFranMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -294,12 +297,19 @@ private fun BackLink(to: String, onClick: () -> Unit) {
 @Composable
 private fun HowItWorksFold() {
     var open by rememberSaveable { mutableStateOf(false) }
+    val chevronTurn by animateFloatAsState(if (open) 90f else 0f, SamFranMotion.spatialFast(), label = "how-chevron")
     SamFranCard(onClick = { open = !open }, spacing = 10) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CardTitle(stringResource(R.string.how_it_works), Modifier.weight(1f))
-            LineIcon(if (open) SamFranIcons.chevronLeft else SamFranIcons.chevronRight, null, size = 18.dp, tint = SamFranTheme.colors.muted)
+            LineIcon(
+                SamFranIcons.chevronRight,
+                null,
+                Modifier.graphicsLayer { rotationZ = chevronTurn },
+                size = 18.dp,
+                tint = SamFranTheme.colors.muted,
+            )
         }
-        AnimatedVisibility(open) {
+        AnimatedVisibility(open, enter = SamFranMotion.expandIn(), exit = SamFranMotion.shrinkOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Steps()
                 // The search's data, credited as OpenStreetMap's licence asks.
@@ -871,11 +881,18 @@ private fun WherePage(state: BusUiState, actions: BusActions, onHere: () -> Unit
             }
             if (f.query.isNotEmpty() && f.failed) Hint(stringResource(R.string.search_failed))
             if (f.query.isNotEmpty() && found?.isEmpty() == true) Hint(stringResource(R.string.no_stops))
+            val otherChevron by animateFloatAsState(if (f.otherWays) 90f else 0f, SamFranMotion.spatialFast(), label = "other-chevron")
             Row(Modifier.fillMaxWidth().clickable { actions.setOtherWays(!f.otherWays) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.other_ways), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = colors.accentInk)
-                LineIcon(if (f.otherWays) SamFranIcons.chevronDown else SamFranIcons.chevronRight, null, size = 18.dp, tint = colors.muted)
+                LineIcon(
+                    SamFranIcons.chevronRight,
+                    null,
+                    Modifier.graphicsLayer { rotationZ = otherChevron },
+                    size = 18.dp,
+                    tint = colors.muted,
+                )
             }
-            AnimatedVisibility(f.otherWays) {
+            AnimatedVisibility(f.otherWays, enter = SamFranMotion.expandIn(), exit = SamFranMotion.shrinkOut()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(

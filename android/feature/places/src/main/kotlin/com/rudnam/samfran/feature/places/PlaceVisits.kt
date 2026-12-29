@@ -7,10 +7,18 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,10 +49,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,14 +64,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -69,6 +83,10 @@ import coil3.compose.AsyncImage
 import coil3.compose.SubcomposeAsyncImage
 import com.rudnam.samfran.core.data.Outcome
 import com.rudnam.samfran.core.data.Photos
+import com.rudnam.samfran.core.designsystem.theme.SamFranMotion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import com.rudnam.samfran.core.designsystem.component.CardTitle
 import com.rudnam.samfran.core.designsystem.component.ErrorText
 import com.rudnam.samfran.core.designsystem.component.LinkButton
@@ -362,72 +380,127 @@ private fun PhotoViewer(
     }
     val pager = rememberPagerState(initialPage = start) { photos.size }
     var confirmDelete by remember { mutableStateOf<Photo?>(null) }
-    BackHandler(onBack = onClose)
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF0D0B09))) {
-            HorizontalPager(pager, Modifier.fillMaxSize(), key = { photos[it].id }) { page ->
-                ZoomablePhoto(photos[page], stringResource(R.string.photo_n_of, page + 1, photos.size))
+    val scope = rememberCoroutineScope()
+    var shown by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    var chromeVisible by remember { mutableStateOf(true) }
+    var dragBackdropFactor by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(Unit) { shown = true }
+    fun dismiss() {
+        if (closing) return
+        closing = true
+        shown = false
+        scope.launch {
+            delay(SamFranMotion.ExitMs.toLong())
+            onClose()
+        }
+    }
+    val backdropAlpha by animateFloatAsState(
+        targetValue = if (shown) dragBackdropFactor else 0f,
+        animationSpec = SamFranMotion.effectsDefault(),
+        label = "viewer-backdrop",
+    )
+    val viewerScale by animateFloatAsState(
+        targetValue = if (shown) 1f else 0.93f,
+        animationSpec = SamFranMotion.spatialDefault(),
+        label = "viewer-scale",
+    )
+    BackHandler(onBack = ::dismiss)
+    Dialog(onDismissRequest = ::dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0xFF0D0B09).copy(alpha = backdropAlpha)),
+        ) {
+            HorizontalPager(
+                pager,
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = viewerScale
+                        scaleY = viewerScale
+                        alpha = if (shown) 1f else backdropAlpha
+                    },
+                key = { photos[it].id },
+                pageSpacing = 16.dp,
+            ) { page ->
+                val pageOffset = abs(pager.getOffsetDistanceInPages(page)).coerceIn(0f, 1f)
+                val pageScale = lerp(1f, 0.94f, pageOffset)
+                ZoomablePhoto(
+                    photo = photos[page],
+                    description = stringResource(R.string.photo_n_of, page + 1, photos.size),
+                    pageScale = pageScale,
+                    onToggleChrome = { chromeVisible = !chromeVisible },
+                    onDismissProgress = { progress -> dragBackdropFactor = 1f - progress * 0.6f },
+                    onDismiss = ::dismiss,
+                )
             }
             val current = photos.getOrNull(pager.currentPage.coerceAtMost(photos.size - 1))
-            Row(
-                Modifier.fillMaxWidth().background(Color(0x66000000)).safeDrawingPadding().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            AnimatedVisibility(
+                visible = chromeVisible && shown,
+                enter = fadeIn(SamFranMotion.effectsFast()) + slideInVertically(SamFranMotion.spatialFast()) { -it / 2 },
+                exit = fadeOut(SamFranMotion.effectsFast()) + slideOutVertically(SamFranMotion.spatialFast()) { -it / 2 },
             ) {
-                Text(
-                    "$title · ${pager.currentPage + 1} / ${photos.size}" + (current?.addedBy?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color(0xFFF4EFE8),
-                )
-                // Saving to the phone shows here, so it's seen with the menu closed.
-                if (current != null && current.id in saving) {
-                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(20.dp), color = Color(0xFFF4EFE8), strokeWidth = 2.dp)
-                    }
-                }
-                // What can be done with this photo, behind ⋮, as photo viewers do.
-                if (current != null) {
-                    Box {
-                        var menu by remember { mutableStateOf(false) }
-                        IconButton(onClick = { menu = true }) {
-                            LineIcon(SamFranIcons.more, stringResource(R.string.more), tint = Color(0xFFF4EFE8))
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surface) {
-                            // The place's cover is the photo the list shows for it; any can be.
-                            val isCover = current.id == coverId
-                            DropdownMenuItem(
-                                text = { Text(stringResource(if (isCover) R.string.is_cover else R.string.make_cover)) },
-                                leadingIcon = { LineIcon(if (isCover) SamFranIcons.check else SamFranIcons.star, null) },
-                                enabled = !isCover && !busy,
-                                onClick = {
-                                    menu = false
-                                    onCover(current)
-                                },
-                            )
-                            // The original, as it was taken, into the phone's Pictures.
-                            val isSaved = current.id in saved
-                            DropdownMenuItem(
-                                text = { Text(stringResource(if (isSaved) R.string.photo_saved else R.string.download)) },
-                                leadingIcon = { LineIcon(if (isSaved) SamFranIcons.check else SamFranIcons.download, null) },
-                                enabled = current.id !in saving && !isSaved,
-                                onClick = {
-                                    menu = false
-                                    save(current)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.delete), color = colors.danger) },
-                                leadingIcon = { LineIcon(SamFranIcons.trash, null, tint = colors.danger) },
-                                onClick = {
-                                    menu = false
-                                    confirmDelete = current
-                                },
-                            )
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0x66000000)).safeDrawingPadding().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "$title · ${pager.currentPage + 1} / ${photos.size}" + (current?.addedBy?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color(0xFFF4EFE8),
+                    )
+                    // Saving to the phone shows here, so it's seen with the menu closed.
+                    if (current != null && current.id in saving) {
+                        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(20.dp), color = Color(0xFFF4EFE8), strokeWidth = 2.dp)
                         }
                     }
-                }
-                IconButton(onClick = onClose) {
-                    LineIcon(SamFranIcons.close, stringResource(R.string.close), tint = Color(0xFFF4EFE8))
+                    // What can be done with this photo, behind ⋮, as photo viewers do.
+                    if (current != null) {
+                        Box {
+                            var menu by remember { mutableStateOf(false) }
+                            IconButton(onClick = { menu = true }) {
+                                LineIcon(SamFranIcons.more, stringResource(R.string.more), tint = Color(0xFFF4EFE8))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surface) {
+                                // The place's cover is the photo the list shows for it; any can be.
+                                val isCover = current.id == coverId
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (isCover) R.string.is_cover else R.string.make_cover)) },
+                                    leadingIcon = { LineIcon(if (isCover) SamFranIcons.check else SamFranIcons.star, null) },
+                                    enabled = !isCover && !busy,
+                                    onClick = {
+                                        menu = false
+                                        onCover(current)
+                                    },
+                                )
+                                // The original, as it was taken, into the phone's Pictures.
+                                val isSaved = current.id in saved
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (isSaved) R.string.photo_saved else R.string.download)) },
+                                    leadingIcon = { LineIcon(if (isSaved) SamFranIcons.check else SamFranIcons.download, null) },
+                                    enabled = current.id !in saving && !isSaved,
+                                    onClick = {
+                                        menu = false
+                                        save(current)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.delete), color = colors.danger) },
+                                    leadingIcon = { LineIcon(SamFranIcons.trash, null, tint = colors.danger) },
+                                    onClick = {
+                                        menu = false
+                                        confirmDelete = current
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    IconButton(onClick = ::dismiss) {
+                        LineIcon(SamFranIcons.close, stringResource(R.string.close), tint = Color(0xFFF4EFE8))
+                    }
                 }
             }
             saveProblem?.let { p ->
@@ -458,22 +531,65 @@ private fun PhotoViewer(
     }
 }
 
-/** One photo, fit to the screen; pinch or double-tap zooms in, and a drag then moves around it. */
+/**
+ * One photo, fit to the screen:
+ * - Single-tap toggles the top chrome.
+ * - Double-tap springs toward the tapped point (2.5x) or back to 1x.
+ * - Pinch zooms 1x–6x and springs back to 1x if released near resting scale.
+ * - Vertical drag when zoomed out pulls to dismiss with live scale & backdrop fade.
+ */
 @Composable
-private fun ZoomablePhoto(photo: Photo, description: String) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offsetX by remember { mutableFloatStateOf(0f) }
-    var offsetY by remember { mutableFloatStateOf(0f) }
-    val zoom = rememberTransformableState { change, pan, _ ->
-        scale = (scale * change).coerceIn(1f, 6f)
-        if (scale > 1f) {
-            offsetX += pan.x
-            offsetY += pan.y
-        } else {
-            offsetX = 0f
-            offsetY = 0f
+private fun ZoomablePhoto(
+    photo: Photo,
+    description: String,
+    pageScale: Float,
+    onToggleChrome: () -> Unit,
+    onDismissProgress: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val dismissThresholdPx = with(LocalDensity.current) { 160.dp.toPx() }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    val scaleAnim = remember(photo.id) { Animatable(1f) }
+    val offsetXAnim = remember(photo.id) { Animatable(0f) }
+    val offsetYAnim = remember(photo.id) { Animatable(0f) }
+    val dismissYAnim = remember(photo.id) { Animatable(0f) }
+
+    fun resetZoom() {
+        scope.launch {
+            launch { scaleAnim.animateTo(1f, SamFranMotion.spatialDefault()) }
+            launch { offsetXAnim.animateTo(0f, SamFranMotion.spatialDefault()) }
+            launch { offsetYAnim.animateTo(0f, SamFranMotion.spatialDefault()) }
         }
     }
+
+    val zoom = rememberTransformableState { change, pan, _ ->
+        val nextScale = (scaleAnim.value * change).coerceIn(1f, 6f)
+        scope.launch {
+            scaleAnim.snapTo(nextScale)
+            if (nextScale > 1f) {
+                val maxX = (boxSize.width * (nextScale - 1f)) / 2f
+                val maxY = (boxSize.height * (nextScale - 1f)) / 2f
+                offsetXAnim.snapTo((offsetXAnim.value + pan.x).coerceIn(-maxX, maxX))
+                offsetYAnim.snapTo((offsetYAnim.value + pan.y).coerceIn(-maxY, maxY))
+            } else {
+                offsetXAnim.snapTo(0f)
+                offsetYAnim.snapTo(0f)
+            }
+        }
+    }
+
+    LaunchedEffect(zoom.isTransformInProgress) {
+        if (!zoom.isTransformInProgress && scaleAnim.value <= 1.02f &&
+            (scaleAnim.value != 1f || offsetXAnim.value != 0f || offsetYAnim.value != 0f)
+        ) {
+            resetZoom()
+        }
+    }
+
+    val dismissProgress = (abs(dismissYAnim.value) / 600f).coerceIn(0f, 1f)
+    val dragScale = 1f - (abs(dismissYAnim.value) / 1400f).coerceIn(0f, 0.16f)
+
     SubcomposeAsyncImage(
         model = photo.url,
         contentDescription = description,
@@ -481,20 +597,65 @@ private fun ZoomablePhoto(photo: Photo, description: String) {
         loading = { AsyncImage(model = photo.thumbUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) },
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { boxSize = it }
             .pointerInput(photo.id) {
-                detectTapGestures(onDoubleTap = {
-                    scale = if (scale > 1f) 1f else 2.5f
-                    offsetX = 0f
-                    offsetY = 0f
-                })
+                detectTapGestures(
+                    onTap = { onToggleChrome() },
+                    onDoubleTap = { tap ->
+                        if (scaleAnim.value > 1.05f) {
+                            resetZoom()
+                        } else {
+                            val target = 2.5f
+                            val maxX = (boxSize.width * (target - 1f)) / 2f
+                            val maxY = (boxSize.height * (target - 1f)) / 2f
+                            val cx = boxSize.width / 2f
+                            val cy = boxSize.height / 2f
+                            val targetX = ((cx - tap.x) * (target - 1f)).coerceIn(-maxX, maxX)
+                            val targetY = ((cy - tap.y) * (target - 1f)).coerceIn(-maxY, maxY)
+                            scope.launch {
+                                launch { scaleAnim.animateTo(target, SamFranMotion.spatialDefault()) }
+                                launch { offsetXAnim.animateTo(targetX, SamFranMotion.spatialDefault()) }
+                                launch { offsetYAnim.animateTo(targetY, SamFranMotion.spatialDefault()) }
+                            }
+                        }
+                    },
+                )
             }
-            // Zoomed out, a swipe belongs to the pager.
-            .transformable(state = zoom, canPan = { scale > 1f })
+            .pointerInput(photo.id) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (scaleAnim.value <= 1.02f) {
+                            if (abs(dismissYAnim.value) > dismissThresholdPx) {
+                                onDismiss()
+                            } else {
+                                onDismissProgress(0f)
+                                scope.launch { dismissYAnim.animateTo(0f, SamFranMotion.spatialFast()) }
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        onDismissProgress(0f)
+                        scope.launch { dismissYAnim.animateTo(0f, SamFranMotion.spatialFast()) }
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        if (scaleAnim.value <= 1.02f) {
+                            change.consume()
+                            val nextY = dismissYAnim.value + dragAmount
+                            scope.launch { dismissYAnim.snapTo(nextY) }
+                            onDismissProgress((abs(nextY) / 600f).coerceIn(0f, 1f))
+                        }
+                    },
+                )
+            }
+            // Zoomed out, a horizontal swipe belongs to the pager.
+            .transformable(state = zoom, canPan = { scaleAnim.value > 1f })
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = offsetX
-                translationY = offsetY
+                val combinedScale = scaleAnim.value * pageScale * dragScale
+                scaleX = combinedScale
+                scaleY = combinedScale
+                translationX = offsetXAnim.value
+                translationY = offsetYAnim.value + dismissYAnim.value
+                alpha = if (dismissProgress > 0f) 1f - dismissProgress * 0.2f else 1f
             },
     )
 }

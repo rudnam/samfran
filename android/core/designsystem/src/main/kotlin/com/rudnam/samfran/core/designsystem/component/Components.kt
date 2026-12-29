@@ -2,12 +2,12 @@ package com.rudnam.samfran.core.designsystem.component
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.rudnam.samfran.core.designsystem.theme.SamFranMotion
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 
 /** The website's .card: white (or dark) surface, 20dp corners, a hairline border. */
@@ -148,7 +149,7 @@ fun Notice(
 @Composable
 fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 0.97f): Modifier {
     val down by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (down) pressed else 1f, spring(dampingRatio = 0.6f, stiffness = 900f), label = "press")
+    val scale by animateFloatAsState(if (down) pressed else 1f, SamFranMotion.spatialFast(), label = "press")
     return graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
@@ -240,36 +241,65 @@ fun Segmented(
     counts: List<String>? = null,
 ) {
     val colors = SamFranTheme.colors
-    Row(
+    if (options.isEmpty()) return
+    val gap = 4.dp
+    val pillIndex by animateFloatAsState(
+        targetValue = selected.coerceIn(0, options.lastIndex).toFloat(),
+        animationSpec = SamFranMotion.spatialFast(),
+        label = "segment-pill",
+    )
+    Box(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(colors.sunken)
             .padding(4.dp)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            // The picked one fades in rather than jumping.
-            val fill by animateColorAsState(if (on) colors.surface else colors.surface.copy(alpha = 0f), label = "segment")
-            val edge by animateColorAsState(if (on) colors.border else colors.border.copy(alpha = 0f), label = "segment-edge")
-            val ink by animateColorAsState(if (on) colors.text else colors.muted, label = "segment-text")
-            Row(
+        Row(
+            Modifier.matchParentSize(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            Box(
                 Modifier
                     .weight(1f)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        translationX = pillIndex * (size.width + gap.toPx())
+                    }
                     .clip(RoundedCornerShape(10.dp))
-                    .background(fill)
-                    .border(1.dp, edge, RoundedCornerShape(10.dp))
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
-                    .padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
-                counts?.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let {
-                    Spacer(Modifier.width(6.dp))
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                    .background(colors.surface)
+                    .border(1.dp, colors.border, RoundedCornerShape(10.dp)),
+            )
+            repeat(options.size - 1) {
+                Spacer(Modifier.weight(1f))
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            options.forEachIndexed { i, label ->
+                val on = i == selected
+                val ink by animateColorAsState(
+                    if (on) colors.text else colors.muted,
+                    animationSpec = SamFranMotion.effectsFast(),
+                    label = "segment-text",
+                )
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
+                    counts?.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let {
+                        Spacer(Modifier.width(6.dp))
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                    }
                 }
             }
         }

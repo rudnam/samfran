@@ -190,8 +190,10 @@ test('photos: added to a visit as they were taken, shown in a strip, opened full
   await expect(viewer.getByRole('button', { name: 'Previous photo' })).toHaveCount(0);
   await viewer.getByRole('button', { name: 'Next photo' }).click();
   await expect(viewer.getByRole('img', { name: 'Photo 2 of 2' })).toHaveAttribute('src', photos[1].url);
+  await expect(viewer.getByRole('img', { name: 'Photo 2 of 2' })).toHaveAttribute('data-dir', '1');
   await page.keyboard.press('ArrowLeft');
   await expect(viewer.getByRole('img', { name: 'Photo 1 of 2' })).toBeVisible();
+  await expect(viewer.getByRole('img', { name: 'Photo 1 of 2' })).toHaveAttribute('data-dir', '-1');
   // What can be done with a photo is behind ⋮; Escape closes the menu before the viewer.
   const more = viewer.getByRole('button', { name: 'More' });
   const menu = viewer.getByRole('menu', { name: 'More' });

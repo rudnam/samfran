@@ -22,11 +22,14 @@ interface Toast {
   onAction: () => void;
   /** It went away without the action: timed out, or made way for another. */
   onClose: () => void;
+  /** Playing its exit animation before removal. */
+  closing?: boolean;
 }
 
 let asking: Ask | null = null;
 let toast: Toast | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let exitTimer: ReturnType<typeof setTimeout> | undefined;
 let nextId = 1;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((fn) => fn());
@@ -34,6 +37,8 @@ const subscribe = (fn: () => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
 };
+
+const toastExitMs = () => (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150);
 
 /** Asks in a dialog; answers true when the person goes ahead. */
 export function confirmDialog(o: Omit<Ask, 'answer'>): Promise<boolean> {
@@ -54,26 +59,41 @@ export function confirmDialog(o: Omit<Ask, 'answer'>): Promise<boolean> {
 const toastMs = 6000;
 
 /** Shows a message with one action for a few seconds. A toast already showing closes first. */
-export function showToast(o: Omit<Toast, 'id'>) {
-  closeToast();
+export function showToast(o: Omit<Toast, 'id' | 'closing'>) {
+  closeToast(true);
   toast = { ...o, id: nextId++ };
-  timer = setTimeout(closeToast, toastMs);
+  timer = setTimeout(() => closeToast(), toastMs);
   changed();
 }
 
 /** Closes the toast as if it timed out. */
-export function closeToast() {
+export function closeToast(immediate = false) {
   const was = toast;
-  dropToast();
+  dropToast(immediate);
   was?.onClose();
 }
 
 /** Takes the toast away without running anything. */
-export function dropToast() {
+export function dropToast(immediate = false) {
   clearTimeout(timer);
+  clearTimeout(exitTimer);
   if (!toast) return;
-  toast = null;
+  const ms = immediate ? 0 : toastExitMs();
+  if (ms === 0) {
+    toast = null;
+    changed();
+    return;
+  }
+  if (toast.closing) return;
+  const closingId = toast.id;
+  toast = { ...toast, closing: true };
   changed();
+  exitTimer = setTimeout(() => {
+    if (toast?.id === closingId) {
+      toast = null;
+      changed();
+    }
+  }, ms);
 }
 
 /** Where dialogs and toasts appear; once, at the top of the app. */
@@ -123,12 +143,13 @@ export function Overlays() {
         )}
       </dialog>
       {shown && (
-        <div className="toast" role="status" key={shown.id}>
+        <div className={shown.closing ? 'toast closing' : 'toast'} role="status" key={shown.id}>
           <span className="grow">{shown.message}</span>
           <button
             type="button"
             className="link"
             onClick={() => {
+              if (shown.closing) return;
               dropToast();
               shown.onAction();
             }}

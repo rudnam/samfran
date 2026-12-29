@@ -396,6 +396,12 @@ function PhotoViewer({
 }) {
   const box = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(start);
+  const [dir, setDir] = useState<-1 | 0 | 1>(0);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const draggedRef = useRef(false);
   const i = Math.min(index, photos.length - 1);
   const photo = photos[i];
   const swipe = useRef<number | null>(null);
@@ -412,10 +418,33 @@ function PhotoViewer({
   useEffect(() => {
     const d = box.current;
     if (d && !d.open) d.showModal();
-    return () => d?.close();
+    return () => {
+      clearTimeout(closeTimer.current);
+      d?.close();
+    };
   }, []);
 
-  const go = (step: number) => setIndex((n) => Math.max(0, Math.min(photos.length - 1, Math.min(n, photos.length - 1) + step)));
+  const requestClose = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const d = box.current;
+    if (d?.open) d.close();
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      onClose();
+      return;
+    }
+    closeTimer.current = setTimeout(onClose, 160);
+  };
+
+  const go = (step: number) => {
+    setIndex((n) => {
+      const clamped = Math.min(n, photos.length - 1);
+      const next = Math.max(0, Math.min(photos.length - 1, clamped + step));
+      if (next !== clamped) setDir(step > 0 ? 1 : -1);
+      return next;
+    });
+  };
 
   // The arrow keys, wherever the focus is (an arrow button that's gone at the end leaves it nowhere).
   useEffect(() => {
@@ -429,6 +458,26 @@ function PhotoViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photos.length]);
 
+  const finishDrag = (clientX: number | null) => {
+    const startX = swipe.current;
+    swipe.current = null;
+    setDragging(false);
+    if (startX === null) {
+      setDragX(0);
+      return;
+    }
+    if (clientX !== null) {
+      const dx = clientX - startX;
+      if (Math.abs(dx) > 50) {
+        const step = dx < 0 ? 1 : -1;
+        if ((step === 1 && i < photos.length - 1) || (step === -1 && i > 0)) {
+          go(step);
+        }
+      }
+    }
+    setDragX(0);
+  };
+
   return (
     <dialog
       ref={box}
@@ -437,7 +486,7 @@ function PhotoViewer({
       onCancel={(e) => {
         e.preventDefault();
         if (menu) setMenu(false);
-        else onClose();
+        else requestClose();
       }}
     >
       <div className="viewer-bar">
@@ -490,26 +539,49 @@ function PhotoViewer({
             </div>
           )}
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label={t('Close')}>
+        <button type="button" className="icon-button" onClick={requestClose} aria-label={t('Close')}>
           <Icon name="close" size={22} />
         </button>
       </div>
       <div
         className="viewer-stage"
-        onPointerDown={(e) => (swipe.current = e.clientX)}
-        onPointerUp={(e) => {
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
+          swipe.current = e.clientX;
+          draggedRef.current = false;
+        }}
+        onPointerMove={(e) => {
           if (swipe.current === null) return;
           const dx = e.clientX - swipe.current;
-          swipe.current = null;
-          if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+          if (!dragging && Math.abs(dx) > 6) {
+            setDragging(true);
+            draggedRef.current = true;
+          }
+          if (dragging || Math.abs(dx) > 6) {
+            const atEdge = (dx > 0 && i === 0) || (dx < 0 && i === photos.length - 1);
+            setDragX(atEdge ? dx * 0.3 : dx);
+          }
         }}
-        onClick={(e) => e.target === e.currentTarget && onClose()}
+        onPointerUp={(e) => finishDrag(e.clientX)}
+        onPointerCancel={() => finishDrag(null)}
+        onClick={(e) => {
+          if (draggedRef.current) {
+            draggedRef.current = false;
+            return;
+          }
+          if (e.target === e.currentTarget) requestClose();
+        }}
       >
         <img
           key={photo.id}
           src={photo.url}
           alt={t('Photo {n} of {total}', { n: i + 1, total: photos.length })}
-          style={{ backgroundImage: `url("${photo.thumb_url}")` }}
+          data-dir={dir !== 0 ? dir : undefined}
+          className={dragging ? 'dragging' : undefined}
+          style={{
+            backgroundImage: `url("${photo.thumb_url}")`,
+            transform: dragX !== 0 ? `translateX(${dragX}px)` : undefined,
+          }}
           draggable={false}
         />
         {i > 0 && (
