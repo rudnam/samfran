@@ -56,6 +56,7 @@ data class ShiftsUiState(
     val picked: LocalDate? = null,
     /** A photo being read: how far it's got; null when none is. */
     val progress: ReadProgress? = null,
+    val refreshing: Boolean = false,
     val problem: Outcome<Any>? = null,
     val today: LocalDate = LocalDate.now(),
 ) {
@@ -137,9 +138,14 @@ class ShiftsViewModel @Inject constructor(
 
     override fun refresh() {
         val asked = local.value.asked
+        local.update { it.copy(refreshing = true) }
         viewModelScope.launch {
-            val r = shifts.refresh(asked)
-            local.update { s -> if (s.asked == asked) s.copy(problem = r.takeIf { it !is Outcome.Done }) else s }
+            try {
+                val r = shifts.refresh(asked)
+                local.update { s -> if (s.asked == asked) s.copy(problem = r.takeIf { it !is Outcome.Done }) else s }
+            } finally {
+                local.update { it.copy(refreshing = false) }
+            }
         }
     }
 

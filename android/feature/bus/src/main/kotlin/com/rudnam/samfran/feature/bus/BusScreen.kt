@@ -17,10 +17,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import com.rudnam.samfran.core.model.BusStops
 import com.rudnam.samfran.core.model.ShiftCodes
 import com.rudnam.samfran.core.model.ShiftKinds
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -711,7 +715,7 @@ private fun StopPage(state: BusUiState, all: BusStops, actions: BusActions, onAs
     val new = state.editing == BusUiState.NEW
     val name = stop.name.ifBlank { stringResource(R.string.unnamed_stop) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageTitle(name)
         map(stop.lat, stop.lng, stop.name, 150.dp)
         SamFranCard(spacing = 0, padding = PaddingValues(horizontal = 18.dp, vertical = 2.dp)) {
@@ -762,27 +766,23 @@ private fun StopPage(state: BusUiState, all: BusStops, actions: BusActions, onAs
 }
 
 /** One choice, from the bottom of the screen over a dimmed page; a tap outside closes it. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val colors = SamFranTheme.colors
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.35f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
-        contentAlignment = Alignment.BottomCenter,
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheetState,
+        containerColor = colors.surface,
+        contentColor = colors.text,
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(colors.surface)
-                // Taps inside don't close it.
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(CircleShape).background(colors.border))
             Text(title, style = MaterialTheme.typography.titleLarge)
             content()
         }
@@ -845,7 +845,7 @@ private fun StopSheets(
 private fun WherePage(state: BusUiState, actions: BusActions, onHere: () -> Unit, map: @Composable (Double, Double, String, Dp) -> Unit, title: String?) {
     val colors = SamFranTheme.colors
     val f = state.search
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (title != null) PageTitle(title)
         SamFranCard(spacing = 12) {
             if (title == null) CardTitle(stringResource(R.string.where_get_off))

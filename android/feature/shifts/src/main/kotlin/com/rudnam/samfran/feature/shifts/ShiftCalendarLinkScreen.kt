@@ -104,6 +104,12 @@ fun ShiftCalendarLinkScreen(
             return@SubPage
         }
         var copied by rememberSaveable(state.feedUrl) { mutableStateOf(false) }
+        LaunchedEffect(copied) {
+            if (copied) {
+                kotlinx.coroutines.delay(2500)
+                copied = false
+            }
+        }
         SamFranCard(spacing = 16) {
             Step(1, stringResource(R.string.step_open_title)) {
                 PrimaryButton(stringResource(R.string.open_google_calendar), { onOpen(googleCalendarUrl(state.feedUrl)) })

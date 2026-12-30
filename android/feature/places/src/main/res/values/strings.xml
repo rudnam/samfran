@@ -97,7 +97,7 @@
     <string name="food_pub">Pub</string>
     <string name="food_beer_garden">Beer garden</string>
     <string name="food_fast_food">Fast food</string>
-    <string name="food_food_court">Places court</string>
+    <string name="food_food_court">Food court</string>
     <string name="food_ice_cream">Ice cream</string>
     <string name="food_bakery">Bakery</string>
     <string name="food_pastries">Pastries</string>
@@ -193,7 +193,7 @@
     <string name="wr_mute">Sound off</string>
     <string name="wr_unmute">Sound on</string>
     <string name="wr_our_year">Our\n%d</string>
-    <string name="wr_cover_body">Every place we went, every photo, every star. Let’s look back.</string>
+    <string name="wr_cover_body">The places we went, the photos we took, and our favorites from the year.</string>
     <string name="wr_tap_to_start">Tap to start</string>
     <string name="wr_we_went_to">This year we went to</string>
     <plurals name="wr_places_together">
@@ -263,7 +263,7 @@
         <item quantity="one">%d place still on our list. Starting with:</item>
         <item quantity="other">%d places still on our list. Starting with:</item>
     </plurals>
-    <string name="wr_nothing_on_list">Where to next? Our list is waiting.</string>
+    <string name="wr_nothing_on_list">Where to next?</string>
     <string name="wr_share">Share our year</string>
     <string name="wr_watch_again">Watch again</string>
     <string name="wr_places_label">places</string>

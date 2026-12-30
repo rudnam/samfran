@@ -76,9 +76,9 @@ func (h *Handler) sendReset(ctx context.Context, email, lang string) error {
 	if lang == "ja" {
 		return h.cfg.Mail.Send(ctx, mailer.Message{
 			To:      email,
-			Subject: h.cfg.AppName + "のパスワードの再設定",
-			Body: fmt.Sprintf("こんにちは。\n\n次のリンクを開いて、新しいパスワードを設定してください。\n\n%s\n\n"+
-				"リンクの有効期限は1時間で、一度だけ使えます。パスワードの再設定を依頼した覚えがない場合は、このメールは無視してください。パスワードは変わりません。\n",
+			Subject: h.cfg.AppName + "のパスワード再設定",
+			Body: fmt.Sprintf("次のリンクを開いて、新しいパスワードを設定してください。\n\n%s\n\n"+
+				"リンクの有効期限は1時間です（1回限り）。心当たりがない場合は、このメールを破棄してください。パスワードは変更されません。\n",
 				link),
 		})
 	}

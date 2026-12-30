@@ -118,6 +118,7 @@ class WatchService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!foreground) {
+            ensureChannels(this)
             val n = notification(watch.state.value)
             if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTIFICATION, n)
             foreground = true
@@ -178,8 +179,14 @@ class WatchService : Service() {
         actions.forEach { perform(it, s) }
         length.value = sync.lengthMs
         say(notes.step(s, now))
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(state))
+        val key = listOf(s.seq, s.videoId, s.title, s.playing, s.partner?.name, s.partner?.ready, s.partner?.joined, controller != null, state.queue.size)
+        if (key != lastNotificationKey) {
+            lastNotificationKey = key
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(state))
+        }
     }
+
+    private var lastNotificationKey: List<Any?>? = null
 
     /**
      * What the other person did, or why this phone waits, over YouTube. The
@@ -265,7 +272,6 @@ class WatchService : Service() {
     }
 
     private fun notification(state: WatchState?): Notification {
-        ensureChannels(this)
         val s = state?.session
         val partner = s?.partner?.name.orEmpty()
         val video = s?.title?.ifEmpty { getString(R.string.watch_youtube_video) }.orEmpty()

@@ -2,42 +2,115 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>samfran privacy</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SamFran Privacy</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
-  body { margin: 0; background: #faf8f4; color: #1e1915; font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', sans-serif; }
-  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 64px; }
+  :root {
+    --bg: #fdf6ee;
+    --ink: #221b15;
+    --body: #4b3d32;
+    --muted: #7a6c5f;
+    --accent: #a3480b;
+    --border: rgba(34, 27, 21, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17120e;
+      --ink: #f7efe7;
+      --body: #d8cbbe;
+      --muted: #ae9f8f;
+      --accent: #f09a5b;
+      --border: rgba(247, 239, 231, 0.14);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17120e;
+    --ink: #f7efe7;
+    --body: #d8cbbe;
+    --muted: #ae9f8f;
+    --accent: #f09a5b;
+    --border: rgba(247, 239, 231, 0.14);
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 'Plus Jakarta Sans', system-ui, -apple-system, 'Hiragino Sans', sans-serif;
+  }
+  main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .back { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+  .back:hover { text-decoration: underline; }
+  .lang {
+    background: none; border: 1px solid var(--border); border-radius: 999px;
+    color: var(--muted); font: inherit; font-size: 0.85rem; padding: 4px 12px; cursor: pointer;
+  }
   h1 { font-size: 1.8rem; letter-spacing: -0.02em; margin: 0 0 4px; }
-  h2 { font-size: 1.1rem; margin: 28px 0 6px; }
-  p, li { color: #3b3430; }
-  a { color: #c42e1b; }
-  .muted { color: #77706a; font-size: 0.9rem; }
-  @media (prefers-color-scheme: dark) { body { background: #161311; color: #f5efea; } p, li { color: #d9cfc8; } a { color: #ff8a73; } .muted { color: #a99d94; } }
+  h2 { font-size: 1.05rem; margin: 28px 0 6px; }
+  p, li { color: var(--body); }
+  ul { padding-left: 20px; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); font-size: 0.9rem; margin-top: 0; }
 </style>
+<script>
+  try {
+    var t = localStorage.getItem('samfran:theme');
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
 </head>
 <body>
 <main>
-  <h1>Privacy</h1>
-  <p class="muted">samfran · samfran.rudnam.com · updated November 16, 2026</p>
+  <div class="top">
+    <a class="back" href="/" data-ja="← SamFran">← SamFran</a>
+    <button type="button" class="lang" id="lang-btn" data-ja="English">日本語</button>
+  </div>
+  <h1 data-ja="プライバシー">Privacy</h1>
+  <p class="muted" data-ja="SamFran · samfran.rudnam.com · 2026年12月更新">SamFran · samfran.rudnam.com · updated December 2026</p>
 
-  <p>samfran is an app for two people: the places they go to and one person's work shifts. What a pair keeps in it is seen only by the two of them. Nothing in it is sold, shared with advertisers, or used to train anything.</p>
+  <p data-ja="SamFranは、ふたりのためのプライベートなアプリです。登録したデータはふたりだけが閲覧でき、販売されたり、広告主に共有されたり、学習データとして使われたりすることはありません。">SamFran is a private app for two people. Everything you add is visible only to the two of you. Nothing is sold, shared with advertisers, or used to train models.</p>
 
-  <h2>What samfran keeps</h2>
+  <h2 data-ja="お預かりする情報">What SamFran keeps</h2>
   <ul>
-    <li>Your email address and, if you use one, a hash of your password. If you sign in with Google, samfran receives your email address and Google's ID for your account.</li>
-    <li>What the two of you add: places, visits, ratings and notes, and shifts (a code per day, such as 13F, and on working days the names of coworkers on the same shift, as printed on the sheet).</li>
+    <li data-ja="メールアドレスとパスワード（暗号化して保存）。Googleでログインした場合は、メールアドレスとGoogleアカウントの識別子を受け取ります。">Your email address and encrypted password. If you sign in with Google, SamFran receives your email address and Google account identifier.</li>
+    <li data-ja="ふたりで追加・共有するデータ：行った場所・行きたい場所、訪問記録と写真、評価とコメント、シフト（記号や同じ勤務日の同僚の名前）、乗車アラームの駅・バス停、ロック中のアプリ設定や利用時間、一緒に見る動画のリスト。">What the two of you add: places, visits and photos, ratings and comments, shifts (codes and coworkers on the same day), ride alarm stops, locked app settings and daily usage, and shared watch queues.</li>
   </ul>
 
-  <h2>Photos of shift sheets</h2>
-  <p>A photo of a shift sheet is sent to Google's Gemini API to read one person's row, and the names of the others on the same shift each working day. The photo is never stored, and nothing else on the sheet is kept. When Claude reads it through samfran's connector instead, that happens in your Claude account, under Anthropic's terms.</p>
+  <h2 data-ja="勤務表の写真">Photos of shift sheets</h2>
+  <p data-ja="勤務表の写真は、担当者の行と同じ勤務日の同僚名を読み取るためにGoogleのGeminiに送信されます。写真自体は保存されず、それ以外の情報は記録されません。Claude連携を使って読み取る場合は、Anthropicの規約のもと、ご自身のClaudeアカウント上で処理されます。">A photo of a shift sheet is sent to Google Gemini to read your row and coworkers on the same working days. The photo itself is never stored, and nothing else on the sheet is kept. When you read it through Claude instead, that happens in your own Claude account under Anthropic's terms.</p>
 
-  <h2>Where it's kept, and deleting it</h2>
-  <p>samfran runs on Amazon Web Services in Sydney (ap-southeast-2), with nightly backups kept for 30 days. Deleting your account deletes your data; what you share with the other person stays theirs until they delete theirs.</p>
+  <h2 data-ja="保管と削除">Where it's kept, and deleting it</h2>
+  <p data-ja="データは暗号化されたバックアップとともに安全なクラウドサーバーに保管され、バックアップは30日間保持されます。アカウントを削除すると、あなたのデータは削除されます。ふたりで共有していたデータは、もうひとりがアカウントを削除するまで残ります。">Data is stored on cloud servers with encrypted backups kept for 30 days. Deleting your account removes your personal data; shared items stay with your partner until they delete their account too.</p>
 
-  <h2>Contact</h2>
-  <p>Questions: the email address shown on samfran's Google sign-in screen.</p>
+  <h2 data-ja="お問い合わせ">Contact</h2>
+  <p data-ja="ご質問は、SamFranのGoogleログイン画面に表示されているメールアドレスまでご連絡ください。">Questions: the email address shown on SamFran's Google sign-in screen.</p>
 </main>
+<script>
+  (function () {
+    var lang = 'en';
+    try {
+      var saved = localStorage.getItem('samfran:lang');
+      if (saved === 'ja' || saved === 'en') lang = saved;
+      else if ((navigator.language || '').toLowerCase().startsWith('ja')) lang = 'ja';
+    } catch (e) {}
+    function apply() {
+      var ja = lang === 'ja';
+      document.documentElement.lang = ja ? 'ja' : 'en';
+      document.title = ja ? 'SamFran プライバシー' : 'SamFran Privacy';
+      document.querySelectorAll('[data-ja]').forEach(function (el) {
+        if (!el.dataset.en) el.dataset.en = el.textContent;
+        el.textContent = ja ? el.dataset.ja : el.dataset.en;
+      });
+    }
+    apply();
+    document.getElementById('lang-btn').addEventListener('click', function () {
+      lang = lang === 'ja' ? 'en' : 'ja';
+      try { localStorage.setItem('samfran:lang', lang); } catch (e) {}
+      apply();
+    });
+  })();
+</script>
 </body>
 </html>

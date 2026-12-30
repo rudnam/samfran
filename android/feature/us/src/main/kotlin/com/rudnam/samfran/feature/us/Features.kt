@@ -39,6 +39,7 @@ import com.rudnam.samfran.core.designsystem.component.PageTitle
 import com.rudnam.samfran.core.designsystem.component.PrimaryButton
 import com.rudnam.samfran.core.designsystem.component.SamFranCard
 import com.rudnam.samfran.core.designsystem.component.SecondaryButton
+import com.rudnam.samfran.core.designsystem.component.Skeleton
 import com.rudnam.samfran.core.designsystem.theme.SamFranTheme
 import com.rudnam.samfran.core.model.Features
 import com.rudnam.samfran.core.model.Space
@@ -160,7 +161,7 @@ fun FeaturesScreen(state: FeaturesUiState, actions: FeaturesActions, onBack: () 
         Spacer(Modifier.height(16.dp))
         val space = state.space
         if (space == null) {
-            Hint(stringResource(R.string.loading))
+            Skeleton(rows = 3)
         } else {
             FeatureSwitches(space.features, enabled = !state.busy) { shifts, ride, locks -> actions.setFeatures(shifts, ride, locks) }
         }

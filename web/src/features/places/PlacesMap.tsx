@@ -58,7 +58,7 @@ export function PlacesMap({ places, mapKey, me }: { places: Place[]; mapKey: str
       </div>
       {picked && (
         <a className="spot map-card" href={href('place', { id: picked.id })}>
-          <CategoryTile category={categoryOf(picked.category)} />
+          <CategoryTile category={categoryOf(picked.category)} cover={picked.cover} coverX={picked.cover_x} coverY={picked.cover_y} />
           <span className="spot-body">
             <span className="spot-name">{picked.name}</span>
             {(picked.cuisine || picked.area) && <span className="spot-meta">{[picked.cuisine, picked.area].filter(Boolean).join(' · ')}</span>}

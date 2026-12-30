@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
@@ -149,7 +150,7 @@ fun PlacesListScreen(
     var mapHeld by remember { mutableStateOf(false) }
     // Opened on Nearby: find where the phone is.
     LaunchedEffect(state.nearby) { if (state.nearby && state.here == null) actions.findHere() }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().imePadding()) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions::refresh, modifier = Modifier.fillMaxSize()) {
             TabPage(bottomSpace = 96, userScrollEnabled = !mapHeld) {
                 item(key = "head") {

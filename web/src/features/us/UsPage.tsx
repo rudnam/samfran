@@ -146,6 +146,12 @@ export function InviteLink({ open, onChange, titled = true }: { open: { expires_
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 2500);
+    return () => clearTimeout(id);
+  }, [copied]);
+
   async function make() {
     setBusy(true);
     setError('');
@@ -163,10 +169,13 @@ export function InviteLink({ open, onChange, titled = true }: { open: { expires_
 
   async function cancel() {
     setBusy(true);
+    setError('');
     try {
       await api.cancelInviteLink();
       setUrl('');
       onChange();
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }

@@ -654,7 +654,7 @@ test('comments: say what you think on any place; only your own can be deleted', 
   await expect(page.getByRole('heading', { name: 'Kaze Ramen' })).toBeVisible();
   // Want-to-go places can also be commented on.
   await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible();
-  await expect(page.getByText('No comments yet. How was it?')).toBeVisible();
+  await expect(page.getByText('No comments yet.')).toBeVisible();
   const post = page.getByRole('button', { name: 'Post' });
   await expect(post).toBeDisabled();
   await page.getByLabel('Add a comment').fill('The broth was perfect.\nGet the extra egg.');
@@ -672,7 +672,7 @@ test('comments: say what you think on any place; only your own can be deleted', 
   // Deleting asks first.
   await list.getByRole('button', { name: 'Delete your comment' }).click();
   await page.getByRole('dialog', { name: 'Delete your comment?' }).getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('No comments yet. How was it?')).toBeVisible();
+  await expect(page.getByText('No comments yet.')).toBeVisible();
 
   // Once visited, each visit can also have its own comments, separate from place comments.
   await page.getByRole('button', { name: 'Mark as been' }).click();

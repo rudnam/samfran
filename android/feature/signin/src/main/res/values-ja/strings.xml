@@ -16,7 +16,7 @@
     <string name="setting_up_demo">デモを準備しています…</string>
     <string name="reset_password">パスワードの再設定</string>
     <string name="reset_intro">アカウントのメールアドレスを入力してください。新しいパスワードを設定するためのリンクをお送りします。</string>
-    <string name="reset_sent">このメールアドレスのアカウントがあれば、新しいパスワードを設定するためのリンクを送信しました。リンクの有効期限は1時間です。</string>
+    <string name="reset_sent">このメールアドレスが登録されていれば、パスワード再設定のリンクをお送りしました。リンクの有効期限は1時間です。</string>
     <string name="send_link">リンクを送信</string>
     <string name="send_again">再送する</string>
     <string name="back_to_sign_in">ログインに戻る</string>

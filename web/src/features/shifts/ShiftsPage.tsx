@@ -62,7 +62,9 @@ export function ShiftsPage({ month, day }: { month?: string; day?: string }) {
     },
     errorMessage,
   );
-  if (!month && data && defaultMonth !== data.month) setDefaultMonth(data.month);
+  useEffect(() => {
+    if (!month && data && defaultMonth !== data.month) setDefaultMonth(data.month);
+  }, [month, data, defaultMonth]);
   // The next shift, above every month: tapping it opens its day. Cached, and
   // the month waits for it, so its card never drops in above a calendar
   // that's already showing.
@@ -74,6 +76,11 @@ export function ShiftsPage({ month, day }: { month?: string; day?: string }) {
   const [reading, setReading] = useState<ReadProgress | null>(null);
   // Which calendar line was just copied: Google Calendar's address or the plain link.
   const [copied, setCopied] = useState<'google' | 'plain' | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(null), 2500);
+    return () => clearTimeout(id);
+  }, [copied]);
   function copyCalendar(which: 'google' | 'plain', feedPath: string) {
     const feed = `${location.origin}${feedPath}`;
     void navigator.clipboard?.writeText(which === 'google' ? googleCalendarUrl(feed) : feed).then(() => setCopied(which), () => {});
@@ -154,13 +161,25 @@ export function ShiftsPage({ month, day }: { month?: string; day?: string }) {
 
       <div className="card stack tight">
         <div className="row spread">
-          <a className="link-btn" href={href('shifts', { month: addMonths(shown, -1) })} aria-label={t('Previous month')}>
-            <Icon name="chevronLeft" size={22} />
-          </a>
+          {shown ? (
+            <a className="link-btn" href={href('shifts', { month: addMonths(shown, -1) })} aria-label={t('Previous month')}>
+              <Icon name="chevronLeft" size={22} />
+            </a>
+          ) : (
+            <span className="link-btn disabled" aria-hidden="true">
+              <Icon name="chevronLeft" size={22} />
+            </span>
+          )}
           <h2>{shown && monthName(shown)}</h2>
-          <a className="link-btn" href={href('shifts', { month: addMonths(shown, 1) })} aria-label={t('Next month')}>
-            <Icon name="chevronRight" size={22} />
-          </a>
+          {shown ? (
+            <a className="link-btn" href={href('shifts', { month: addMonths(shown, 1) })} aria-label={t('Next month')}>
+              <Icon name="chevronRight" size={22} />
+            </a>
+          ) : (
+            <span className="link-btn disabled" aria-hidden="true">
+              <Icon name="chevronRight" size={22} />
+            </span>
+          )}
         </div>
         <div className="view-bar">
         <div className="segmented" role="radiogroup" aria-label={t('View')}>

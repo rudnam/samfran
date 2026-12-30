@@ -443,7 +443,7 @@ export function PlaceForm({ id, want, shared }: { id?: number; want?: boolean; s
                   if (picked && !query) {
                     return (
                       <>
-                        ✓ {[picked.street, picked.area].filter(Boolean).join(' · ')}{' '}
+                        <Icon name="check" size={14} /> {[picked.street, picked.area].filter(Boolean).join(' · ')}{' '}
                         <a href={pickedMapURL(picked)} target="_blank" rel="noreferrer">
                           {t('Check on the map')}
                         </a>{' '}

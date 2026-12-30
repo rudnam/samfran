@@ -15,7 +15,7 @@
     <string name="invite_open_hint">招待リンクがあります。アドレスをもう一度見るには新しく作ってください（古いリンクは使えなくなります）。</string>
     <string name="make_new_link">新しいリンクを作る</string>
     <string name="create_invite_link">招待リンクを作成</string>
-    <string name="join_me">SamFranで一緒に使おう</string>
+    <string name="join_me">SamFranを一緒に使おう</string>
     <string name="your_name">あなたの名前</string>
     <string name="save">保存</string>
     <string name="invited">招待中</string>
@@ -28,7 +28,7 @@
     <string name="via_claude">Claude経由</string>
     <string name="show_more">もっと見る</string>
     <string name="claude">Claude</string>
-    <string name="claude_intro">Claudeが勤務表の写真を読んだり、お店を追加・評価したりできます。</string>
+    <string name="claude_intro">Claudeが勤務表の写真を読んだり、場所を追加・評価したりできます。</string>
     <string name="claude_step1">Claude（claude.ai）で「設定 › コネクタ › カスタムコネクタを追加」を開きます。</string>
     <string name="claude_step2">名前を SamFran にして、このアドレスを貼り付けます:</string>
     <string name="connector_address">コネクタのアドレス</string>
@@ -38,7 +38,7 @@
     <string name="disconnect">接続を解除</string>
     <string name="this_device">この端末</string>
     <string name="tell_me">変更を知らせる</string>
-    <string name="tell_me_hint">相手が場所を追加したり、行ったり、評価したり、シフトを保存したり、乗り過ごしアラームを開始したりすると通知が届きます。30分ほどかかることがあります。</string>
+    <string name="tell_me_hint">場所やシフトの更新、乗り過ごしアラームの開始があると通知が届きます。30分ほどかかることがあります。</string>
     <string name="allow_notifications">スマホの設定でSamFranの通知を許可してから、もう一度オンにしてください。</string>
     <string name="language">言語</string>
     <string name="appearance">表示モード</string>
@@ -78,13 +78,13 @@
     <string name="locks">ロック中のアプリ</string>
     <string name="locks_none">アプリをロックして、開く前に%sに聞く</string>
     <string name="locks_count">このスマホで%d個ロック中</string>
-    <string name="locks_intro">ロックしたアプリは、開くと隠れます。開くには%1$sに聞いてください。%1$sに通知が届き、「許可」か「拒否」で答えます。緊急のときは聞かずに開けますが、%1$sに知らせが届きます。</string>
+    <string name="locks_intro">ロックしたアプリは、開くとロック画面が表示されます。開くには%1$sに聞いてください。%1$sに通知が届き、「許可」か「拒否」で答えます。緊急のときは聞かずに開けますが、%1$sに知らせが届きます。</string>
     <string name="locks_need_partner">先にパートナーを招待してください。許可をもらう相手です。</string>
     <string name="setup_title">このスマホでアプリをロックする前に</string>
     <string name="setup_hint">Androidの設定で、ご自身でオンにする必要があります。</string>
-    <string name="setup_usage">開いているアプリを知る</string>
+    <string name="setup_usage">開いているアプリを確認する</string>
     <string name="setup_usage_hint">使用状況へのアクセス</string>
-    <string name="setup_overlay">ロック中のアプリを隠す</string>
+    <string name="setup_overlay">ロック画面を表示する</string>
     <string name="setup_overlay_hint">他のアプリの上に重ねて表示</string>
     <string name="setup_notifications">通知</string>
     <string name="allow">許可</string>
@@ -96,8 +96,8 @@
     <string name="allow_for">許可する時間</string>
     <string name="reply_label">返事（任意）</string>
     <string name="your_apps">ロック中のアプリ</string>
-    <string name="watch_notice">「ロック中のアプリを隠しています」の通知</string>
-    <string name="watch_notice_hint">Androidの設定でオフにできます。アプリは隠れたままです。</string>
+    <string name="watch_notice">「ロック中のアプリを保護しています」の通知</string>
+    <string name="watch_notice_hint">Androidの設定でオフにできます。ロック自体は有効なままです。</string>
     <string name="watch_notice_hide">非表示</string>
     <string name="lock_an_app">アプリをロック</string>
     <string name="status_locked">ロック中</string>
@@ -204,8 +204,8 @@
     <string name="together_remove">削除</string>
     <string name="together_hint">YouTubeから動画を共有すると追加されます。前の動画が終わると、両方のスマホで次が再生されます。</string>
     <string name="together_watch_with">%sさんと見る</string>
-    <string name="together_save">キューに保存</string>
-    <string name="together_playing_both">二人のスマホで再生します</string>
+    <string name="together_save">次に再生に追加</string>
+    <string name="together_playing_both">ふたりのスマホで再生します</string>
     <string name="together_paste">リンクを貼り付け</string>
     <string name="together_paste_none">YouTubeのリンクがコピーされていません。YouTubeで「共有」›「リンクをコピー」。</string>
     <string name="together_hint_watching">YouTubeから動画を共有すると、すぐに両方のスマホで再生されます。あとで見る動画は、リンクをコピーして「次に再生」に貼り付けてください。</string>

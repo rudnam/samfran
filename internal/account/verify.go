@@ -35,10 +35,10 @@ func (h *Handler) sendConfirmation(ctx context.Context, userID int64, email, lan
 	if lang == "ja" {
 		return h.cfg.Mail.Send(ctx, mailer.Message{
 			To:      email,
-			Subject: h.cfg.AppName + "のメールアドレスの確認",
-			Body: fmt.Sprintf("こんにちは。\n\n次のリンクを開いて、このメールアドレスがあなたのものであることを確認してください。\n\n%s\n\n"+
-				"リンクの有効期限は%d時間です。%sのアカウントを作成した覚えがない場合は、このメールは無視してください。\n",
-				link, hours, h.cfg.AppName),
+			Subject: h.cfg.AppName + "のメールアドレス確認",
+			Body: fmt.Sprintf("%sをご利用いただきありがとうございます。\n\n次のリンクを開いて、メールアドレスの確認を完了してください。\n\n%s\n\n"+
+				"リンクの有効期限は%d時間です。心当たりがない場合は、このメールを破棄してください。\n",
+				h.cfg.AppName, link, hours),
 		})
 	}
 	return h.cfg.Mail.Send(ctx, mailer.Message{

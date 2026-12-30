@@ -386,7 +386,7 @@ internal fun CommentRow(c: Comment, space: com.rudnam.samfran.core.model.Space?,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .clickable(enabled = !busy, role = Role.Button, onClick = onDelete)
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
                     )
                 }
             }

@@ -20,7 +20,7 @@ import { BackLink } from '../../components/BackLink';
 import { href, navigate, replaceRoute, useRoute } from '../../router';
 import { labelOf } from '../shifts/codes';
 import { Icon } from '../../components/Icon';
-import { confirmDialog } from '../../components/Overlay';
+import { confirmDialog, Skeleton } from '../../components/Overlay';
 import { StopMap } from './StopMap';
 import { ErrorText } from '../../components/ErrorText';
 
@@ -297,6 +297,7 @@ export function BusPage() {
       )}
 
       <ErrorText message={error} />
+      {!all && !error && <Skeleton rows={3} />}
 
       {!shown && stop && buzzing && (
         <div className="card stack buzz" role="alertdialog" aria-label={t('Your stop is next')}>
@@ -496,7 +497,7 @@ function RideCard(p: {
   if (p.practice?.phase === 'done') {
     return (
       <div className="card stack trip done" role="status">
-        <p className="trip-big">{t('✓ That’s it')}</p>
+        <p className="trip-big"><Icon name="check" size={20} /> {t('That’s it')}</p>
         <p className="small">
           {t('On a real ride, start it in the SamFran Android app when you get on.')}
         </p>
@@ -882,6 +883,7 @@ function WherePage({ first, title, near, onPick }: { first: boolean; title: stri
           </div>
         </details>
         <ErrorText message={error} />
+      {!all && !error && <Skeleton rows={3} />}
       </div>
     </>
   );
@@ -922,6 +924,7 @@ function useStopSearch(query: string, near: { lat: number; lng: number } | null)
   useEffect(() => {
     const q = query.trim();
     if ([...q].length < 2) {
+      latest.current++;
       setFound(null);
       return;
     }

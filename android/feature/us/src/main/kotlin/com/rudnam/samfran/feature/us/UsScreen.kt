@@ -21,6 +21,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +51,7 @@ import com.rudnam.samfran.core.designsystem.component.PageTitle
 import com.rudnam.samfran.core.designsystem.component.PrimaryButton
 import com.rudnam.samfran.core.designsystem.component.SamFranCard
 import com.rudnam.samfran.core.designsystem.component.SecondaryButton
+import com.rudnam.samfran.core.designsystem.component.Skeleton
 import com.rudnam.samfran.core.designsystem.component.SettingRow
 import com.rudnam.samfran.core.designsystem.icon.LineIcon
 import com.rudnam.samfran.core.designsystem.icon.SamFranIcons
@@ -125,7 +127,7 @@ fun UsScreen(
                 CardTitle(stringResource(R.string.two_of_you))
                 val space = state.space
                 if (space == null) {
-                    Hint(stringResource(R.string.loading))
+                    Skeleton(rows = 2)
                 } else {
                     space.members.forEachIndexed { i, m ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -296,6 +298,12 @@ internal fun InviteLinkPanel(
             made != null -> {
                 OutlinedTextField(value = made.url, onValueChange = {}, readOnly = true, singleLine = true, label = { Text(stringResource(R.string.invite_link)) }, modifier = Modifier.fillMaxWidth())
                 var copied by rememberSaveable(made.url) { mutableStateOf(false) }
+                LaunchedEffect(copied) {
+                    if (copied) {
+                        kotlinx.coroutines.delay(2500)
+                        copied = false
+                    }
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(stringResource(R.string.share), { onShare(made.url) })
                     SecondaryButton(stringResource(if (copied) R.string.copied else R.string.copy), {

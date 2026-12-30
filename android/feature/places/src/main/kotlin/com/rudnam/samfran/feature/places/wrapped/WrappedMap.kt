@@ -3,6 +3,8 @@ package com.rudnam.samfran.feature.places.wrapped
 import android.content.res.Resources
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -233,7 +235,12 @@ internal fun routeTimes(stops: List<WrappedStop>, start: Int): RouteTimes = Rout
 @Composable
 internal fun RouteMap(stops: List<WrappedStop>, time: Time, start: Int, locale: Locale, modifier: Modifier = Modifier) {
     val resources = LocalContext.current.resources
-    val land = remember { coast(resources) }
+    val land by produceState<Path?>(coastCache, resources) {
+        if (value == null) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { coast(resources) }
+        }
+    }
+    val line = remember { Path() }
     val route = remember(stops, start) { Route(stops, start) }
     val measurer = rememberTextMeasurer()
     val ja = locale.language == "ja"
@@ -262,15 +269,17 @@ internal fun RouteMap(stops: List<WrappedStop>, time: Time, start: Int, locale: 
             translate(size.width / 2 - cam.center.x * cam.zoom, size.height / 2 - cam.center.y * cam.zoom)
             scale(cam.zoom, cam.zoom, pivot = Offset.Zero)
         }) {
-            drawPath(land, Wr.Land)
-            drawPath(land, Wr.Shore, style = Stroke(width = 1.dp.toPx() / cam.zoom))
+            land?.let {
+                drawPath(it, Wr.Land)
+                drawPath(it, Wr.Shore, style = Stroke(width = 1.dp.toPx() / cam.zoom))
+            }
         }
 
         drawTowns(names, ::screen, progress(t, 150, 600))
 
         // The line so far, with a soft glow under it.
         val (leg, f) = route.at(t)
-        val line = Path()
+        line.reset()
         route.points.firstOrNull()?.let { screen(it) }?.let { line.moveTo(it.x, it.y) }
         for (k in 0 until leg) route.legs[k].forEach { screen(it).let { p -> line.lineTo(p.x, p.y) } }
         val ball = if (route.legs.isEmpty()) route.points[0] else route.legs[leg].let { pts ->
