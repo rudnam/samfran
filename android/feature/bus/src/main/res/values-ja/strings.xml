@@ -28,7 +28,7 @@
     <string name="stop_alarm">アラームを止める</string>
     <string name="your_stop">降りる駅・バス停</string>
     <string name="buzzes_before">%s手前で振動します。</string>
-    <string name="early_right_before">バス停の直前です。</string>
+    <string name="early_right_before">降りる場所の直前です。</string>
     <string name="early_one_stop">およそ1つ手前です。</string>
     <string name="early_two_stops">およそ2つ手前です。</string>
     <string name="early_plenty">余裕をもって起きられます。</string>

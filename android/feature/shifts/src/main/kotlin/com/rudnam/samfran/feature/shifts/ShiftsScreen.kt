@@ -101,7 +101,7 @@ fun ShiftsScreen(
     val locale = currentLocale
     val data = state.data
     val me = data?.settings?.personName?.takeIf(String::isNotBlank) ?: stringResource(R.string.you)
-    PullToRefreshBox(isRefreshing = false, onRefresh = { actions.refresh() }) {
+    PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = { actions.refresh() }) {
         TabPage {
             item(key = "head") {
                 Row(verticalAlignment = Alignment.Top) {
@@ -223,6 +223,12 @@ fun ShiftsScreen(
                         if (feedPath.isNotEmpty()) {
                             // Which was just copied: Google Calendar's address, the plain link, or neither.
                             var copied by remember(feedPath) { mutableStateOf<Boolean?>(null) }
+                            LaunchedEffect(copied) {
+                                if (copied != null) {
+                                    kotlinx.coroutines.delay(2500)
+                                    copied = null
+                                }
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 LinkButton(stringResource(if (copied == true) R.string.copied else R.string.share_via_google_calendar), {
                                     onCopyCalendar(feedPath, true)

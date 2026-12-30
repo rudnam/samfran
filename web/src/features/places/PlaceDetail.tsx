@@ -4,8 +4,8 @@ import { BackLink } from '../../components/BackLink';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { api, errorMessage, type Place } from '../../api';
 import { useCached } from '../../cache';
-import { confirmDialog, Skeleton } from '../../components/Overlay';
-import { StarPicker } from '../../components/Stars';
+import { confirmDialog, showToast, Skeleton } from '../../components/Overlay';
+import { StarPicker, StaticStars } from '../../components/Stars';
 import { t, tn } from '../../i18n';
 import { href, replaceRoute } from '../../router';
 import { Avatar, personTone, useSpace } from '../../space';
@@ -194,6 +194,7 @@ export function PlaceDetail({ id }: { id: number }) {
   async function saveReposition() {
     if (await change(() => api.setCoverPosition(id, Math.round(pos.x), Math.round(pos.y)))) {
       setRepositioning(false);
+      showToast({ message: t('Saved.') });
     }
   }
 
@@ -345,10 +346,7 @@ export function PlaceDetail({ id }: { id: number }) {
               {(theirs ?? partner)!.name}
             </span>
             {theirs ? (
-              <span className="stars-static" aria-label={t('{n} stars', { n: theirs.stars })}>
-                {'★'.repeat(theirs.stars)}
-                <span className="off">{'★'.repeat(5 - theirs.stars)}</span>
-              </span>
+              <StaticStars value={theirs.stars} label={t('{n} stars', { n: theirs.stars })} />
             ) : (
               <span className="muted">{t('Not rated yet')}</span>
             )}
@@ -363,7 +361,7 @@ export function PlaceDetail({ id }: { id: number }) {
         </div>
       )}
 
-      <Comments place={r} onChange={setR} />
+      <Comments place={r} been={!!beenOn} onChange={setR} />
 
       <button type="button" className="link danger" disabled={busy} onClick={remove}>
         {t('Delete this place')}

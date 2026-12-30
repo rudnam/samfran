@@ -21,10 +21,22 @@ export function StarPicker({ value, onChange, disabled }: { value: number; onCha
   );
 }
 
-function StarIcon() {
+export function StarIcon({ size = 30 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
       <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" />
     </svg>
+  );
+}
+
+export function StaticStars({ value, label }: { value: number; label: string }) {
+  return (
+    <span className="stars-static" aria-label={label}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className={n <= value ? 'on' : 'off'}>
+          <StarIcon size={22} />
+        </span>
+      ))}
+    </span>
   );
 }

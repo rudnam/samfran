@@ -224,7 +224,12 @@ function SignedIn({ session, route, onLeaveDemo, onSignOut }: {
   // The last answer, kept on this device, so the tabs don't jump while the space loads.
   const [known] = useState(() => lastFeatures(me.email));
   useEffect(() => {
-    if (space) localStorage.setItem(featuresKey + me.email, JSON.stringify(space.features));
+    if (!space) return;
+    try {
+      localStorage.setItem(featuresKey + me.email, JSON.stringify(space.features));
+    } catch {
+      // Private browsing: features still work until the page is closed.
+    }
   }, [space, me.email]);
   const features = space?.features ?? known;
   const page = route.page.startsWith('shifts') && features && !features.shifts ? 'home' : route.page === 'bus' && features && !features.ride ? 'home' : route.page;

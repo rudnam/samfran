@@ -458,16 +458,14 @@ private fun Loved(c: LeafContext, time: Time) = Ground(Wr.Honey) {
 @Composable
 private fun LovedRows(c: LeafContext, time: Time) {
     val w = c.w
-    run {
-        w.loved.take(LOVED_SHOWN).forEachIndexed { i, stop ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).rise(time, 1400 + i * 130), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Shot(stop.photo?.thumbUrl, Modifier.size(48.dp).clip(RoundedCornerShape(11.dp)), stop.category.recapColor.copy(alpha = 0.35f))
-                Column(Modifier.weight(1f)) {
-                    Text(stop.name, style = body(15.sp, Wr.Ink, FontWeight.Bold).copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOf(cityOf(stop.area), shortMonth(stop.on, c.locale)).filter { it.isNotEmpty() }.joinToString(" · "), style = body(12.sp, Color(0xFF6E5A2E)), maxLines = 1)
-                }
-                Text("%02d".format(i + 1), style = body(11.sp, Wr.Umber, FontWeight.ExtraBold))
+    w.loved.take(LOVED_SHOWN).forEachIndexed { i, stop ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).rise(time, 1400 + i * 130), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Shot(stop.photo?.thumbUrl, Modifier.size(48.dp).clip(RoundedCornerShape(11.dp)), stop.category.recapColor.copy(alpha = 0.35f))
+            Column(Modifier.weight(1f)) {
+                Text(stop.name, style = body(15.sp, Wr.Ink, FontWeight.Bold).copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOf(cityOf(stop.area), shortMonth(stop.on, c.locale)).filter { it.isNotEmpty() }.joinToString(" · "), style = body(12.sp, Color(0xFF6E5A2E)), maxLines = 1)
             }
+            Text("%02d".format(i + 1), style = body(11.sp, Wr.Umber, FontWeight.ExtraBold))
         }
     }
 }
@@ -500,29 +498,27 @@ private fun Words(c: LeafContext, time: Time) = Ground(Wr.Red) {
 
 @Composable
 private fun Quotes(c: LeafContext, time: Time) {
-    run {
-        val turns = listOf(-1.5f, 1.5f, -1f, 1f)
-        c.w.words.take(4).forEachIndexed { n, words ->
-            val tone = c.space?.toneOf(words.by) ?: Tone.A
-            Column(
-                Modifier
-                    .padding(bottom = 16.dp)
-                    .fillMaxWidth()
-                    .pop(time, 600 + n * 2_000, turns[n])
-                    .shadow(10.dp, RoundedCornerShape(18.dp))
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFFFFFDFA))
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(R.string.wr_quote, words.text), style = body(18.sp, Wr.Ink, FontWeight.Bold).copy(lineHeight = 24.sp), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(20.dp).clip(CircleShape).background(if (tone == Tone.B) Color(0xFFFF8A1F) else Wr.Red), contentAlignment = Alignment.Center) {
-                        Text(words.by.take(1).uppercase(), style = body(10.sp, Color.White, FontWeight.ExtraBold).copy(lineHeight = 12.sp))
-                    }
-                    Text(words.by, style = body(12.sp, Wr.Ink, FontWeight.Bold))
-                    Text(listOf(words.place, shortDate(words.on, c.locale)).filter { it.isNotEmpty() }.joinToString(" · "), style = body(12.sp, Color(0xFF7A6C5F)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val turns = listOf(-1.5f, 1.5f, -1f, 1f)
+    c.w.words.take(4).forEachIndexed { n, words ->
+        val tone = c.space?.toneOf(words.by) ?: Tone.A
+        Column(
+            Modifier
+                .padding(bottom = 16.dp)
+                .fillMaxWidth()
+                .pop(time, 600 + n * 2_000, turns[n])
+                .shadow(10.dp, RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFFFFFDFA))
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.wr_quote, words.text), style = body(18.sp, Wr.Ink, FontWeight.Bold).copy(lineHeight = 24.sp), maxLines = 4, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(20.dp).clip(CircleShape).background(if (tone == Tone.B) Color(0xFFFF8A1F) else Wr.Red), contentAlignment = Alignment.Center) {
+                    Text(words.by.take(1).uppercase(), style = body(10.sp, Color.White, FontWeight.ExtraBold).copy(lineHeight = 12.sp))
                 }
+                Text(words.by, style = body(12.sp, Wr.Ink, FontWeight.Bold))
+                Text(listOf(words.place, shortDate(words.on, c.locale)).filter { it.isNotEmpty() }.joinToString(" · "), style = body(12.sp, Color(0xFF7A6C5F)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

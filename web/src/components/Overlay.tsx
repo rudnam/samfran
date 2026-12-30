@@ -17,11 +17,11 @@ interface Toast {
   id: number;
   message: string;
   /** e.g. "Undo". */
-  action: string;
+  action?: string;
   /** The action was tapped. */
-  onAction: () => void;
+  onAction?: () => void;
   /** It went away without the action: timed out, or made way for another. */
-  onClose: () => void;
+  onClose?: () => void;
   /** Playing its exit animation before removal. */
   closing?: boolean;
 }
@@ -70,7 +70,7 @@ export function showToast(o: Omit<Toast, 'id' | 'closing'>) {
 export function closeToast(immediate = false) {
   const was = toast;
   dropToast(immediate);
-  was?.onClose();
+  was?.onClose?.();
 }
 
 /** Takes the toast away without running anything. */
@@ -145,17 +145,19 @@ export function Overlays() {
       {shown && (
         <div className={shown.closing ? 'toast closing' : 'toast'} role="status" key={shown.id}>
           <span className="grow">{shown.message}</span>
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              if (shown.closing) return;
-              dropToast();
-              shown.onAction();
-            }}
-          >
-            {shown.action}
-          </button>
+          {shown.action && shown.onAction && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                if (shown.closing) return;
+                dropToast();
+                shown.onAction?.();
+              }}
+            >
+              {shown.action}
+            </button>
+          )}
         </div>
       )}
     </>

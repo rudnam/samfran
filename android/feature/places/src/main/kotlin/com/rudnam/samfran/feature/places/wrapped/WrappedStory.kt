@@ -279,7 +279,7 @@ private fun Chrome(count: Int, page: Int, done: () -> Float, dark: Boolean, mute
 private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier, tint: Color = Color.White) {
     val label = stringResource(R.string.close)
     Box(
-        modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose).semantics { contentDescription = label },
+        modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(16.dp)) {
@@ -295,7 +295,7 @@ private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier, tint
 private fun SoundButton(muted: Boolean, tint: Color, onClick: () -> Unit) {
     val label = stringResource(if (muted) R.string.wr_unmute else R.string.wr_mute)
     Box(
-        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(20.dp)) {
@@ -323,26 +323,38 @@ private fun SoundButton(muted: Boolean, tint: Color, onClick: () -> Unit) {
 @Composable
 private fun Song(file: File?, startMs: Int, playing: Boolean, muted: Boolean, round: Int) {
     if (file == null) return
-    val player = remember(file) {
-        runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                setDataSource(file.path)
-                prepare()
-                setVolume(0f, 0f)
-            }
-        }.getOrNull()
-    } ?: return
-    DisposableEffect(player) { onDispose { player.release() } }
+    var player by remember(file) { mutableStateOf<MediaPlayer?>(null) }
+    DisposableEffect(file) {
+        onDispose {
+            player?.release()
+            player = null
+        }
+    }
+    LaunchedEffect(file) {
+        val prepared = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val mp = MediaPlayer()
+            runCatching {
+                mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                mp.setDataSource(file.path)
+                mp.prepare()
+                mp.setVolume(0f, 0f)
+                mp
+            }.onFailure {
+                mp.release()
+            }.getOrNull()
+        }
+        player = prepared
+    }
+    val active = player ?: return
     var volume by remember { mutableStateOf(0f) }
     var from by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(playing, round) {
-        if (playing) player.start() else if (player.isPlaying) player.pause()
+    LaunchedEffect(active, playing, round) {
+        if (playing) active.start() else if (active.isPlaying) active.pause()
     }
     // From the start (again, for Watch again), fading in over two seconds; in and out with the sound button.
-    LaunchedEffect(muted, round) {
+    LaunchedEffect(active, muted, round) {
         if (from != round) {
-            player.seekTo(startMs)
+            active.seekTo(startMs)
             volume = 0f
             from = round
         }
@@ -352,8 +364,8 @@ private fun Song(file: File?, startMs: Int, playing: Boolean, muted: Boolean, ro
             delay(50)
         }
     }
-    LaunchedEffect(player) {
-        snapshotFlow { volume }.collect { v -> player.setVolume(v * v, v * v) }
+    LaunchedEffect(active) {
+        snapshotFlow { volume }.collect { v -> active.setVolume(v * v, v * v) }
     }
 }
 

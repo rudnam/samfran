@@ -8,6 +8,7 @@ import { locale } from '../../language';
 import { monthName } from '../shifts/codes';
 import { markSeen, seenUpTo } from './unseen';
 import { ErrorText } from '../../components/ErrorText';
+import { Skeleton } from '../../components/Overlay';
 
 const setting: Record<string, () => string> = {
   person_name: () => t('whose shifts'),
@@ -102,6 +103,7 @@ export function ActivityCard() {
   return (
     <div className="card stack">
       <h2>{t('Recent changes')}</h2>
+      {!list && !error && <Skeleton rows={3} />}
       <ErrorText message={error} />
       {list && shown.length === 0 && <p className="muted">{t('Nothing yet. Changes either of you make show up here.')}</p>}
       {shown.length > 0 && (

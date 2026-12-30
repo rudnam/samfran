@@ -106,7 +106,7 @@ fun WatchScreen(state: WatchUiState, actions: WatchActions, onBack: () -> Unit, 
     val partner = state.space?.partner?.name ?: stringResource(R.string.someone)
     val session = state.watch?.session?.takeIf { !it.finished || it.me?.joined == true }
     val queue = state.watch?.queue.orEmpty()
-    SubPage(onBack = onBack, title = stringResource(R.string.together)) {
+    SubPage(onBack = onBack) {
         PageTitle(stringResource(R.string.together))
         state.problem?.problem()?.let { ErrorText(it) }
 
@@ -232,11 +232,11 @@ private fun QueueRow(item: QueueItem, first: Boolean, state: WatchUiState, actio
         }
         Row {
             if (!first) {
-                IconButton(onClick = { actions.moveUp(item.id) }, Modifier.size(40.dp), enabled = !state.busy) {
+                IconButton(onClick = { actions.moveUp(item.id) }, Modifier.size(48.dp), enabled = !state.busy) {
                     LineIcon(SamFranIcons.up, stringResource(R.string.together_move_up), tint = colors.muted)
                 }
             }
-            IconButton(onClick = { actions.remove(item.id) }, Modifier.size(40.dp), enabled = !state.busy) {
+            IconButton(onClick = { actions.remove(item.id) }, Modifier.size(48.dp), enabled = !state.busy) {
                 LineIcon(SamFranIcons.close, stringResource(R.string.together_remove), tint = colors.muted)
             }
         }

@@ -180,7 +180,7 @@
     <string name="photo_unreadable">この写真はここでは開けません。JPEG・PNG・WebPの画像を選んでください。</string>
     <!-- ふたりの1年（wrapped/）、1月に。 -->
     <string name="wr_card_title">ふたりの%d年</string>
-    <string name="wr_card_body">行った場所、写真、地図でふり返る1年。タップして見る。</string>
+    <string name="wr_card_body">行った場所、写真、地図でふり返る1年。タップして見る</string>
     <string name="wr_failed">ふたりの1年を読み込めませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="wr_retry">もう一度</string>
     <string name="wr_mute">音を消す</string>
@@ -193,7 +193,7 @@
         <item quantity="other">か所</item>
     </plurals>
     <plurals name="wr_across_cities">
-        <item quantity="other">%dの街で</item>
+        <item quantity="other">%dつの街で</item>
     </plurals>
     <plurals name="wr_on_days">
         <item quantity="other">%d日間のおでかけ</item>
@@ -204,7 +204,7 @@
     <string name="wr_km">km</string>
     <string name="wr_farthest_two">いちばん遠い2か所の距離</string>
     <plurals name="wr_cities_label">
-        <item quantity="other">の街</item>
+        <item quantity="other">つの街</item>
     </plurals>
     <plurals name="wr_days_label">
         <item quantity="other">日のおでかけ</item>
@@ -220,7 +220,7 @@
     </plurals>
     <string name="wr_where_in_month">%2$sは%1$s。</string>
     <string name="wr_and">、</string>
-    <string name="wr_biggest_day">いちばん濃い日・%s</string>
+    <string name="wr_biggest_day">いちばん巡った日・%s</string>
     <plurals name="wr_in_one_day">
         <item quantity="other">1日で%dか所</item>
     </plurals>

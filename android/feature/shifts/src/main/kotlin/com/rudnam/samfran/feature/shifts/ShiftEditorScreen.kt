@@ -117,7 +117,7 @@ fun ShiftEditorScreen(state: ShiftEditorUiState, actions: ShiftEditorActions, on
                             selected = state.focused?.let { state.codes[it] } == code,
                             onClick = { actions.chip(code) },
                             label = { Text(code, fontWeight = FontWeight.Bold) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.a.bg),
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.highlight),
                             modifier = Modifier.semantics { contentDescription = "$code, ${ShiftCodes.labelOf(meaning.label)}" },
                         )
                     }
@@ -351,7 +351,7 @@ private fun PersonLine(state: ShiftEditorUiState, date: LocalDate, p: PersonRow,
             softWrap = false,
             modifier = Modifier.width(86.dp).padding(horizontal = 2.dp),
         )
-        IconButton(onClick = { actions.removePerson(p.key) }, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = { actions.removePerson(p.key) }, modifier = Modifier.size(48.dp)) {
             LineIcon(SamFranIcons.close, stringResource(R.string.remove_person, label), tint = colors.muted, size = 18.dp)
         }
     }

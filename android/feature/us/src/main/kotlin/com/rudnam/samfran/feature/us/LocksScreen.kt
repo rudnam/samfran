@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,6 +62,7 @@ import com.rudnam.samfran.core.designsystem.component.PageTitle
 import com.rudnam.samfran.core.designsystem.component.PrimaryButton
 import com.rudnam.samfran.core.designsystem.component.SamFranCard
 import com.rudnam.samfran.core.designsystem.component.SecondaryButton
+import com.rudnam.samfran.core.designsystem.component.Skeleton
 import com.rudnam.samfran.core.designsystem.component.SettingRow
 import com.rudnam.samfran.core.designsystem.icon.LineIcon
 import com.rudnam.samfran.core.designsystem.icon.SamFranIcons
@@ -223,11 +225,11 @@ fun LocksScreen(
     val page = state.page
     val partner = page?.partner.orEmpty()
     val today = state.now.atZone(ZoneId.systemDefault()).toLocalDate()
-    SubPage(onBack = onBack, title = stringResource(R.string.locks)) {
+    SubPage(onBack = onBack) {
         PageTitle(stringResource(R.string.locks))
         state.problem?.problem()?.let { ErrorText(it) }
         if (page == null) {
-            Hint(stringResource(R.string.loading))
+            Skeleton(rows = 3)
             return@SubPage
         }
         if (partner.isEmpty()) {
@@ -258,8 +260,8 @@ fun LocksScreen(
         }
 
         // Both weeks' bars share one scale, so the two can be compared at a glance.
-        val myWeek = page.screenWeek(mine = true, today)
-        val theirWeek = page.screenWeek(mine = false, today)
+        val myWeek = remember(page, today) { page.screenWeek(mine = true, today) }
+        val theirWeek = remember(page, today) { page.screenWeek(mine = false, today) }
         val scale = maxOf(myWeek.most, theirWeek.most)
 
         SamFranCard {
@@ -402,7 +404,7 @@ private fun Answer(r: LockRequest, state: LocksUiState, actions: LocksActions) {
                         selected = m == picked,
                         onClick = { actions.setAllowMinutes(r.id, m) },
                         label = { Text(minutesText(m)) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.a.bg),
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.highlight),
                     )
                 }
             }
@@ -448,15 +450,16 @@ private fun describe(r: LockRequest): String {
 fun AppIcon(packageName: String, label: String, size: Dp = 40.dp) {
     val context = LocalContext.current
     val preview = LocalInspectionMode.current
-    val icon: ImageBitmap? = remember(packageName) {
-        if (preview) {
-            null
-        } else {
-            runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+    val icon: ImageBitmap? by produceState<ImageBitmap?>(null, packageName, preview) {
+        if (!preview) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+            }
         }
     }
-    if (icon != null) {
-        Image(icon, null, Modifier.size(size))
+    val loaded = icon
+    if (loaded != null) {
+        Image(loaded, null, Modifier.size(size))
     } else {
         Box(
             Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(SamFranTheme.colors.sunken),
@@ -478,7 +481,7 @@ internal fun LockAppDestination(navigation: UsNavigation, viewModel: LocksViewMo
 @Composable
 fun LockAppScreen(state: LocksUiState, actions: LocksActions, onBack: () -> Unit, onLocked: () -> Unit) {
     val colors = SamFranTheme.colors
-    SubPage(onBack = onBack, title = stringResource(R.string.lock_an_app)) {
+    SubPage(onBack = onBack) {
         PageTitle(stringResource(R.string.lock_an_app))
         state.problem?.problem()?.let { ErrorText(it) }
         OutlinedTextField(
@@ -491,7 +494,7 @@ fun LockAppScreen(state: LocksUiState, actions: LocksActions, onBack: () -> Unit
         )
         val apps = state.shownApps
         when {
-            apps == null -> Hint(stringResource(R.string.loading))
+            apps == null -> Skeleton(rows = 4)
             apps.isEmpty() -> Hint(stringResource(R.string.no_apps))
             else -> SamFranCard(spacing = 0) {
                 apps.forEachIndexed { i, app ->

@@ -49,7 +49,7 @@ export function CommentList({
   );
 }
 
-export function Comments({ place, onChange }: { place: Place; onChange: (r: Place) => void }) {
+export function Comments({ place, been, onChange }: { place: Place; been: boolean; onChange: (r: Place) => void }) {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -83,7 +83,7 @@ export function Comments({ place, onChange }: { place: Place; onChange: (r: Plac
     <div className="card stack">
       <h2>{t('Comments')}</h2>
       {comments.length === 0 ? (
-        <p className="muted">{t('No comments yet. How was it?')}</p>
+        <p className="muted">{been ? t('No comments yet. How was it?') : t('No comments yet.')}</p>
       ) : (
         <CommentList comments={comments} busy={busy} label={t('Comments')} onDelete={remove} />
       )}

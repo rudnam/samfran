@@ -49,6 +49,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -407,6 +408,16 @@ private fun PhotoViewer(
     )
     BackHandler(onBack = ::dismiss)
     Dialog(onDismissRequest = ::dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        DisposableEffect(view) {
+            val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+            val wasLight = controller?.isAppearanceLightStatusBars
+            if (controller != null) controller.isAppearanceLightStatusBars = false
+            onDispose {
+                if (controller != null && wasLight != null) controller.isAppearanceLightStatusBars = wasLight
+            }
+        }
         Box(
             Modifier
                 .fillMaxSize()

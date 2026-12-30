@@ -50,7 +50,7 @@
     <string name="name_on_sheet">勤務表上の名前</string>
     <string name="name_on_sheet_hint">正しい行を読めるよう、勤務表の表記どおりに入力してください。</string>
     <string name="shift_lengths">シフトの長さ</string>
-    <string name="shift_lengths_hint">英字ごとの拘束時間（休憩込み）。13F は13:00開始で、Fの長さだけ続きます。</string>
+    <string name="shift_lengths_hint">英字ごとの拘束時間（休憩込み）。13F は13:00開始で、Fに設定した勤務時間になります。</string>
     <string name="letter">英字</string>
     <string name="hours_for">%sの時間</string>
     <string name="h">時間</string>
@@ -72,7 +72,7 @@
     <string name="with_names">一緒: %s</string>
     <string name="done">完了</string>
     <string name="use_usual_days">いつもの日に戻す</string>
-    <string name="closing_usual_hint">設定のいつもの日です。ここで変えると%1$sだけ変わります。</string>
+    <string name="closing_usual_hint">設定で登録した日を使います。ここで変えると%1$sだけ変わります。</string>
     <string name="closing_own_hint">%1$sだけの日です。ほかの月はいつもの日のままです。</string>
     <string name="no_closing_this_month">今月は締め申請通知なし</string>
     <!-- A day's people, on the edit screen -->

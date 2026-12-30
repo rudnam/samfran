@@ -268,7 +268,7 @@ fun LockCover(state: LockCoverUiState, actions: LockCoverActions, onClose: () ->
                                     selected = m == state.minutes,
                                     onClick = { actions.setMinutes(m) },
                                     label = { Text(minutesText(m)) },
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.a.bg),
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.highlight),
                                 )
                             }
                         }

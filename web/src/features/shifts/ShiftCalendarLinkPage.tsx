@@ -19,6 +19,12 @@ export function ShiftCalendarLinkPage() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 2500);
+    return () => clearTimeout(id);
+  }, [copied]);
+
   // The link is always on: it's made the first time this page is opened.
   useEffect(() => {
     api
