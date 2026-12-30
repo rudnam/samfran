@@ -361,7 +361,7 @@ export function PlaceDetail({ id }: { id: number }) {
         </div>
       )}
 
-      <Comments place={r} been={beenOn} onChange={setR} />
+      <Comments place={r} been={!!beenOn} onChange={setR} />
 
       <button type="button" className="link danger" disabled={busy} onClick={remove}>
         {t('Delete this place')}

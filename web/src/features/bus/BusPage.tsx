@@ -883,7 +883,6 @@ function WherePage({ first, title, near, onPick }: { first: boolean; title: stri
           </div>
         </details>
         <ErrorText message={error} />
-      {!all && !error && <Skeleton rows={3} />}
       </div>
     </>
   );

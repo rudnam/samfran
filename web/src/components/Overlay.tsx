@@ -70,7 +70,7 @@ export function showToast(o: Omit<Toast, 'id' | 'closing'>) {
 export function closeToast(immediate = false) {
   const was = toast;
   dropToast(immediate);
-  was?.onClose();
+  was?.onClose?.();
 }
 
 /** Takes the toast away without running anything. */
