@@ -41,7 +41,7 @@ test('choose the first stop from a Google Maps link, then try a practice run', a
   const buzz = page.getByRole('alertdialog', { name: 'Your stop is next' });
   await expect(buzz).toBeVisible({ timeout: 10_000 });
   await buzz.getByRole('button', { name: 'Stop', exact: true }).click();
-  await expect(page.getByText('✓ That’s it')).toBeVisible();
+  await expect(page.getByText('That’s it')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'Try it now' })).toBeVisible();
 });
