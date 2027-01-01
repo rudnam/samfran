@@ -210,4 +210,6 @@
     <string name="together_paste_none">YouTubeのリンクがコピーされていません。YouTubeで「共有」›「リンクをコピー」。</string>
     <string name="together_hint_watching">YouTubeから動画を共有すると、すぐに両方のスマホで再生されます。あとで見る動画は、リンクをコピーして「次に再生」に貼り付けてください。</string>
     <string name="together_entry_queue">次に再生 %1$d本・%2$s</string>
+    <string name="our_years">ふたりの1年</string>
+    <string name="our_year">ふたりの%d年</string>
 </resources>

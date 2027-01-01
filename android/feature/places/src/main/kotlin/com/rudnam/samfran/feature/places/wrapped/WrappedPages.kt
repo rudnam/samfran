@@ -105,6 +105,8 @@ internal class LeafContext(
     val locale: Locale,
     val onShare: () -> Unit,
     val onAgain: () -> Unit,
+    val onSave: () -> Unit = {},
+    val forExport: Boolean = false,
 )
 
 @Composable
@@ -124,9 +126,14 @@ internal fun LeafContent(leaf: Leaf, c: LeafContext, time: Time) {
 
 /** A page's ground, edge to edge, with its content clear of the bars and the story's controls. */
 @Composable
-private fun Ground(color: Color, content: @Composable BoxScope.() -> Unit) {
+private fun Ground(color: Color, forExport: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     Box(Modifier.fillMaxSize().background(color)) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 56.dp), content = content)
+        val inner = if (forExport) {
+            Modifier.fillMaxSize().padding(top = 24.dp)
+        } else {
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 56.dp)
+        }
+        Box(inner, content = content)
     }
 }
 
@@ -176,8 +183,11 @@ private val pile = listOf(
 )
 
 @Composable
-private fun Cover(c: LeafContext, time: Time) = Ground(Wr.Night) {
-    val shots = remember(c.w) { (c.w.collage.map { it.thumbUrl } + c.w.stops.mapNotNull { it.photo?.thumbUrl }).distinct().take(pile.size) }
+private fun Cover(c: LeafContext, time: Time) = Ground(Wr.Night, c.forExport) {
+    val shots = remember(c.w, c.forExport) {
+        (c.w.collage.map { if (c.forExport) it.url else it.thumbUrl } +
+            c.w.stops.mapNotNull { it.photo?.let { p -> if (c.forExport) p.url else p.thumbUrl } }).distinct().take(pile.size)
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().height(420.dp).padding(top = 24.dp)) {
         val k = maxWidth.value / 390f
         pile.forEachIndexed { n, (x, y, w, h, r) ->
@@ -198,19 +208,21 @@ private fun Cover(c: LeafContext, time: Time) = Ground(Wr.Night) {
         c.space?.members?.takeIf { it.size == 2 }?.sortedBy { it.me }?.let { (a, b) -> Kicker("${a.name} & ${b.name}", Wr.Peach, time, 1600) }
         Text(stringResource(R.string.wr_our_year, c.w.year), style = display(76.sp, Wr.Paper, -0.035f).copy(lineHeight = 70.sp), modifier = Modifier.rise(time, 1750))
         Text(stringResource(R.string.wr_cover_body), style = body(17.sp, Wr.Sand), modifier = Modifier.rise(time, 2000))
-        Text(
-            stringResource(R.string.wr_tap_to_start),
-            style = body(13.sp, Color(0xFF9C8C7E), FontWeight.SemiBold),
-            modifier = Modifier.fillMaxWidth().padding(top = 18.dp).rise(time, 2600),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        if (!c.forExport) {
+            Text(
+                stringResource(R.string.wr_tap_to_start),
+                style = body(13.sp, Color(0xFF9C8C7E), FontWeight.SemiBold),
+                modifier = Modifier.fillMaxWidth().padding(top = 18.dp).rise(time, 2600),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
     }
 }
 
 // 2 · How many places, and of what kind.
 
 @Composable
-private fun Count(c: LeafContext, time: Time) = Ground(Wr.Cream) {
+private fun Count(c: LeafContext, time: Time) = Ground(Wr.Cream, c.forExport) {
     val w = c.w
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 40.dp, bottom = 36.dp)) {
         Kicker(stringResource(R.string.wr_we_went_to), Wr.Rust, time)
@@ -252,7 +264,7 @@ private fun Count(c: LeafContext, time: Time) = Ground(Wr.Cream) {
 // 3 · The map.
 
 @Composable
-private fun MapLeaf(c: LeafContext, time: Time) = Ground(Wr.Ground) {
+private fun MapLeaf(c: LeafContext, time: Time) = Ground(Wr.Ground, c.forExport) {
     val w = c.w
     val stops = remember(w) { w.located }
     val times = remember(stops) { routeTimes(stops, MAP_START) }
@@ -293,7 +305,7 @@ private fun Stat(big: String, unit: String, sub: String, modifier: Modifier) {
 // 4 · The busiest months.
 
 @Composable
-private fun Months(c: LeafContext, time: Time) = Ground(Wr.Orange) {
+private fun Months(c: LeafContext, time: Time) = Ground(Wr.Orange, c.forExport) {
     val w = c.w
     val most = w.months.max()
     val tops = w.months.indices.filter { w.months[it] == most }.take(2)
@@ -354,7 +366,12 @@ private fun BigDay(c: LeafContext, time: Time) {
             Box(Modifier.fillMaxWidth().height(130.dp).align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(Wr.Cream.copy(alpha = 0f), Wr.Cream))))
             Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
         }
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 28.dp).padding(top = 250.dp, bottom = 24.dp)) {
+        val contentMod = if (c.forExport) {
+            Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 250.dp, bottom = 24.dp)
+        } else {
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 28.dp).padding(top = 250.dp, bottom = 24.dp)
+        }
+        Column(contentMod) {
             Kicker(stringResource(R.string.wr_biggest_day, shortDate(day.on, c.locale)), Wr.Rust, time, 300)
             val cities = day.stops.map { cityOf(it.area) }.filter { it.isNotEmpty() }.distinct()
             val n = day.stops.size
@@ -404,7 +421,7 @@ private fun tiles(n: Int): List<IntArray> {
 }
 
 @Composable
-private fun Photos(c: LeafContext, time: Time) = Ground(Wr.Night) {
+private fun Photos(c: LeafContext, time: Time) = Ground(Wr.Night, c.forExport) {
     val w = c.w
     val shots: List<WrappedShot> = w.collage.take(10)
     val layout = tiles(shots.size)
@@ -416,7 +433,7 @@ private fun Photos(c: LeafContext, time: Time) = Ground(Wr.Night) {
             val rowHeight = minOf(cell, (maxHeight - gap * (rows - 1)) / rows)
             layout.forEachIndexed { i, (col, row, cw, rh, turn) ->
                 Shot(
-                    shots[i].thumbUrl,
+                    if (c.forExport) shots[i].url else shots[i].thumbUrl,
                     Modifier
                         .offset((cell + gap) * col, (rowHeight + gap) * row)
                         .size(cell * cw + gap * (cw - 1), rowHeight * rh + gap * (rh - 1))
@@ -440,7 +457,7 @@ private fun Photos(c: LeafContext, time: Time) = Ground(Wr.Night) {
 // 7 · The places both gave five stars.
 
 @Composable
-private fun Loved(c: LeafContext, time: Time) = Ground(Wr.Honey) {
+private fun Loved(c: LeafContext, time: Time) = Ground(Wr.Honey, c.forExport) {
     val w = c.w
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 36.dp, bottom = 24.dp)) {
         Kicker(stringResource(R.string.wr_both_five), Wr.Umber, time)
@@ -460,7 +477,7 @@ private fun LovedRows(c: LeafContext, time: Time) {
     val w = c.w
     w.loved.take(LOVED_SHOWN).forEachIndexed { i, stop ->
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).rise(time, 1400 + i * 130), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Shot(stop.photo?.thumbUrl, Modifier.size(48.dp).clip(RoundedCornerShape(11.dp)), stop.category.recapColor.copy(alpha = 0.35f))
+            Shot(stop.photo?.let { if (c.forExport) it.url else it.thumbUrl }, Modifier.size(48.dp).clip(RoundedCornerShape(11.dp)), stop.category.recapColor.copy(alpha = 0.35f))
             Column(Modifier.weight(1f)) {
                 Text(stop.name, style = body(15.sp, Wr.Ink, FontWeight.Bold).copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(listOf(cityOf(stop.area), shortMonth(stop.on, c.locale)).filter { it.isNotEmpty() }.joinToString(" · "), style = body(12.sp, Color(0xFF6E5A2E)), maxLines = 1)
@@ -486,7 +503,7 @@ private fun Star(modifier: Modifier) {
 // 8 · What they wrote.
 
 @Composable
-private fun Words(c: LeafContext, time: Time) = Ground(Wr.Red) {
+private fun Words(c: LeafContext, time: Time) = Ground(Wr.Red, c.forExport) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 36.dp, bottom = 24.dp)) {
         Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Kicker(stringResource(R.string.wr_in_our_words), Wr.Blush, time)
@@ -527,7 +544,7 @@ private fun Quotes(c: LeafContext, time: Time) {
 // 9 · What's next, and the way out.
 
 @Composable
-private fun Outro(c: LeafContext, time: Time) = Ground(Wr.Night) {
+private fun Outro(c: LeafContext, time: Time) = Ground(Wr.Night, c.forExport) {
     val w = c.w
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 44.dp, bottom = 28.dp)) {
         Kicker(stringResource(R.string.wr_next_up), Wr.Peach, time)
@@ -547,7 +564,7 @@ private fun Outro(c: LeafContext, time: Time) = Ground(Wr.Night) {
             }
         }
         Spacer(Modifier.weight(1f))
-        OutroButtons(c, time)
+        if (!c.forExport) OutroButtons(c, time)
     }
 }
 
@@ -555,13 +572,24 @@ private fun Outro(c: LeafContext, time: Time) = Ground(Wr.Night) {
 private fun ColumnScope.OutroButtons(c: LeafContext, time: Time) {
     Column(Modifier.fillMaxWidth().rise(time, 2300), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.material3.Button(
-            onClick = c.onShare,
+            onClick = c.onSave,
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(27.dp),
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Wr.Glow, contentColor = Wr.Night),
-        ) { Text(stringResource(R.string.wr_share), style = body(16.sp, Wr.Night, FontWeight.ExtraBold)) }
-        androidx.compose.material3.TextButton(onClick = c.onAgain, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-            Text(stringResource(R.string.wr_watch_again), style = body(15.sp, Wr.Paper, FontWeight.Bold))
+        ) { Text(stringResource(R.string.wr_save_our_year), style = body(16.sp, Wr.Night, FontWeight.ExtraBold)) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.Button(
+                onClick = c.onShare,
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = Wr.Paper.copy(alpha = 0.12f),
+                    contentColor = Wr.Paper,
+                ),
+            ) { Text(stringResource(R.string.wr_share_card), style = body(14.sp, Wr.Paper, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            androidx.compose.material3.TextButton(onClick = c.onAgain, modifier = Modifier.weight(1f).height(48.dp)) {
+                Text(stringResource(R.string.wr_watch_again), style = body(14.sp, Wr.Paper, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

@@ -11,6 +11,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
+/** GET /api/wrapped (internal/place/wrapped.go). */
+@Serializable
+data class NetworkWrappedYears(val years: List<Int> = emptyList())
+
 /** GET /api/wrapped/{year} (internal/place/wrapped.go). */
 @Serializable
 data class NetworkWrapped(

@@ -44,6 +44,8 @@ interface UsNavigation {
 
     fun openWatch()
 
+    fun openWrapped(year: Int)
+
     fun back()
 }
 

@@ -67,6 +67,7 @@ class UsScreenshotTest {
         tokens = FakeUserRepository().tokens,
         mcpAddress = "https://samfran.rudnam.com/mcp",
         alerts = true,
+        pastYears = listOf(2026, 2025),
     )
 
     // The real language picker reads the app's locale, which a test can't set: a stand-in shows what it looks like.
@@ -110,7 +111,17 @@ class UsViewModelTest {
     @Test
     fun `opening marks the changes seen, but they stay marked while it's open`() = runTest {
         val activity = FakeActivityRepository(seen = 52)
-        val vm = UsViewModel(FakeUserRepository(), FakeSpaceRepository(), activity, FakeReminders(), TestPreferences.repository(), com.rudnam.samfran.core.testing.FakeLocksRepository(), FakeWatchRepository())
+        val vm = UsViewModel(
+            FakeUserRepository(),
+            FakeSpaceRepository(),
+            activity,
+            FakeReminders(),
+            TestPreferences.repository(),
+            com.rudnam.samfran.core.testing.FakeLocksRepository(),
+            FakeWatchRepository(),
+            com.rudnam.samfran.core.testing.FakeWrappedRepository(),
+            java.time.Clock.fixed(Instant.parse("2027-03-15T00:00:00Z"), java.time.ZoneOffset.UTC),
+        )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         // The preferences load on their own thread: wait for the page's state to be put together.
         assertEquals(52L, vm.state.first { it.activity != null && it.seenAtOpen != null }.seenAtOpen)
@@ -123,8 +134,22 @@ class UsViewModelTest {
         val space = FakeSpaceRepository(Samples.spaceAlone)
         val reminders = FakeReminders().apply { alerts.value = true }
         val locks = com.rudnam.samfran.core.testing.FakeLocksRepository()
-        val vm = UsViewModel(user, space, FakeActivityRepository(), reminders, TestPreferences.repository(), locks, FakeWatchRepository())
+        val wrapped = com.rudnam.samfran.core.testing.FakeWrappedRepository(
+            availableYears = com.rudnam.samfran.core.data.Outcome.Done(listOf(2027, 2026, 2025)),
+        )
+        val vm = UsViewModel(
+            user,
+            space,
+            FakeActivityRepository(),
+            reminders,
+            TestPreferences.repository(),
+            locks,
+            FakeWatchRepository(),
+            wrapped,
+            java.time.Clock.fixed(Instant.parse("2027-03-15T00:00:00Z"), java.time.ZoneOffset.UTC),
+        )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertEquals(listOf(2026, 2025), vm.state.first { it.pastYears.isNotEmpty() }.pastYears)
         assertEquals("Fran", vm.state.first { it.name != null }.name)
         vm.setName("Francis")
         vm.saveName()

@@ -90,4 +90,38 @@ class WrappedTest {
         assertTrue(times.arrivals.zipWithNext().all { (a, b) -> b > a })
         assertTrue(times.drawn in 7_000..14_000)
     }
+
+    @Test
+    fun `video timeline covers single page and full story with crossfades`() {
+        val single = com.rudnam.samfran.feature.places.wrapped.WrappedTimeline.singlePage(SampleWrapped.year, Leaf.Cover, fps = 30)
+        assertEquals(195, single.frames.size)
+        assertTrue(single.frames.all { it.leaf == Leaf.Cover && it.outgoing == null })
+        assertEquals(0L, single.frames.first().timeMs)
+
+        val full = com.rudnam.samfran.feature.places.wrapped.WrappedTimeline.fullStory(SampleWrapped.year, fps = 30)
+        assertEquals(Leaf.entries.toList(), full.frames.map { it.leaf }.distinct())
+        assertTrue(full.totalDurationMs > 50_000L)
+        // Transition into Count has crossfade frames from Cover.
+        val countFrames = full.frames.filter { it.leaf == Leaf.Count }
+        assertTrue(countFrames.first().outgoing == Leaf.Cover)
+        assertTrue(countFrames.last().outgoing == null)
+    }
+
+    @Test
+    fun `audio fade ramps in from silence and fades out cleanly`() {
+        val pcm = ByteArray(200)
+        val bb = java.nio.ByteBuffer.wrap(pcm).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until 100) bb.putShort(i * 2, 10_000.toShort())
+        com.rudnam.samfran.feature.places.wrapped.applyFadePcm16(
+            pcm = pcm,
+            channels = 1,
+            frameOffset = 0,
+            totalFrames = 100,
+            fadeInFrames = 20,
+            fadeOutFrames = 20,
+        )
+        assertEquals(0.toShort(), bb.getShort(0))
+        assertEquals(10_000.toShort(), bb.getShort(50 * 2))
+        assertTrue(bb.getShort(99 * 2) < 1_000)
+    }
 }

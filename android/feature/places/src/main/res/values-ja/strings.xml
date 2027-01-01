@@ -246,6 +246,23 @@
     </plurals>
     <string name="wr_nothing_on_list">次はどこへ行こう？</string>
     <string name="wr_share">ふたりの1年をシェア</string>
+    <string name="wr_share_card">カードをシェア</string>
+    <string name="wr_save">保存</string>
+    <string name="wr_save_our_year">ふたりの1年を保存</string>
+    <string name="wr_save_title">ふたりの%d年を保存</string>
+    <string name="wr_save_page_image">このページを画像で保存</string>
+    <string name="wr_save_card">まとめカードを保存</string>
+    <string name="wr_save_page_video">このページを動画で保存</string>
+    <string name="wr_save_story_video">すべてを動画で保存</string>
+    <string name="wr_save_image_sub">PNG・写真に保存</string>
+    <string name="wr_save_video_sub">MP4・動画に保存</string>
+    <string name="wr_save_video_song_sub">音楽付きMP4・動画に保存</string>
+    <string name="wr_saving_image">画像を保存中…</string>
+    <string name="wr_saving_video">動画を保存中…</string>
+    <string name="wr_saved_pictures">写真に保存しました</string>
+    <string name="wr_saved_movies">動画に保存しました</string>
+    <string name="wr_save_failed">このスマホに保存できませんでした。</string>
+    <string name="wr_share_saved">シェア</string>
     <string name="wr_watch_again">もう一度見る</string>
     <string name="wr_places_label">か所</string>
 </resources>

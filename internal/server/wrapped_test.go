@@ -158,6 +158,17 @@ func TestWrapped(t *testing.T) {
 	if code := fran.do("GET", "/api/wrapped/abc", nil, nil); code != 404 {
 		t.Errorf("bad year: %d", code)
 	}
+
+	// GET /api/wrapped lists every year with visits, newest first, scoped to the space.
+	var yearsRes struct {
+		Years []int `json:"years"`
+	}
+	if code := sam.do("GET", "/api/wrapped", nil, &yearsRes); code != 200 || len(yearsRes.Years) != 2 || yearsRes.Years[0] != 2026 || yearsRes.Years[1] != 2025 {
+		t.Errorf("wrapped years: %d %+v", code, yearsRes)
+	}
+	if code := other.do("GET", "/api/wrapped", nil, &yearsRes); code != 200 || len(yearsRes.Years) != 0 {
+		t.Errorf("other space years: %d %+v", code, yearsRes)
+	}
 }
 
 func TestWrappedMusic(t *testing.T) {
