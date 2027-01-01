@@ -555,6 +555,40 @@ func pathYear(r *http.Request) (int, error) {
 	return y, nil
 }
 
+// WrappedYears returns the calendar years that have at least one visit in the space, newest first.
+func (s *Store) WrappedYears(ctx context.Context, spaceID int64) ([]int, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT DISTINCT substr(v.visited_on, 1, 4) AS y
+		FROM place_visits v JOIN places r ON r.id = v.place_id
+		WHERE r.space_id = $1
+		ORDER BY y DESC`, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	years := []int{}
+	for rows.Next() {
+		var ys string
+		if err := rows.Scan(&ys); err != nil {
+			return nil, err
+		}
+		if y, err := strconv.Atoi(ys); err == nil && y >= 2000 && y <= 3000 {
+			years = append(years, y)
+		}
+	}
+	return years, rows.Err()
+}
+
+// wrappedYears is GET /api/wrapped: the years the space has visits in, newest first.
+func (h *Handler) wrappedYears(w http.ResponseWriter, r *http.Request) error {
+	years, err := h.store.WrappedYears(r.Context(), space.SpaceFrom(r))
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"years": years})
+	return nil
+}
+
 // wrapped is GET /api/wrapped/{year}.
 func (h *Handler) wrapped(w http.ResponseWriter, r *http.Request) error {
 	year, err := pathYear(r)

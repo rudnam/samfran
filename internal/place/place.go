@@ -572,6 +572,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireSpace func(http.Handler) h
 	route("POST /api/places/{id}/comments", h.addComment)
 	route("POST /api/places/{id}/visits/{visit}/comments", h.addVisitComment)
 	route("DELETE /api/places/{id}/comments/{comment}", h.deleteComment)
+	route("GET /api/wrapped", h.wrappedYears)
 	route("GET /api/wrapped/{year}", h.wrapped)
 	route("GET /api/wrapped/{year}/music", h.getMusic)
 	route("PUT /api/wrapped/{year}/music", h.putMusic)

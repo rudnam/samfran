@@ -10,6 +10,7 @@ import com.rudnam.samfran.core.data.Reminders
 import com.rudnam.samfran.core.data.SpaceRepository
 import com.rudnam.samfran.core.data.UserRepository
 import com.rudnam.samfran.core.data.WatchRepository
+import com.rudnam.samfran.core.data.WrappedRepository
 import com.rudnam.samfran.core.datastore.Appearance
 import com.rudnam.samfran.core.datastore.UserPreferencesRepository
 import com.rudnam.samfran.core.model.ActivityEntry
@@ -25,6 +26,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 data class UsUiState(
@@ -50,6 +54,8 @@ data class UsUiState(
     val lockedHere: Int? = null,
     /** Watch together's queue, next first. */
     val queue: List<QueueItem> = emptyList(),
+    /** Completed past years with visits (newest first), so recaps can be rewatched after January. */
+    val pastYears: List<Int> = emptyList(),
 ) {
     val myName: String? get() = space?.members?.firstOrNull { it.me }?.name
 }
@@ -77,6 +83,8 @@ class UsViewModel @Inject constructor(
     private val preferences: UserPreferencesRepository,
     private val locks: LocksRepository,
     private val watch: WatchRepository,
+    private val wrapped: WrappedRepository,
+    private val clock: Clock,
 ) : ViewModel(), UsActions {
     private val local = MutableStateFlow(UsUiState(mcpAddress = spaces.mcpAddress))
 
@@ -109,6 +117,13 @@ class UsViewModel @Inject constructor(
         viewModelScope.launch {
             val r = user.mcpTokens()
             local.update { it.copy(tokens = (r as? Outcome.Done)?.value) }
+        }
+        viewModelScope.launch {
+            val r = wrapped.years()
+            if (r is Outcome.Done) {
+                val thisYear = LocalDate.now(clock.withZone(ZoneId.of("Asia/Tokyo"))).year
+                local.update { it.copy(pastYears = r.value.filter { y -> y < thisYear }) }
+            }
         }
     }
 

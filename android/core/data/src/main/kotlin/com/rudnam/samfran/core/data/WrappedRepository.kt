@@ -18,6 +18,9 @@ import javax.inject.Singleton
 
 /** A year of places, told on New Year's Day (the Places tab's recap). */
 interface WrappedRepository {
+    /** Calendar years with at least one visit in the space, newest first. */
+    suspend fun years(): Outcome<List<Int>>
+
     suspend fun year(year: Int): Outcome<Wrapped>
 
     /** The year's song on the phone, downloaded once; null when it can't be had (offline). */
@@ -36,6 +39,8 @@ internal class ServerWrappedRepository @Inject constructor(
     private val preferences: UserPreferencesRepository,
     @Dispatcher(SamFranDispatchers.IO) private val io: CoroutineDispatcher,
 ) : WrappedRepository {
+    override suspend fun years(): Outcome<List<Int>> = outcome(io) { network.wrappedYears() }
+
     override suspend fun year(year: Int): Outcome<Wrapped> = outcome(io) { network.wrapped(year).asModel() }
 
     override suspend fun song(music: WrappedMusic): File? {

@@ -170,6 +170,7 @@ internal interface SamFranApi {
     @GET("api/places/suggest") suspend fun suggestPlaces(@Query("q") q: String, @Query("lat") lat: Double?, @Query("lng") lng: Double?, @Query("session") session: String): List<com.rudnam.samfran.core.network.model.NetworkFoundPlace>
     @GET("api/places/google/{id}") suspend fun placeDetails(@Path("id") id: String, @Query("session") session: String): com.rudnam.samfran.core.network.model.NetworkFoundPlace
 
+    @GET("api/wrapped") suspend fun wrappedYears(): com.rudnam.samfran.core.network.model.NetworkWrappedYears
     @GET("api/wrapped/{year}") suspend fun wrapped(@Path("year") year: Int): com.rudnam.samfran.core.network.model.NetworkWrapped
 
     @GET("api/shifts") suspend fun shifts(@Query("month") month: String? = null): NetworkShiftMonth
@@ -296,6 +297,7 @@ class SamFranNetwork @Inject constructor(retrofit: Retrofit, private val json: J
     suspend fun suggestPlaces(q: String, lat: Double?, lng: Double?, session: String) = call { api.suggestPlaces(q, lat, lng, session) }
     suspend fun placeDetails(id: String, session: String) = call { api.placeDetails(id, session) }
 
+    suspend fun wrappedYears() = call { api.wrappedYears().years }
     suspend fun wrapped(year: Int) = call { api.wrapped(year) }
 
     /** Downloads [url] (a full address on the server, such as the year's song) into [to], whole or not at all. */

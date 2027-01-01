@@ -251,6 +251,7 @@ fun SamFranApp(
                         override fun lockApp() = appState.navController.navigate(LockAppRoute)
                         override fun openFeatures() = appState.navController.navigate(FeaturesRoute)
                         override fun openWatch() = appState.navController.navigate(WatchRoute())
+                        override fun openWrapped(year: Int) = appState.navController.navigate(com.rudnam.samfran.feature.places.navigation.WrappedRoute(year)) { launchSingleTop = true }
                         override fun back() {
                             appState.navController.popBackStack()
                         }

@@ -68,9 +68,15 @@ object SampleWrapped {
     )
 }
 
-class FakeWrappedRepository(var recap: Outcome<Wrapped> = Outcome.Done(SampleWrapped.year), opened: Int = 0) : WrappedRepository {
+class FakeWrappedRepository(
+    var recap: Outcome<Wrapped> = Outcome.Done(SampleWrapped.year),
+    opened: Int = 0,
+    var availableYears: Outcome<List<Int>> = Outcome.Done(emptyList()),
+) : WrappedRepository {
     val openedYear = MutableStateFlow(opened)
     val asked = mutableListOf<Int>()
+
+    override suspend fun years(): Outcome<List<Int>> = availableYears
 
     override suspend fun year(year: Int): Outcome<Wrapped> {
         asked += year

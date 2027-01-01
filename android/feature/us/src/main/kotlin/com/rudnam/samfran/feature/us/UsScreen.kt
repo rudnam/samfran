@@ -90,6 +90,7 @@ internal fun UsDestination(navigation: UsNavigation, viewModel: UsViewModel = hi
         onLocks = navigation::openLocks,
         onFeatures = navigation::openFeatures,
         onWatch = navigation::openWatch,
+        onWrapped = navigation::openWrapped,
         languagePicker = { LanguagePicker() },
     )
 }
@@ -102,6 +103,7 @@ private fun queueSummary(queue: List<QueueItem>): String {
 }
 
 /** The two of you (web/src/features/us/UsPage.tsx): names, inviting your partner, recent changes, and this phone. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun UsScreen(
     state: UsUiState,
@@ -113,11 +115,13 @@ fun UsScreen(
     onLocks: () -> Unit = {},
     onFeatures: () -> Unit = {},
     onWatch: () -> Unit = {},
+    onWrapped: (Int) -> Unit = {},
     languagePicker: @Composable () -> Unit = {},
 ) {
     val colors = SamFranTheme.colors
     val locale = currentLocale
     val demo = state.me?.demo == true
+    var showYears by rememberSaveable { mutableStateOf(false) }
     TabPage {
         item(key = "head") { PageTitle(stringResource(R.string.us)) }
         state.problem?.let { p -> item(key = "problem") { p.problem()?.let { ErrorText(it) } } }
@@ -171,6 +175,17 @@ fun UsScreen(
                     }
                     if (!demo && space.partner != null) {
                         SettingRow(stringResource(R.string.together), detail = queueSummary(state.queue), onClick = onWatch) {
+                            LineIcon(SamFranIcons.chevronRight, null, tint = colors.muted, size = 20.dp)
+                        }
+                    }
+                    if (!demo && state.pastYears.isNotEmpty()) {
+                        SettingRow(
+                            stringResource(R.string.our_years),
+                            detail = state.pastYears.joinToString(" · "),
+                            onClick = {
+                                if (state.pastYears.size == 1) onWrapped(state.pastYears[0]) else showYears = true
+                            },
+                        ) {
                             LineIcon(SamFranIcons.chevronRight, null, tint = colors.muted, size = 20.dp)
                         }
                     }
@@ -271,6 +286,31 @@ fun UsScreen(
                         SecondaryButton(stringResource(R.string.end_demo), onLeaveDemo)
                     } else {
                         SecondaryButton(stringResource(R.string.sign_out), actions::signOut)
+                    }
+                }
+            }
+        }
+    }
+    if (showYears) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { showYears = false },
+            containerColor = colors.surface,
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.our_years), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                state.pastYears.forEachIndexed { i, year ->
+                    if (i > 0) HorizontalDivider(color = colors.divider)
+                    SettingRow(
+                        stringResource(R.string.our_year, year),
+                        onClick = {
+                            showYears = false
+                            onWrapped(year)
+                        },
+                    ) {
+                        LineIcon(SamFranIcons.chevronRight, null, tint = colors.muted, size = 20.dp)
                     }
                 }
             }

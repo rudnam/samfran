@@ -265,6 +265,23 @@
     </plurals>
     <string name="wr_nothing_on_list">Where to next?</string>
     <string name="wr_share">Share our year</string>
+    <string name="wr_share_card">Share card</string>
+    <string name="wr_save">Save</string>
+    <string name="wr_save_our_year">Save our year</string>
+    <string name="wr_save_title">Save Our %d</string>
+    <string name="wr_save_page_image">Save this page as image</string>
+    <string name="wr_save_card">Save summary card</string>
+    <string name="wr_save_page_video">Save this page as video</string>
+    <string name="wr_save_story_video">Save full story as video</string>
+    <string name="wr_save_image_sub">PNG · Pictures</string>
+    <string name="wr_save_video_sub">MP4 · Movies</string>
+    <string name="wr_save_video_song_sub">MP4 with song · Movies</string>
+    <string name="wr_saving_image">Saving image…</string>
+    <string name="wr_saving_video">Saving video…</string>
+    <string name="wr_saved_pictures">Saved to Pictures</string>
+    <string name="wr_saved_movies">Saved to Movies</string>
+    <string name="wr_save_failed">Couldn’t save on this phone.</string>
+    <string name="wr_share_saved">Share</string>
     <string name="wr_watch_again">Watch again</string>
     <string name="wr_places_label">places</string>
 </resources>
