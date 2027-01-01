@@ -109,14 +109,14 @@ test('went again: visits newest first, each with its note; deleting the last one
   await cards.first().getByRole('link').click();
   await page.getByRole('button', { name: 'Edit the visit on Nov 2' }).click();
   await page.getByRole('button', { name: 'Delete this visit' }).click();
-  let ask = page.getByRole('dialog', { name: 'Delete the visit on Nov 2?' });
+  let ask = page.getByRole('dialog', { name: /Delete the visit on Nov 2(, 2026)?\?/ });
   await expect(ask).not.toContainText('Want to go');
   await ask.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(visits).toHaveCount(1);
   await expect(page.getByText(/^Been · Oct 1/)).toBeVisible();
   await page.getByRole('button', { name: 'Edit the visit on Oct 1' }).click();
   await page.getByRole('button', { name: 'Delete this visit' }).click();
-  ask = page.getByRole('dialog', { name: 'Delete the visit on Oct 1?' });
+  ask = page.getByRole('dialog', { name: /Delete the visit on Oct 1(, 2026)?\?/ });
   await expect(ask).toContainText('Ramen Tsubaki goes back to Want to go.');
   await ask.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mark as been' })).toBeVisible();
@@ -247,7 +247,7 @@ test('photos: added to a visit as they were taken, shown in a strip, opened full
   await page.goto(`/app/#/place?id=${id}`);
   await page.getByRole('button', { name: 'Edit the visit on Nov 14' }).click();
   await page.getByRole('button', { name: 'Delete this visit' }).click();
-  await expect(page.getByRole('dialog', { name: 'Delete the visit on Nov 14?' })).toContainText('Its 2 photos go with it.');
+  await expect(page.getByRole('dialog', { name: /Delete the visit on Nov 14(, 2026)?\?/ })).toContainText('Its 2 photos go with it.');
 });
 
 test('a file that isn’t a picture is refused, with words saying why', async ({ page }) => {
@@ -694,8 +694,8 @@ test('comments: say what you think on any place; only your own can be deleted', 
   // Deleting a visit with comments says they go with it; deleting the comment removes it.
   await visit.getByRole('button', { name: 'Edit the visit on Nov 14' }).click();
   await visit.getByRole('button', { name: 'Delete this visit' }).click();
-  await expect(page.getByRole('dialog', { name: 'Delete the visit on Nov 14?' })).toContainText('Its comment goes with it.');
-  await page.getByRole('dialog', { name: 'Delete the visit on Nov 14?' }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog', { name: /Delete the visit on Nov 14(, 2026)?\?/ })).toContainText('Its comment goes with it.');
+  await page.getByRole('dialog', { name: /Delete the visit on Nov 14(, 2026)?\?/ }).getByRole('button', { name: 'Cancel' }).click();
   await visit.getByRole('button', { name: 'Cancel' }).click();
 
   await visit.getByRole('list', { name: 'Comments on Nov 14' }).getByRole('button', { name: 'Delete your comment' }).click();
